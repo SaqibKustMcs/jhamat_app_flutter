@@ -1,0 +1,795 @@
+import 'package:cloth_shop_flutter/View/Widgets/bottomNavBar.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:phone_form_field/phone_form_field.dart';
+import '../../Services/Api/auth_api_service.dart';
+import '../../Models/Auth/user_model.dart';
+import '../../View/Screens/authModule/Verification/verification.dart';
+import '../../View/Screens/authModule/LoginScreen/loginScreen.dart';
+import '../../View/Screens/authModule/ResetPassword/resetPassword.dart';
+import '../../View/Screens/authModule/CompleteProfile/completeProfile.dart';
+import '../../View/Screens/HomeScreen/homeScreen.dart';
+
+/// AuthController - Manages all authentication operations (signup, login, verification, etc.)
+class AuthController extends GetxController {
+  final AuthApiService _authApiService = AuthApiService();
+
+  // Current user data
+  final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
+
+  // Logged in users list
+  final RxList<UserModel> loggedInUsers = <UserModel>[].obs;
+
+  // Signup Text Controllers
+  final nameController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  // Login Text Controllers
+  final loginEmailController = TextEditingController();
+  final loginPasswordController = TextEditingController();
+
+  // Verification Text Controller
+  final otpController = TextEditingController();
+
+  // Forgot Password Text Controllers
+  final forgotPasswordEmailController = TextEditingController();
+  final forgotPasswordOtpController = TextEditingController();
+  final newPasswordController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
+
+  // Complete Profile Text Controllers
+  final profileFullNameController = TextEditingController();
+  late final PhoneController profilePhoneController; // PhoneController for phone form field
+  final profileVillageController = TextEditingController();
+  final profileCountryController = TextEditingController();
+  final profileAddressController = TextEditingController();
+  final profileZipcodeController = TextEditingController();
+
+  // Saved email for verification
+  final savedEmail = ''.obs;
+
+  // Observable state variables
+  final isLoading = false.obs;
+  final isChecked = false.obs;
+
+  // Error messages (Signup)
+  final nameError = ''.obs;
+  final emailError = ''.obs;
+  final passwordError = ''.obs;
+
+  // Error messages (Login)
+  final loginEmailError = ''.obs;
+  final loginPasswordError = ''.obs;
+
+  // Error messages (Forgot Password)
+  final forgotPasswordEmailError = ''.obs;
+  final forgotPasswordOtpError = ''.obs;
+  final newPasswordError = ''.obs;
+  final confirmPasswordError = ''.obs;
+
+  // Error messages (Complete Profile)
+  final profileFullNameError = ''.obs;
+  final profilePhoneError = ''.obs;
+  final profileVillageError = ''.obs;
+  final profileCountryError = ''.obs;
+  final profileAddressError = ''.obs;
+  final profileZipcodeError = ''.obs;
+
+  // Password validation regex
+  final RegExp lowerCase = RegExp(r'[a-z]');
+  final RegExp upperCase = RegExp(r'[A-Z]');
+  final RegExp number = RegExp(r'\d');
+  final RegExp specialChar = RegExp(r'''[ !@#$%^&*()_+\-=\[\]{};:'\"\\|,.<>\/?]''');
+
+  @override
+  void onInit() {
+    super.onInit();
+    // Initialize phone controller (empty/no initial value)
+    profilePhoneController = PhoneController();
+    // Load saved email if exists
+    _loadSavedEmail();
+    // Load saved user data if exists
+    _loadUserData();
+  }
+
+  @override
+  void onClose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    loginEmailController.dispose();
+    loginPasswordController.dispose();
+    otpController.dispose();
+    forgotPasswordEmailController.dispose();
+    forgotPasswordOtpController.dispose();
+    newPasswordController.dispose();
+    confirmPasswordController.dispose();
+    profileFullNameController.dispose();
+    profilePhoneController.dispose();
+    profileVillageController.dispose();
+    profileCountryController.dispose();
+    profileAddressController.dispose();
+    profileZipcodeController.dispose();
+    super.onClose();
+  }
+
+  /// Load saved email for verification
+  Future<void> _loadSavedEmail() async {
+    final email = await _authApiService.getSavedEmailForVerification();
+    if (email != null) {
+      savedEmail.value = email;
+    }
+  }
+
+  /// Load saved user data
+  Future<void> _loadUserData() async {
+    final user = await _authApiService.getUserData();
+    if (user != null) {
+      currentUser.value = user;
+      print('User data loaded: ${user.email}');
+    }
+  }
+
+  /// Reload user data (public method for external use)
+  Future<void> reloadUserData() async {
+    await _loadUserData();
+  }
+
+  /// Clear all error messages
+  void clearErrors() {
+    nameError.value = '';
+    emailError.value = '';
+    passwordError.value = '';
+    loginEmailError.value = '';
+    loginPasswordError.value = '';
+  }
+
+  /// Clear login error messages
+  void clearLoginErrors() {
+    loginEmailError.value = '';
+    loginPasswordError.value = '';
+  }
+
+  /// Clear forgot password errors
+  void clearForgotPasswordErrors() {
+    forgotPasswordEmailError.value = '';
+    forgotPasswordOtpError.value = '';
+    newPasswordError.value = '';
+    confirmPasswordError.value = '';
+  }
+
+  /// Clear all forgot password fields and errors
+  void clearForgotPasswordFlow() {
+    // Clear text controllers
+    forgotPasswordEmailController.clear();
+    forgotPasswordOtpController.clear();
+    newPasswordController.clear();
+    confirmPasswordController.clear();
+
+    // Clear errors
+    clearForgotPasswordErrors();
+
+    print('🧹 Forgot password flow cleared');
+  }
+
+  /// Clear profile errors
+  void clearProfileErrors() {
+    profileFullNameError.value = '';
+    profilePhoneError.value = '';
+    profileVillageError.value = '';
+    profileCountryError.value = '';
+    profileAddressError.value = '';
+    profileZipcodeError.value = '';
+  }
+
+  /// Clear error on field change
+  void clearNameError() {
+    if (nameError.value.isNotEmpty) {
+      nameError.value = '';
+    }
+  }
+
+  void clearEmailError() {
+    if (emailError.value.isNotEmpty) {
+      emailError.value = '';
+    }
+  }
+
+  void clearPasswordError() {
+    if (passwordError.value.isNotEmpty) {
+      passwordError.value = '';
+    }
+  }
+
+  /// Toggle terms and conditions checkbox
+  void toggleCheckbox(bool? value) {
+    isChecked.value = value ?? false;
+  }
+
+  /// Validate email format
+  bool isValidEmail(String email) {
+    return RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$').hasMatch(email);
+  }
+
+  /// Validate all fields
+  bool validateFields() {
+    clearErrors();
+    bool isValid = true;
+
+    // Validate name
+    if (nameController.text.trim().isEmpty) {
+      nameError.value = 'Please enter your full name!';
+      isValid = false;
+    }
+
+    // Validate email
+    if (emailController.text.trim().isEmpty) {
+      emailError.value = 'Please enter your email!';
+      isValid = false;
+    } else if (!isValidEmail(emailController.text.trim())) {
+      emailError.value = 'Invalid email format';
+      isValid = false;
+    }
+
+    // Validate password
+    if (passwordController.text.trim().isEmpty) {
+      passwordError.value = 'Please enter your password';
+      isValid = false;
+    } else if (passwordController.text.length < 8) {
+      passwordError.value = 'Minimum 8 characters required';
+      isValid = false;
+    } else if (!lowerCase.hasMatch(passwordController.text)) {
+      passwordError.value = 'Minimum 1 lowercase character required';
+      isValid = false;
+    } else if (!upperCase.hasMatch(passwordController.text)) {
+      passwordError.value = 'Minimum 1 uppercase character required';
+      isValid = false;
+    } else if (!number.hasMatch(passwordController.text)) {
+      passwordError.value = 'Minimum 1 digit required';
+      isValid = false;
+    } else if (!specialChar.hasMatch(passwordController.text)) {
+      passwordError.value = 'Minimum 1 special character required';
+      isValid = false;
+    }
+
+    // Validate terms acceptance
+    if (!isChecked.value) {
+      Get.snackbar(
+        'Terms & Conditions',
+        'Please agree to the terms & conditions',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      isValid = false;
+    }
+
+    return isValid;
+  }
+
+  /// Handle signup
+  Future<void> signup() async {
+    // Validate all fields
+    if (!validateFields()) {
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call auth API service
+    final result = await _authApiService.signup(email: emailController.text.trim(), password: passwordController.text);
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Account created successfully! Please check your email for OTP.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+
+      // Save email and navigate to verification screen
+      savedEmail.value = emailController.text.trim();
+      await Future.delayed(const Duration(milliseconds: 500));
+      Get.to(() => Verification());
+    }
+  }
+
+  /// Verify Email with OTP
+  Future<void> verifyEmail({String? email}) async {
+    // Use provided email or saved email
+    final verificationEmail = email ?? savedEmail.value;
+
+    if (verificationEmail.isEmpty) {
+      Get.snackbar('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    if (otpController.text.trim().isEmpty) {
+      Get.snackbar('Error', 'Please enter the OTP code', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call verify email API
+    final result = await _authApiService.verifyEmail(email: verificationEmail, otp: otpController.text.trim());
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Email verified successfully! Welcome aboard!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+
+      // Clear OTP field
+      otpController.clear();
+
+      // Load user data
+      await _loadUserData();
+
+      // Navigate based on profile completion
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Check if profile is complete
+      if (currentUser.value?.isProfileComplete ?? false) {
+        // Profile already complete, go to home
+        Get.offAll(() => const BottomNavBar());
+      } else {
+        // Profile incomplete, go to complete profile
+        Get.offAll(() => const CompleteProfile());
+      }
+    }
+  }
+
+  /// Resend OTP
+  Future<void> resendOtp({String? email}) async {
+    // Use provided email or saved email
+    final verificationEmail = email ?? savedEmail.value;
+
+    if (verificationEmail.isEmpty) {
+      Get.snackbar('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call resend OTP API
+    final result = await _authApiService.resendOtp(email: verificationEmail);
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'OTP has been resent to your email!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+    }
+  }
+
+  /// Login
+  Future<void> login() async {
+    // Clear previous errors
+    clearLoginErrors();
+
+    // Validate fields
+    if (loginEmailController.text.trim().isEmpty) {
+      loginEmailError.value = 'Please enter your email';
+      return;
+    }
+
+    // Email validation regex
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(loginEmailController.text.trim())) {
+      loginEmailError.value = 'Please enter a valid email';
+      return;
+    }
+
+    if (loginPasswordController.text.isEmpty) {
+      loginPasswordError.value = 'Please enter your password';
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call login API
+    final result = await _authApiService.login(email: loginEmailController.text.trim(), password: loginPasswordController.text);
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Welcome back!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+
+      // Load user data
+      await _loadUserData();
+
+      // Navigate based on profile completion
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Check if profile is complete
+      if (currentUser.value?.isProfileComplete ?? false) {
+        // Profile complete, go to home
+        Get.offAll(() => const BottomNavBar());
+      } else {
+        // Profile incomplete, go to complete profile
+        Get.offAll(() => const CompleteProfile());
+      }
+    }
+  }
+
+  /// Logout
+  Future<void> logout() async {
+    // Clear token and user data
+    await _authApiService.clearToken();
+    currentUser.value = null;
+
+    // Show success message
+    Get.snackbar(
+      'Success',
+      'Logged out successfully',
+      snackPosition: SnackPosition.BOTTOM,
+      backgroundColor: Colors.green.shade400,
+      colorText: Colors.white,
+      margin: const EdgeInsets.all(10),
+      duration: const Duration(seconds: 2),
+    );
+
+    // Navigate to login screen
+    Get.offAll(() => const LoginScreen());
+  }
+
+  /// Check if user is logged in
+  Future<bool> isLoggedIn() async {
+    return await _authApiService.isLoggedIn();
+  }
+
+  /// Update user data
+  Future<void> updateUser(UserModel user) async {
+    await _authApiService.updateUserData(user);
+    currentUser.value = user;
+  }
+
+  /// Fetch logged in users
+  Future<void> fetchLoggedInUsers() async {
+    try {
+      print('Fetching logged in users from AuthController...');
+      final users = await _authApiService.getLoggedInUsers();
+      loggedInUsers.value = users;
+      print('Logged in users updated: ${users.length} users');
+    } catch (e) {
+      print('Error fetching logged in users: $e');
+    }
+  }
+
+  // ============ FORGOT PASSWORD FLOW ============
+
+  /// Step 1: Send OTP to email for forgot password
+  Future<void> forgotPassword() async {
+    // Clear previous errors
+    forgotPasswordEmailError.value = '';
+
+    // Validate email
+    if (forgotPasswordEmailController.text.trim().isEmpty) {
+      forgotPasswordEmailError.value = 'Please enter your email';
+      return;
+    }
+
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(forgotPasswordEmailController.text.trim())) {
+      forgotPasswordEmailError.value = 'Please enter a valid email';
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call forgot password API
+    final result = await _authApiService.forgotPassword(email: forgotPasswordEmailController.text.trim());
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'OTP has been sent to your email!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+
+      // Save email for next steps
+      savedEmail.value = forgotPasswordEmailController.text.trim();
+
+      // Navigate to verification screen (for forgot password)
+      await Future.delayed(const Duration(milliseconds: 500));
+      Get.to(() => Verification(forgotPassword: true));
+    }
+  }
+
+  /// Step 2: Verify OTP for forgot password
+  Future<void> verifyOtpForForgotPassword() async {
+    // Clear previous errors
+    forgotPasswordOtpError.value = '';
+
+    // Validate OTP
+    if (forgotPasswordOtpController.text.trim().isEmpty) {
+      forgotPasswordOtpError.value = 'Please enter the OTP';
+      return;
+    }
+
+    if (savedEmail.value.isEmpty) {
+      Get.snackbar('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call verify OTP API
+    final result = await _authApiService.verifyOtpForForgotPassword(email: savedEmail.value, otp: forgotPasswordOtpController.text.trim());
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'OTP verified successfully!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+
+      // Navigate to reset password screen
+      await Future.delayed(const Duration(milliseconds: 500));
+      Get.off(() => const ResetPassword());
+    }
+  }
+
+  /// Step 3: Reset password
+  Future<void> resetPassword() async {
+    // Clear previous errors
+    newPasswordError.value = '';
+    confirmPasswordError.value = '';
+
+    // Validate new password
+    if (newPasswordController.text.trim().isEmpty) {
+      newPasswordError.value = 'Please enter your new password';
+      return;
+    }
+
+    if (newPasswordController.text.length < 8) {
+      newPasswordError.value = 'Minimum 8 characters required';
+      return;
+    }
+
+    if (!lowerCase.hasMatch(newPasswordController.text)) {
+      newPasswordError.value = 'Minimum 1 lowercase character required';
+      return;
+    }
+
+    if (!upperCase.hasMatch(newPasswordController.text)) {
+      newPasswordError.value = 'Minimum 1 uppercase character required';
+      return;
+    }
+
+    if (!number.hasMatch(newPasswordController.text)) {
+      newPasswordError.value = 'Minimum 1 digit required';
+      return;
+    }
+
+    if (!specialChar.hasMatch(newPasswordController.text)) {
+      newPasswordError.value = 'Minimum 1 special character required';
+      return;
+    }
+
+    // Validate confirm password
+    if (confirmPasswordController.text.isEmpty) {
+      confirmPasswordError.value = 'Please confirm your password';
+      return;
+    }
+
+    if (newPasswordController.text != confirmPasswordController.text) {
+      confirmPasswordError.value = 'Passwords do not match';
+      return;
+    }
+
+    if (savedEmail.value.isEmpty || forgotPasswordOtpController.text.trim().isEmpty) {
+      Get.snackbar('Error', 'Session expired. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call reset password API (user info comes from JWT token)
+    final result = await _authApiService.resetPassword(newPassword: newPasswordController.text);
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Password reset successfully! Please login with your new password.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+
+      // Clear all forgot password fields
+      forgotPasswordEmailController.clear();
+      forgotPasswordOtpController.clear();
+      newPasswordController.clear();
+      confirmPasswordController.clear();
+      savedEmail.value = '';
+
+      // Navigate to login screen
+      await Future.delayed(const Duration(milliseconds: 500));
+      Get.offAll(() => const LoginScreen());
+    }
+  }
+
+  /// Resend OTP for forgot password
+  Future<void> resendForgotPasswordOtp() async {
+    if (savedEmail.value.isEmpty) {
+      Get.snackbar('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call forgot password API again
+    final result = await _authApiService.forgotPassword(email: savedEmail.value);
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      Get.snackbar(
+        'Success',
+        'OTP has been resent to your email!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+    }
+  }
+
+  /// Complete user profile
+  Future<void> completeProfile() async {
+    // Clear previous errors
+    clearProfileErrors();
+
+    // Validate fields
+    if (profileFullNameController.text.trim().isEmpty) {
+      profileFullNameError.value = 'Please enter your full name';
+      return;
+    }
+
+    // Validate phone number
+    if (profilePhoneController.value == null) {
+      profilePhoneError.value = 'Please enter your phone number';
+      return;
+    }
+
+    // Check if phone number is valid
+    if (profilePhoneController.value?.nsn == null || profilePhoneController.value!.nsn.isEmpty) {
+      profilePhoneError.value = 'Please enter a valid phone number';
+      return;
+    }
+
+    if (profileVillageController.text.trim().isEmpty) {
+      profileVillageError.value = 'Please enter your village/city';
+      return;
+    }
+
+    if (profileCountryController.text.trim().isEmpty) {
+      profileCountryError.value = 'Please enter your country';
+      return;
+    }
+
+    if (profileAddressController.text.trim().isEmpty) {
+      profileAddressError.value = 'Please enter your home address';
+      return;
+    }
+
+    if (profileZipcodeController.text.trim().isEmpty) {
+      profileZipcodeError.value = 'Please enter your zipcode';
+      return;
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Call update profile API
+    final result = await _authApiService.updateProfile(
+      fullName: profileFullNameController.text.trim(),
+      phoneNumber: profilePhoneController.value!.international, // Get international format (+1234567890)
+      village: profileVillageController.text.trim(),
+      country: profileCountryController.text.trim(),
+      homeAddress: profileAddressController.text.trim(),
+      profilePic: null, // Optional, can be added later
+      zipcode: profileZipcodeController.text.trim(),
+    );
+
+    // Hide loading
+    isLoading.value = false;
+
+    if (result == "OK") {
+      // Reload user data
+      await _loadUserData();
+
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Profile completed successfully!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+
+      // Navigate to home screen
+      await Future.delayed(const Duration(milliseconds: 500));
+      Get.offAll(() => const BottomNavBar());
+    }
+  }
+
+  /// Check if current user profile is complete
+  bool get isCurrentUserProfileComplete {
+    return currentUser.value?.isProfileComplete ?? false;
+  }
+}

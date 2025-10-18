@@ -1,0 +1,655 @@
+import 'package:cloth_shop_flutter/Models/Chat/chat_room_model.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:readmore/readmore.dart';
+import 'package:skeletonizer/skeletonizer.dart';
+
+import '../../../Constants/colors.dart';
+import '../../../Models/Shop/shop_model.dart';
+import '../../../Controllers/Shop/shop_controller.dart';
+import '../EditShop/editShop.dart';
+import '../ShopHub/shopHub.dart';
+import '../ChatDetail/chatDetail.dart';
+import '../../../Controllers/Chat/chat_controller.dart';
+import '../../../Controllers/Auth/auth_controller.dart';
+
+class ShopDetail extends StatefulWidget {
+  final ShopModel shop;
+  final bool isOwner;
+
+  const ShopDetail({super.key, required this.shop, this.isOwner = false});
+
+  @override
+  State<ShopDetail> createState() => _ShopDetailState();
+}
+
+class _ShopDetailState extends State<ShopDetail> {
+  final shopController = Get.find<ShopController>();
+  final chatController = Get.put(ChatController());
+  final authController = Get.find<AuthController>();
+
+  Future<void> _openChat() async {
+    try {
+      final currentUser = authController.currentUser.value;
+      if (currentUser == null) {
+        Get.snackbar(
+          'Error',
+          'Please login to start a chat',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+        return;
+      }
+
+      // Show loading
+      Get.dialog(
+        Center(
+          child: Container(
+            padding: EdgeInsets.all(20),
+            decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: primaryColor.value),
+                SizedBox(height: 16),
+                Text(
+                  'Starting chat...',
+                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        barrierDismissible: false,
+      );
+
+      // Get or create chat room
+      final chatRoomId = await chatController.getOrCreateChatRoom(buyerId: currentUser.id!, sellerId: widget.shop.ownerId!, shopId: widget.shop.id!);
+
+      // Close loading dialog
+      Get.back();
+
+      if (chatRoomId != null) {
+        // Find the chat room in the list
+        final chatRoom = chatController.chatRooms.firstWhereOrNull((room) => room.id == chatRoomId);
+
+        if (chatRoom != null) {
+          // Open chat detail screen
+          Get.to(() => ChatDetailScreen(chatRoom: chatRoom));
+        } else {
+          // If chat room not found in list, create a temporary one
+          final tempChatRoom = ChatRoomModel(
+            id: chatRoomId,
+            buyerId: currentUser.id!,
+            sellerId: widget.shop.ownerId!,
+            shopId: widget.shop.id!,
+            unreadCount: UnreadCount(buyer: 0, seller: 0),
+            isActive: true,
+            participants: [currentUser.id!, widget.shop.ownerId!],
+            shop: ShopInfo(id: widget.shop.id!, shopName: widget.shop.shopName ?? 'Shop', profileImage: widget.shop.profileImage ?? ''),
+          );
+          Get.to(() => ChatDetailScreen(chatRoom: tempChatRoom));
+        }
+      } else {
+        Get.snackbar(
+          'Error',
+          'Failed to start chat. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      }
+    } catch (e) {
+      // Close loading dialog if still open
+      if (Get.isDialogOpen == true) {
+        Get.back();
+      }
+
+      print('❌ Error opening chat: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to start chat. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: background.value,
+      body: Obx(() {
+        return Skeletonizer(
+          enabled: shopController.isLoading.value,
+          child: SingleChildScrollView(
+            child: Column(
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      height: 170,
+                      width: Get.width,
+                      clipBehavior: Clip.hardEdge,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
+                      ),
+                      child: widget.shop.coverImage != null && widget.shop.coverImage!.isNotEmpty
+                          ? Image.network(
+                              widget.shop.coverImage!,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) {
+                                return Container(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                      colors: [primaryColor.value.withOpacity(0.8), primaryColor.value],
+                                    ),
+                                  ),
+                                  child: Center(child: Icon(Icons.store, size: 60, color: background.value.withOpacity(0.5))),
+                                );
+                              },
+                            )
+                          : Container(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [primaryColor.value.withOpacity(0.8), primaryColor.value]),
+                              ),
+                              child: Center(child: Icon(Icons.store, size: 60, color: background.value.withOpacity(0.5))),
+                            ),
+                    ),
+                    Container(
+                      height: 170,
+                      width: Get.width,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(0.8), Colors.transparent]),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: Column(
+                        children: [
+                          SizedBox(height: 70),
+                          Row(
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(left: 18.0),
+                                child: InkWell(
+                                  onTap: () {
+                                    Get.back();
+                                  },
+                                  child: Container(
+                                    height: 36,
+                                    width: 36,
+                                    decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                                    child: Center(child: Icon(Icons.arrow_back_outlined, color: background.value)),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                "Shop",
+                                style: TextStyle(fontSize: 24, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Positioned(
+                      right: 18,
+                      bottom: -18,
+                      child: Container(
+                        height: 36,
+                        width: 101,
+                        decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(8)),
+                        child: Center(
+                          child: Text(
+                            "Follow Shop",
+                            style: TextStyle(fontSize: 14, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: 18,
+                      bottom: -40,
+                      child: Stack(
+                        children: [
+                          Container(
+                            height: 80,
+                            width: 80,
+                            decoration: BoxDecoration(
+                              color: lightGrey.value,
+                              shape: BoxShape.circle,
+                              border: Border.all(width: 2, color: background.value),
+                            ),
+                            child: widget.shop.profileImage != null && widget.shop.profileImage!.isNotEmpty
+                                ? ClipOval(
+                                    child: Image.network(
+                                      widget.shop.profileImage!,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (context, error, stackTrace) {
+                                        return Icon(Icons.store_outlined, size: 40, color: grey2.value);
+                                      },
+                                    ),
+                                  )
+                                : Icon(Icons.store_outlined, size: 40, color: grey2.value),
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 0,
+                            child: Container(
+                              height: 24,
+                              width: 25,
+                              decoration: BoxDecoration(
+                                color: primaryColor.value,
+                                shape: BoxShape.circle,
+                                border: Border.all(width: 2, color: background.value),
+                              ),
+                              child: Icon(Icons.camera_alt, size: 12, color: background.value),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: 40),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.shop.shopName ?? "Shop",
+                                style: TextStyle(fontSize: 20, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(Icons.verified, size: 20, color: Colors.blue),
+                            SizedBox(width: 10),
+                            Container(
+                              height: 16,
+                              padding: EdgeInsets.symmetric(horizontal: 8),
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: Color(0xffB34E10)),
+                              child: Center(
+                                child: Text(
+                                  "Top Seller",
+                                  style: TextStyle(fontSize: 10, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w500),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 3),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.shop.description ?? "No description available",
+                                style: TextStyle(fontSize: 14, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                              ),
+                            ),
+                            if (widget.isOwner) ...[
+                              SizedBox(width: 5),
+                              GestureDetector(
+                                onTap: () {
+                                  Get.to(() => EditShop(shop: widget.shop));
+                                },
+                                child: Container(
+                                  height: 36,
+                                  width: 36,
+                                  decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(6)),
+                                  child: Icon(Icons.edit, color: background.value, size: 18),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                              child: Icon(Icons.play_circle_outline, color: background.value),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                              child: Center(
+                                child: Text(
+                                  'TT',
+                                  style: TextStyle(color: background.value, fontWeight: FontWeight.bold, fontSize: 14),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                              child: Icon(Icons.camera_alt, color: background.value),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                              child: Icon(Icons.facebook, color: background.value),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                              child: Icon(Icons.chat_bubble_outline, color: background.value, size: 20),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: 16),
+                      Container(
+                        height: 70,
+                        width: Get.width,
+                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                children: [
+                                  Text(
+                                    "Total Sales",
+                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                  ),
+                                  Text(
+                                    "637k",
+                                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5.0),
+                              child: VerticalDivider(width: 2, color: grey1.value),
+                            ),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                children: [
+                                  Text(
+                                    "Reviews",
+                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                  ),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.star, color: yellowColor.value, size: 14),
+                                      SizedBox(width: 5),
+                                      Text(
+                                        "4.7 - 200k",
+                                        style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5.0),
+                              child: VerticalDivider(width: 2, color: grey1.value),
+                            ),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                children: [
+                                  Text(
+                                    "Created By",
+                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                  ),
+                                  Text(
+                                    "Jonathon Clark",
+                                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.shop.description != null && widget.shop.description!.length > 100) ...[
+                        SizedBox(height: 16),
+                        ReadMoreText(
+                          widget.shop.description!,
+                          style: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: grey2.value),
+                          trimLines: 2,
+                          colorClickableText: primaryColor.value,
+                          trimMode: TrimMode.Line,
+                          trimCollapsedText: 'Read More',
+                          trimExpandedText: ' Show less',
+                          lessStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
+                          moreStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
+                        ),
+                        SizedBox(height: 16),
+                      ],
+                      Container(
+                        height: 136,
+                        width: Get.width,
+                        padding: EdgeInsets.all(8),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: Color(0xffFEFAF5)),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                          children: [
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                        children: [
+                                          Text(
+                                            "Items",
+                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                          ),
+                                          Text(
+                                            "124",
+                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                        children: [
+                                          Text(
+                                            "Last Update",
+                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                          ),
+                                          Text(
+                                            "Aug, 2020",
+                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                        children: [
+                                          Text(
+                                            "Creator Earnings",
+                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                          ),
+                                          Text(
+                                            "6%",
+                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Divider(height: 1, color: primaryColorOpacity.value),
+                            Expanded(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Container(
+                                    width: 80,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                        children: [
+                                          Text(
+                                            "Chain",
+                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                          ),
+                                          Text(
+                                            "Ethereum",
+                                            style: TextStyle(fontSize: 12, color: Color(0xff000000), fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                                  ),
+                                  Expanded(
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                                        children: [
+                                          Text(
+                                            "Categories",
+                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                                            child: Text(
+                                              "Reading, Downloadable, Audios, Videos",
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(fontSize: 12, color: Color(0xff000000), fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (widget.isOwner) ...[
+                        SizedBox(height: 16),
+                        GestureDetector(
+                          onTap: () {
+                            Get.to(() => ShopHub(shop: widget.shop));
+                          },
+                          child: Container(
+                            height: 40,
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: primaryColor.value),
+                            child: Center(
+                              child: Text(
+                                "Shop Hub",
+                                style: TextStyle(fontSize: 16, color: background.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                      ] else ...[
+                        // Chat button for non-owners
+                        SizedBox(height: 16),
+                        GestureDetector(
+                          onTap: () => _openChat(),
+                          child: Container(
+                            height: 40,
+                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: primaryColor.value),
+                            child: Center(
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.chat_bubble_outline, color: background.value, size: 20),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    "Chat with Seller",
+                                    style: TextStyle(fontSize: 16, color: background.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }),
+    );
+  }
+}

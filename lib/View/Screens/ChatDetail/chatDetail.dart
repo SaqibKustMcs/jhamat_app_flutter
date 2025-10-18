@@ -1,0 +1,1646 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:skeletonizer/skeletonizer.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../../Constants/colors.dart';
+import '../../../Controllers/Chat/chat_controller.dart';
+import '../../../Models/Chat/chat_room_model.dart';
+import '../../../Models/Chat/message_model.dart';
+import '../../Widgets/imagePickerActionSheet.dart';
+import '../../../Services/uploadMediaService.dart';
+import '../../../Services/voice_recording_service.dart';
+import 'package:audioplayers/audioplayers.dart';
+
+class ChatDetailScreen extends StatefulWidget {
+  final ChatRoomModel chatRoom;
+
+  const ChatDetailScreen({super.key, required this.chatRoom});
+
+  @override
+  State<ChatDetailScreen> createState() => _ChatDetailScreenState();
+}
+
+class _ChatDetailScreenState extends State<ChatDetailScreen> {
+  final ChatController chatController = Get.find<ChatController>();
+  final TextEditingController messageController = TextEditingController();
+  final ScrollController scrollController = ScrollController();
+  Timer? _typingTimer;
+  bool _isTyping = false;
+
+  // Voice recording
+  late VoiceRecordingService voiceRecordingService;
+  bool _isRecording = false;
+  bool _isLongPressing = false;
+  
+  // Reactive text state
+  final RxString _messageText = ''.obs;
+
+  // Voice message metadata
+  double _lastRecordingDuration = 0.0;
+  int _lastRecordingFileSize = 0;
+
+  // Audio playback
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  String? _currentlyPlayingMessageId;
+  bool _isPlaying = false;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Initialize voice recording service
+    voiceRecordingService = Get.put(VoiceRecordingService());
+
+    // Set current chat room immediately and load messages
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      print('🚀 ChatDetailScreen initializing for chat room: ${widget.chatRoom.id}');
+      // Set current chat room ID immediately so WebSocket messages are captured
+      chatController.currentChatRoomId.value = widget.chatRoom.id!;
+      print('🚀 Set ChatController.currentChatRoomId to: ${widget.chatRoom.id}');
+      chatController.loadMessages(widget.chatRoom.id!);
+    });
+  }
+
+  @override
+  void dispose() {
+    _typingTimer?.cancel();
+    messageController.dispose();
+    scrollController.dispose();
+
+    // Clean up voice recording
+    if (_isRecording) {
+      voiceRecordingService.cancelRecording();
+    }
+
+    // Clean up audio player
+    _audioPlayer.dispose();
+    
+    // Clean up reactive text variable
+    _messageText.close();
+
+    // Mark messages as read when user leaves the chat
+    // Use addPostFrameCallback to avoid setState during dispose
+    if (widget.chatRoom.id != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        chatController.markChatRoomAsRead(widget.chatRoom.id!);
+      });
+    }
+
+    // Leave chat room when screen is disposed
+    // Use addPostFrameCallback to avoid setState during dispose
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      chatController.leaveChatRoom();
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBuyer = widget.chatRoom.buyerId == chatController.currentUserId.value;
+    final otherUser = isBuyer ? widget.chatRoom.seller : widget.chatRoom.buyer;
+
+    return WillPopScope(
+      onWillPop: () async {
+        // Mark messages as read when user uses system back button
+        if (widget.chatRoom.id != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            chatController.markChatRoomAsRead(widget.chatRoom.id!);
+          });
+        }
+        return true; // Allow navigation back
+      },
+      child: Scaffold(
+        backgroundColor: background.value,
+        appBar: AppBar(
+          backgroundColor: primaryColor.value,
+          elevation: 0,
+          leading: InkWell(
+            onTap: () {
+              // Mark messages as read when user presses back button
+              if (widget.chatRoom.id != null) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  chatController.markChatRoomAsRead(widget.chatRoom.id!);
+                });
+              }
+              Get.back();
+            },
+            child: Icon(Icons.arrow_back_ios, color: background.value, size: 20),
+          ),
+          title: Row(
+            children: [
+              // Profile image
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
+                child: otherUser?.profilePic != null && otherUser!.profilePic.isNotEmpty
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: Image.network(
+                          otherUser.profilePic,
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Icon(Icons.person, size: 20, color: grey2.value);
+                          },
+                        ),
+                      )
+                    : Icon(Icons.person, size: 20, color: grey2.value),
+              ),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      otherUser?.fullName ?? otherUser?.name ?? 'Unknown User',
+                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: background.value),
+                    ),
+                    Text(
+                      widget.chatRoom.shop?.shopName ?? 'Shop',
+                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: background.value.withOpacity(0.8)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            // More options
+            PopupMenuButton<String>(
+              icon: Icon(Icons.more_vert, color: background.value),
+              onSelected: (value) {
+                switch (value) {
+                  case 'delete':
+                    _showDeleteChatConfirmation();
+                    break;
+                  case 'block':
+                    _showBlockUserConfirmation();
+                    break;
+                }
+              },
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete, color: Colors.red, size: 20),
+                      SizedBox(width: 8),
+                      Text('Delete Chat'),
+                    ],
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'block',
+                  child: Row(
+                    children: [
+                      Icon(Icons.block, color: Colors.orange, size: 20),
+                      SizedBox(width: 8),
+                      Text('Block User'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            // Messages list
+            Expanded(
+              child: Obx(() {
+                print('🔄 ChatDetailScreen Obx rebuild - messages count: ${chatController.messages.length}');
+                print('🔄 ChatDetailScreen Obx rebuild - isLoadingMessages: ${chatController.isLoadingMessages.value}');
+                print('🔄 ChatDetailScreen Obx rebuild - currentChatRoomId: ${chatController.currentChatRoomId.value}');
+                
+                if (chatController.isLoadingMessages.value) {
+                  print('🔄 Building loading state');
+                  return _buildLoadingState();
+                }
+
+                if (chatController.messages.isEmpty) {
+                  print('🔄 Building empty state');
+                  return _buildEmptyState();
+                }
+
+                print('🔄 Building messages list with ${chatController.messages.length} messages');
+                return _buildMessagesList();
+              }),
+            ),
+
+            // Message input
+            _buildMessageInput(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Skeletonizer(
+      enabled: true,
+      child: ListView.builder(padding: EdgeInsets.all(16), itemCount: 5, itemBuilder: (context, index) => _buildSkeletonMessage(index % 2 == 0)),
+    );
+  }
+
+  Widget _buildSkeletonMessage(bool isMe) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 16),
+      child: Row(
+        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        children: [
+          if (!isMe) ...[
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
+            ),
+            SizedBox(width: 8),
+          ],
+          Container(
+            width: 200,
+            padding: EdgeInsets.all(12),
+            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(16)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: 14,
+                  width: 150,
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.5), borderRadius: BorderRadius.circular(7)),
+                ),
+                SizedBox(height: 4),
+                Container(
+                  height: 12,
+                  width: 100,
+                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.5), borderRadius: BorderRadius.circular(6)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
+            child: Icon(Icons.chat_bubble_outline, size: 40, color: primaryColor.value),
+          ),
+          SizedBox(height: 16),
+          Text(
+            'Start a conversation',
+            style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Send a message to begin chatting',
+            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMessagesList() {
+    return ListView.builder(
+      controller: scrollController,
+      padding: EdgeInsets.all(16),
+      itemCount: chatController.messages.length,
+      reverse: true,
+      itemBuilder: (context, index) {
+        final message = chatController.messages[index];
+        final isMe = message.senderId == chatController.currentUserId.value;
+        return _buildMessageBubble(message, isMe);
+      },
+    );
+  }
+
+  Widget _buildMessageBubble(MessageModel message, bool isMe) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 16),
+      child: Row(
+        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!isMe) ...[
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
+              child: message.sender?.profilePic != null && message.sender!.profilePic.isNotEmpty
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        message.sender!.profilePic,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Icon(Icons.person, size: 16, color: grey2.value);
+                        },
+                      ),
+                    )
+                  : Icon(Icons.person, size: 16, color: grey2.value),
+            ),
+            SizedBox(width: 8),
+          ],
+
+          // Message bubble
+          Flexible(
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
+              padding: EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isMe ? primaryColor.value : background.value,
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 8, offset: Offset(0, 2))],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Message content
+                  if (message.isTextMessage)
+                    Text(
+                      message.messageContent,
+                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isMe ? Colors.white : darkGrey.value),
+                    )
+                  else if (message.isImageMessage)
+                    _buildImageMessage(message)
+                  else if (message.isVideoMessage)
+                    _buildVideoMessage(message)
+                  else if (message.isFileMessage)
+                    _buildFileMessage(message)
+                  else if (message.isVoiceMessage)
+                    _buildVoiceMessage(message),
+
+                  SizedBox(height: 4),
+
+                  // Time and read status
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _formatMessageTime(message.createdAt ?? DateTime.now()),
+                        style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isMe ? Colors.white.withOpacity(0.8) : grey2.value),
+                      ),
+                      if (isMe) ...[
+                        SizedBox(width: 4),
+                        Icon(message.isRead ? Icons.done_all : Icons.done, size: 16, color: message.isRead ? Colors.blue : Colors.white.withOpacity(0.8)),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImageMessage(MessageModel message) {
+    return Container(
+      constraints: BoxConstraints(maxWidth: 200, maxHeight: 200),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: message.mediaUrl != null
+            ? Image.network(
+                message.mediaUrl!,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    height: 100,
+                    color: lightGrey.value,
+                    child: Icon(Icons.broken_image, color: grey2.value),
+                  );
+                },
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    height: 100,
+                    color: lightGrey.value,
+                    child: Center(
+                      child: CircularProgressIndicator(
+                        value: loadingProgress.expectedTotalBytes != null ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes! : null,
+                        strokeWidth: 2,
+                        color: primaryColor.value,
+                      ),
+                    ),
+                  );
+                },
+              )
+            : Container(
+                height: 100,
+                color: lightGrey.value,
+                child: Icon(Icons.image, color: grey2.value),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildVideoMessage(MessageModel message) {
+    return Container(
+      width: 200,
+      height: 120,
+      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
+      child: Stack(
+        children: [
+          if (message.metadata?.thumbnail != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(message.metadata!.thumbnail!, fit: BoxFit.cover, width: 200, height: 120),
+            ),
+          Center(
+            child: Container(
+              padding: EdgeInsets.all(8),
+              decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
+              child: Icon(Icons.play_arrow, color: Colors.white, size: 24),
+            ),
+          ),
+          if (message.metadata?.duration != null)
+            Positioned(
+              bottom: 8,
+              right: 8,
+              child: Container(
+                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+                child: Text(
+                  _formatDuration(message.metadata!.duration!),
+                  style: TextStyle(fontSize: 12, color: Colors.white, fontFamily: "Nunito Sans"),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFileMessage(MessageModel message) {
+    return Container(
+      padding: EdgeInsets.all(12),
+      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
+      child: Row(
+        children: [
+          Icon(Icons.attach_file, color: grey2.value),
+          SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  message.metadata?.fileName ?? 'File',
+                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (message.metadata?.fileSize != null)
+                  Text(
+                    _formatFileSize(message.metadata!.fileSize!),
+                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                  ),
+              ],
+            ),
+          ),
+          Icon(Icons.download, color: primaryColor.value),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVoiceMessage(MessageModel message) {
+    final isCurrentlyPlaying = _currentlyPlayingMessageId == message.id;
+
+    return GestureDetector(
+      onTap: () => _toggleVoicePlayback(message),
+      child: Container(
+        padding: EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: lightGrey.value,
+          borderRadius: BorderRadius.circular(8),
+          border: isCurrentlyPlaying ? Border.all(color: primaryColor.value, width: 2) : null,
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.mic, color: primaryColor.value),
+            SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Voice Message',
+                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  ),
+                  if (message.metadata?.duration != null)
+                    Text(
+                      _formatDuration(message.metadata!.duration!),
+                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                    ),
+                ],
+              ),
+            ),
+            if (isCurrentlyPlaying && _isPlaying)
+              SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value))
+            else
+              Icon(isCurrentlyPlaying ? Icons.pause : Icons.play_arrow, color: primaryColor.value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMessageInput() {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: background.value,
+        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -2))],
+      ),
+      child: Row(
+        children: [
+          // Image/Attachment button
+          IconButton(
+            onPressed: _showAttachmentOptions,
+            icon: Icon(Icons.image_outlined, color: primaryColor.value),
+          ),
+
+          // Message input
+          Expanded(
+            child: Container(
+              decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(24)),
+              child: Obx(() {
+                final typingUsers = chatController.getTypingUsers();
+                final hintText = typingUsers.isNotEmpty ? ' typing...' : 'Type a message...';
+
+                return TextField(
+                  controller: messageController,
+                  onChanged: (text) {
+                    _messageText.value = text;
+                    _onTextChanged(text);
+                  },
+                  decoration: InputDecoration(
+                    hintText: hintText,
+                    hintStyle: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  ),
+                  maxLines: null,
+                  textCapitalization: TextCapitalization.sentences,
+                );
+              }),
+            ),
+          ),
+
+          SizedBox(width: 8),
+
+          // Dynamic Send/Voice button
+          Obx(() => _buildSendOrVoiceButton()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSendOrVoiceButton() {
+    // Use reactive variables to track text changes
+    final hasText = _messageText.value.trim().isNotEmpty;
+    final isRecording = voiceRecordingService.isRecording.value;
+
+    print('🔘 Button state: hasText=$hasText, isRecording=$isRecording, text="${_messageText.value}"');
+
+    if (hasText || isRecording) {
+      // Show send button when there's text or recording
+      return Container(
+        decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
+        child: IconButton(
+          onPressed: isRecording ? _stopAndSendVoiceMessage : _sendMessage,
+          icon: Icon(Icons.send, color: Colors.white),
+        ),
+      );
+    } else {
+      // Show voice button when no text
+      return GestureDetector(
+        onLongPressStart: (_) {
+          print('🎤 Long press started');
+          // Use Future.microtask to avoid GetX context issues
+          Future.microtask(() => _startVoiceRecording());
+        },
+        onLongPressEnd: (_) {
+          print('🎤 Long press ended');
+          _stopVoiceRecording();
+        },
+        onLongPressCancel: () {
+          print('🎤 Long press cancelled');
+          // Only cancel if we're actually recording
+          if (_isRecording) {
+            _cancelVoiceRecording();
+          }
+        },
+        child: Container(
+          decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
+          child: IconButton(
+            onPressed: null, // Disable tap, only long press works
+            icon: Icon(Icons.mic, color: Colors.white),
+          ),
+        ),
+      );
+    }
+  }
+
+  void _onTextChanged(String text) {
+    if (text.isNotEmpty && !_isTyping) {
+      _isTyping = true;
+      chatController.startTyping(widget.chatRoom.id!);
+    }
+
+    _typingTimer?.cancel();
+    _typingTimer = Timer(Duration(seconds: 2), () {
+      if (_isTyping) {
+        _isTyping = false;
+        chatController.stopTyping(widget.chatRoom.id!);
+      }
+    });
+  }
+
+  void _sendMessage() {
+    final text = messageController.text.trim();
+    if (text.isEmpty) return;
+
+    final isBuyer = widget.chatRoom.buyerId == chatController.currentUserId.value;
+    final receiverId = isBuyer ? widget.chatRoom.sellerId : widget.chatRoom.buyerId;
+
+    chatController.sendMessage(chatRoomId: widget.chatRoom.id!, receiverId: receiverId, messageType: MessageType.text, messageContent: text);
+
+    messageController.clear();
+
+    if (_isTyping) {
+      _isTyping = false;
+      chatController.stopTyping(widget.chatRoom.id!);
+    }
+
+    // Scroll to bottom to show latest messages
+    // WidgetsBinding.instance.addPostFrameCallback((_) {
+    //   if (scrollController.hasClients) {
+    //     scrollController.animateTo(scrollController.position.maxScrollExtent, duration: Duration(milliseconds: 300), curve: Curves.easeOut);
+    //   }
+    // });
+  }
+
+  void _showAttachmentOptions() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: background.value,
+          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+            ),
+            SizedBox(height: 24),
+
+            Text(
+              'Send Attachment',
+              style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+            ),
+            SizedBox(height: 24),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                _buildAttachmentOption(Icons.camera_alt, 'Camera', () {
+                  Get.back();
+                  _pickImageFromCamera();
+                }),
+                _buildAttachmentOption(Icons.photo_library, 'Gallery', () {
+                  Get.back();
+                  _pickImageFromGallery();
+                }),
+                _buildAttachmentOption(Icons.videocam, 'Video', () {
+                  Get.back();
+                  // TODO: Implement video picker
+                }),
+                _buildAttachmentOption(Icons.attach_file, 'File', () {
+                  Get.back();
+                  // TODO: Implement file picker
+                }),
+                _buildAttachmentOption(Icons.mic, 'Voice', () {
+                  Get.back();
+                  // TODO: Implement voice recording
+                }),
+              ],
+            ),
+            SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttachmentOption(IconData icon, String label, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
+            child: Icon(icon, color: primaryColor.value, size: 28),
+          ),
+          SizedBox(height: 8),
+          Text(
+            label,
+            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDeleteChatConfirmation() {
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Delete Chat',
+          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+        ),
+        content: Text(
+          'Are you sure you want to delete this chat? This action cannot be undone.',
+          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: Text(
+              'Cancel',
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              // TODO: Implement delete chat
+              Get.snackbar(
+                'Info',
+                'Delete chat functionality coming soon',
+                snackPosition: SnackPosition.BOTTOM,
+                backgroundColor: Colors.orange.shade400,
+                colorText: Colors.white,
+                margin: const EdgeInsets.all(10),
+              );
+            },
+            child: Text(
+              'Delete',
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showBlockUserConfirmation() {
+    Get.dialog(
+      AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Block User',
+          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+        ),
+        content: Text(
+          'Are you sure you want to block this user? You will not be able to receive messages from them.',
+          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: Text(
+              'Cancel',
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+            ),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              // TODO: Implement block user
+              Get.snackbar(
+                'Info',
+                'Block user functionality coming soon',
+                snackPosition: SnackPosition.BOTTOM,
+                backgroundColor: Colors.orange.shade400,
+                colorText: Colors.white,
+                margin: const EdgeInsets.all(10),
+              );
+            },
+            child: Text(
+              'Block',
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: Colors.red),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatMessageTime(DateTime dateTime) {
+    final now = DateTime.now();
+    final difference = now.difference(dateTime);
+
+    if (difference.inDays > 0) {
+      return '${dateTime.day}/${dateTime.month}';
+    } else if (difference.inHours > 0) {
+      return '${difference.inHours}h';
+    } else if (difference.inMinutes > 0) {
+      return '${difference.inMinutes}m';
+    } else {
+      return 'now';
+    }
+  }
+
+  String _formatDuration(int seconds) {
+    final minutes = seconds ~/ 60;
+    final remainingSeconds = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${remainingSeconds.toString().padLeft(2, '0')}';
+  }
+
+  String _formatFileSize(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  /// Pick image from camera
+  void _pickImageFromCamera() {
+    ImagePickerActionSheet(
+      onCompletion: (result) {
+        if (result is File || result is XFile) {
+          _sendImageMessage(result);
+        } else if (result is String && result != 'No file selected.') {
+          Get.snackbar('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+        }
+      },
+    ).imgFromCamera(context);
+  }
+
+  /// Pick image from gallery
+  void _pickImageFromGallery() {
+    ImagePickerActionSheet(
+      onCompletion: (result) {
+        if (result is File || result is XFile) {
+          _sendImageMessage(result);
+        } else if (result is String && result != 'No file selected.') {
+          Get.snackbar('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+        }
+      },
+    ).imgFromGallery(context);
+  }
+
+  /// Send image message
+  Future<void> _sendImageMessage(dynamic imageFile) async {
+    try {
+      // Show loading indicator
+      Get.dialog(
+        Center(
+          child: Container(
+            padding: EdgeInsets.all(20),
+            decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: primaryColor.value),
+                SizedBox(height: 16),
+                Text(
+                  'Sending image...',
+                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        barrierDismissible: false,
+      );
+
+      // Convert to File if it's XFile
+      File file;
+      if (imageFile is XFile) {
+        file = File(imageFile.path);
+      } else {
+        file = imageFile as File;
+      }
+
+      // Upload image to server
+      final uploadService = UploadMediaService();
+      final uploadResult = await uploadService.callUploadMedia(context, 'chat', file);
+
+      if (uploadResult != null && uploadResult.isNotEmpty) {
+        // Send image message
+        await chatController.sendMessage(
+          chatRoomId: widget.chatRoom.id!,
+          receiverId: widget.chatRoom.buyerId == chatController.currentUserId.value ? widget.chatRoom.sellerId : widget.chatRoom.buyerId,
+          messageType: MessageType.image,
+          messageContent: 'Image',
+          mediaUrl: uploadResult,
+        );
+
+        Get.back(); // Close loading dialog
+        Get.snackbar(
+          'Success',
+          'Image sent successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      } else {
+        Get.back(); // Close loading dialog
+        Get.snackbar(
+          'Error',
+          'Failed to upload image',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      }
+    } catch (e) {
+      Get.back(); // Close loading dialog
+      print('Error sending image: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to send image: ${e.toString()}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    }
+  }
+
+  // Voice Recording Methods
+  Future<void> _startVoiceRecording() async {
+    try {
+      print('🎤 ChatDetail: Starting voice recording...');
+      
+      // Prevent multiple recording attempts
+      if (_isRecording) {
+        print('🎤 ChatDetail: Already recording, ignoring start request');
+        return;
+      }
+      
+      final success = await voiceRecordingService.startRecording();
+      print('🎤 ChatDetail: Recording start result: $success');
+      if (success) {
+        setState(() {
+          _isRecording = true;
+        });
+        print('🎤 ChatDetail: Recording state set to true, showing indicator...');
+
+        // Show recording indicator
+        _showRecordingIndicator();
+      } else {
+        // Show alternative options for devices that don't support recording
+        _showRecordingAlternatives();
+      }
+    } catch (e) {
+      print('Error starting voice recording: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to start recording: ${e.toString()}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    }
+  }
+
+  Future<void> _stopVoiceRecording() async {
+    print('⏹️ ChatDetail: _stopVoiceRecording called - _isRecording: $_isRecording');
+    if (!_isRecording) {
+      print('⏹️ ChatDetail: Not recording, ignoring stop request');
+      return;
+    }
+
+    try {
+      // Store metadata before stopping
+      _lastRecordingDuration = voiceRecordingService.recordingDuration.value;
+      _lastRecordingFileSize = voiceRecordingService.getRecordingFileSize();
+      
+      print('⏹️ ChatDetail: Storing metadata - duration: $_lastRecordingDuration, fileSize: $_lastRecordingFileSize');
+
+      final recordingPath = await voiceRecordingService.stopRecording();
+      print('⏹️ ChatDetail: Recording stopped, path: $recordingPath');
+      
+      setState(() {
+        _isRecording = false;
+      });
+
+      if (recordingPath != null && File(recordingPath).existsSync()) {
+        print('⏹️ ChatDetail: Recording file exists, showing confirmation dialog');
+        // Show confirmation dialog to send or cancel
+        _showVoiceMessageConfirmation(recordingPath);
+      } else {
+        print('⏹️ ChatDetail: Recording file does not exist or is null');
+        Get.snackbar(
+          'Error',
+          'Recording file not found. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      }
+    } catch (e) {
+      print('Error stopping voice recording: $e');
+      setState(() {
+        _isRecording = false;
+      });
+    }
+  }
+
+  Future<void> _cancelVoiceRecording() async {
+    print('❌ ChatDetail: _cancelVoiceRecording called - _isRecording: $_isRecording');
+    if (!_isRecording) return;
+
+    try {
+      print('❌ ChatDetail: Calling voiceRecordingService.cancelRecording()...');
+      await voiceRecordingService.cancelRecording();
+      setState(() {
+        _isRecording = false;
+      });
+      print('❌ ChatDetail: Recording cancelled successfully');
+    } catch (e) {
+      print('Error cancelling voice recording: $e');
+      setState(() {
+        _isRecording = false;
+      });
+    }
+  }
+
+  Future<void> _stopAndSendVoiceMessage() async {
+    if (!_isRecording) return;
+
+    try {
+      // Store metadata before stopping
+      _lastRecordingDuration = voiceRecordingService.recordingDuration.value;
+      _lastRecordingFileSize = voiceRecordingService.getRecordingFileSize();
+
+      final recordingPath = await voiceRecordingService.stopRecording();
+      setState(() {
+        _isRecording = false;
+      });
+
+      if (recordingPath != null && File(recordingPath).existsSync()) {
+        await _sendVoiceMessage(recordingPath);
+      }
+    } catch (e) {
+      print('Error stopping and sending voice message: $e');
+      setState(() {
+        _isRecording = false;
+      });
+    }
+  }
+
+  void _showRecordingIndicator() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (context) => Obx(
+        () => Container(
+          decoration: BoxDecoration(
+            color: background.value,
+            borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Handle bar
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+              ),
+              SizedBox(height: 24),
+
+              // Animated recording indicator
+              _buildAnimatedRecordingIndicator(),
+              SizedBox(height: 16),
+
+              Text(
+                'Recording...',
+                style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+              ),
+              SizedBox(height: 8),
+
+              // Duration with animation
+              _buildAnimatedDuration(),
+              SizedBox(height: 24),
+
+              // Action buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  // Delete button
+                  GestureDetector(
+                    onTap: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      }
+                      _cancelVoiceRecording();
+                    },
+                    child: Container(
+                      width: 60,
+                      height: 60,
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade50,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.red.shade300, width: 2),
+                      ),
+                      child: Icon(Icons.delete_outline, color: Colors.red.shade400, size: 28),
+                    ),
+                  ),
+                  
+                  // Recording status indicator
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade400,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.mic, color: Colors.white, size: 28),
+                  ),
+                  
+                  // Send button (placeholder for future use)
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: primaryColor.value.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: primaryColor.value.withOpacity(0.3), width: 2),
+                    ),
+                    child: Icon(Icons.send, color: primaryColor.value, size: 28),
+                  ),
+                ],
+              ),
+              SizedBox(height: 16),
+
+              // Instructions
+              Text(
+                'Release to send • Tap delete to cancel',
+                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnimatedRecordingIndicator() {
+    return TweenAnimationBuilder<double>(
+      duration: Duration(milliseconds: 1000),
+      tween: Tween(begin: 0.8, end: 1.2),
+      builder: (context, value, child) {
+        return Transform.scale(
+          scale: value,
+          child: Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: Colors.red.shade400,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.red.shade400.withOpacity(0.3),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Pulsing background
+                Container(
+                  width: 100,
+                  height: 100,
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade400.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                // Microphone icon
+                Icon(Icons.mic, color: Colors.white, size: 40),
+                // Recording dot
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+      onEnd: () {
+        // Restart animation
+        if (voiceRecordingService.isRecording.value) {
+          _buildAnimatedRecordingIndicator();
+        }
+      },
+    );
+  }
+
+  Widget _buildAnimatedDuration() {
+    return Obx(() {
+      return TweenAnimationBuilder<double>(
+        duration: Duration(milliseconds: 500),
+        tween: Tween(begin: 0.9, end: 1.0),
+        builder: (context, value, child) {
+          return Transform.scale(
+            scale: value,
+            child: Container(
+              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: primaryColor.value.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: primaryColor.value.withOpacity(0.3)),
+              ),
+              child: Text(
+                voiceRecordingService.getFormattedDuration(),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w700,
+                  color: primaryColor.value,
+                ),
+              ),
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  void _showRecordingAlternatives() {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: background.value,
+          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+            ),
+            SizedBox(height: 24),
+
+            // Icon
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: Colors.orange.shade100, shape: BoxShape.circle),
+              child: Icon(Icons.mic_off, color: Colors.orange.shade600, size: 30),
+            ),
+            SizedBox(height: 16),
+
+            Text(
+              'Voice Recording Not Available',
+              style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+            ),
+            SizedBox(height: 8),
+
+            Text(
+              'Your device doesn\'t support voice recording. This might be an emulator or device without microphone support.',
+              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: 24),
+
+            // Alternative options
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      Get.back();
+                      // Focus on text input
+                      FocusScope.of(context).requestFocus(FocusNode());
+                    },
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: primaryColor.value),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(
+                      'Type Message',
+                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      Get.back();
+                      // Show image picker
+                      _pickImageFromGallery();
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor.value,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(
+                      'Send Image',
+                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showVoiceMessageConfirmation(String recordingPath) {
+    print('🎵 ChatDetail: _showVoiceMessageConfirmation called with path: $recordingPath');
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context); // Close recording indicator
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (context) => Container(
+        decoration: BoxDecoration(
+          color: background.value,
+          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Handle bar
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+            ),
+            SizedBox(height: 24),
+
+            // Voice message preview
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
+              child: Icon(Icons.play_arrow, color: primaryColor.value, size: 30),
+            ),
+            SizedBox(height: 16),
+
+            Text(
+              'Voice Message',
+              style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+            ),
+            SizedBox(height: 8),
+
+              Text(
+                _formatDuration(_lastRecordingDuration.round()),
+                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", color: grey2.value),
+              ),
+            SizedBox(height: 24),
+
+            // Action buttons
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      }
+                      _cancelVoiceRecording();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: grey2.value),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(
+                      'Cancel',
+                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+                    ),
+                  ),
+                ),
+                SizedBox(width: 16),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      if (Navigator.canPop(context)) {
+                        Navigator.pop(context);
+                      }
+                      _sendVoiceMessage(recordingPath);
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor.value,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: Text(
+                      'Send',
+                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _sendVoiceMessage(String recordingPath) async {
+    try {
+      // Show loading indicator
+      Get.dialog(
+        Center(
+          child: Container(
+            padding: EdgeInsets.all(20),
+            decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                CircularProgressIndicator(color: primaryColor.value),
+                SizedBox(height: 16),
+                Text(
+                  'Sending voice message...',
+                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                ),
+              ],
+            ),
+          ),
+        ),
+        barrierDismissible: false,
+      );
+
+      // Upload voice file to server
+      final uploadService = UploadMediaService();
+      final uploadResult = await uploadService.callUploadMedia(context, 'chat', File(recordingPath));
+
+      if (uploadResult != null && uploadResult.isNotEmpty) {
+        // Send voice message
+        await chatController.sendMessage(
+          chatRoomId: widget.chatRoom.id!,
+          receiverId: widget.chatRoom.buyerId == chatController.currentUserId.value ? widget.chatRoom.sellerId : widget.chatRoom.buyerId,
+          messageType: MessageType.voice,
+          messageContent: 'Voice Message',
+          mediaUrl: uploadResult,
+          metadata: MessageMetadata(
+            duration: _lastRecordingDuration.round(),
+            fileName: 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a',
+            fileSize: _lastRecordingFileSize,
+          ),
+        );
+
+        Get.back(); // Close loading dialog
+        Get.snackbar(
+          'Success',
+          'Voice message sent successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      } else {
+        Get.back(); // Close loading dialog
+        Get.snackbar(
+          'Error',
+          'Failed to upload voice message',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      }
+    } catch (e) {
+      Get.back(); // Close loading dialog
+      print('Error sending voice message: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to send voice message: ${e.toString()}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    }
+  }
+
+  // Voice Playback Methods
+  Future<void> _toggleVoicePlayback(MessageModel message) async {
+    try {
+      if (_currentlyPlayingMessageId == message.id) {
+        // Currently playing this message - pause/stop it
+        if (_isPlaying) {
+          await _audioPlayer.pause();
+          setState(() {
+            _isPlaying = false;
+          });
+        } else {
+          await _audioPlayer.resume();
+          setState(() {
+            _isPlaying = true;
+          });
+        }
+      } else {
+        // Play this message (stop any currently playing)
+        await _stopCurrentPlayback();
+
+        if (message.mediaUrl != null && message.mediaUrl!.isNotEmpty) {
+          await _audioPlayer.play(UrlSource(message.mediaUrl!));
+
+          setState(() {
+            _currentlyPlayingMessageId = message.id;
+            _isPlaying = true;
+          });
+
+          // Listen for completion
+          _audioPlayer.onPlayerComplete.listen((_) {
+            setState(() {
+              _currentlyPlayingMessageId = null;
+              _isPlaying = false;
+            });
+          });
+        } else {
+          Get.snackbar(
+            'Error',
+            'Voice message file not available',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red.shade400,
+            colorText: Colors.white,
+            margin: const EdgeInsets.all(10),
+          );
+        }
+      }
+    } catch (e) {
+      print('Error playing voice message: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to play voice message',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    }
+  }
+
+  Future<void> _stopCurrentPlayback() async {
+    try {
+      await _audioPlayer.stop();
+      setState(() {
+        _currentlyPlayingMessageId = null;
+        _isPlaying = false;
+      });
+    } catch (e) {
+      print('Error stopping audio playback: $e');
+    }
+  }
+}
