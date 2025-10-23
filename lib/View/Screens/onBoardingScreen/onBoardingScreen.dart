@@ -50,7 +50,7 @@ class OnBoardingScreen extends StatelessWidget {
                     children: [
                       Stack(
                         children: [
-                          SvgPicture.asset("assets/images/Subtract (2).svg", width: MediaQuery.of(context).size.width),
+                          SvgPicture.asset("assets/images/Subtract (2).svg", width: MediaQuery.of(context).size.width, color: primaryColor.value),
                           Positioned(
                             child: Padding(
                               padding: EdgeInsets.symmetric(horizontal: 10),
@@ -81,7 +81,7 @@ class OnBoardingScreen extends StatelessWidget {
                               // Mark first launch as complete
                               final prefs = await SharedPreferences.getInstance();
                               await prefs.setBool('firstLaunch', false);
-                              
+
                               // Navigate to login
                               Get.offAll(() => const LoginScreen(), transition: Transition.fadeIn);
                             },

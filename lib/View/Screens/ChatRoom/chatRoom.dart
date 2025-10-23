@@ -9,6 +9,7 @@ import '../../../Services/websocket_service.dart';
 import '../../../Models/Chat/message_model.dart';
 import '../../../Services/sharedPrefs.dart';
 import '../../../Controllers/Chat/chat_controller.dart';
+import '../../Widgets/ChatBubble/enhanced_chat_bubble.dart';
 
 class ChatRoom extends StatefulWidget {
   final String? chatRoomId;
@@ -548,159 +549,155 @@ class _ChatRoomState extends State<ChatRoom> {
     String? time,
     String? deliver,
   }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: isSelf == "true" ? MainAxisAlignment.end : MainAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 38.0, bottom: 20, top: 10),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: Get.width * 0.75, minWidth: Get.width * 0.1),
-                child: DecoratedBox(
-                  decoration: myId != senderId
-                      ? BoxDecoration(
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(15),
-                            bottomLeft: Radius.circular(0),
-                            bottomRight: Radius.circular(15),
-                            topRight: Radius.circular(15),
-                          ),
-                          color: background.value,
-                        )
-                      : BoxDecoration(
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(15),
-                            bottomLeft: Radius.circular(15),
-                            bottomRight: Radius.circular(0),
-                            topRight: Radius.circular(15),
-                          ),
-                          color: msgType == "voice" ? background.value : primaryColor.value,
-                        ),
-                  child: Column(
-                    children: [
-                      msgType == "text"
-                          ? Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Text(
-                                "${text}",
-                                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isSelf == "true" ? background.value : grey3.value),
-                              ),
-                            )
-                          : msgType == "image"
-                          ? Container(
-                              height: 200,
-                              width: 200,
-                              decoration: BoxDecoration(color: Colors.blue, borderRadius: BorderRadius.circular(12)),
-                              child: Image.asset("$image", fit: BoxFit.fill),
-                            )
-                          : isSelf == true
-                          ? Container(
-                              child: VoiceMessage(
-                                contactPlayIconColor: darkGrey.value,
-
-                                meFgColor: primaryColor.value,
-                                radius: 20.0,
-                                meBgColor: background.value,
-                                noiseCount: 5,
-                                mePlayIconColor: darkGrey.value,
-                                contactBgColor: darkGrey.value,
-                                contactPlayIconBgColor: Colors.white,
-                                contactFgColor: background.value,
-                                formatDuration: (v) {
-                                  print('-----> duration $v');
-                                  return '';
-                                },
-                                showDuration: false,
-
-                                // duration: Duration(seconds: 2),
-                                duration: Duration(seconds: 5),
-
-                                played: true,
-                                // To show played badge or not.
-                                me: true,
-                                // Set message side.
-                                onPlay: () {}, // Do something when voice played.
-                              ),
-                            )
-                          : VoiceMessage(
-                              meBgColor: Colors.red,
-                              noiseCount: 5,
-
-                              waveForm: [10],
-                              mePlayIconColor: darkGrey.value,
-                              contactBgColor: background.value,
-                              contactPlayIconBgColor: background.value,
-                              contactFgColor: background.value,
-
-                              showDuration: true,
-                              // duration: Duration(seconds: 2),
-                              duration: Duration(seconds: 6),
-                              formatDuration: (v) {
-                                print('-----> duration $v');
-                                return '';
-                              },
-
-                              // mePlayIconColor: primaryColor.value,
-
-                              // contactBgColor: primaryColor.value,
-                              // contactPlayIconColor:Colors.red,
-                              audioSrc: '',
-                              played: true,
-                              // To show played badge or not.
-                              me: false,
-                              // Set message side.
-                              onPlay: () {}, // Do something when voice played.
-                            ),
-                    ],
-                  ),
-                ),
+    final isMe = isSelf == "true";
+    
+    return Container(
+      margin: EdgeInsets.only(bottom: 16),
+      child: Row(
+        mainAxisAlignment: isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          // Avatar for received messages
+          if (!isMe) ...[
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: rImage != null && rImage.isNotEmpty && rImage != "assets/images/chat1.png"
+                    ? Image.asset(rImage, fit: BoxFit.cover)
+                    : Image.asset("assets/images/chat1.png", fit: BoxFit.cover),
               ),
             ),
-            Positioned.fill(
-              bottom: 0,
+            SizedBox(width: 8),
+          ],
 
+          // Enhanced message bubble
+          Flexible(
+            child: Container(
+              constraints: BoxConstraints(maxWidth: Get.width * 0.75),
+              child: _buildEnhancedMessageContainer(
+                text: text,
+                msgType: msgType,
+                image: image,
+                isMe: isMe,
+                time: time,
+                deliver: deliver,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEnhancedMessageContainer({
+    String? text,
+    String? msgType,
+    String? image,
+    required bool isMe,
+    String? time,
+    String? deliver,
+  }) {
+    return EnhancedChatBubble(
+      message: text ?? "",
+      isFromMe: isMe,
+      backgroundColor: isMe ? primaryColor.value : background.value,
+      textColor: isMe ? Colors.white : darkGrey.value,
+      maxWidth: Get.width * 0.75,
+      cornerRadius: 18.0,
+      tailLength: 14.0,
+      showShadow: true,
+      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Message content
+          if (msgType == "text")
+            Text(
+              text ?? "",
+              style: TextStyle(
+                fontSize: 14,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w400,
+                color: isMe ? Colors.white : darkGrey.value,
+                height: 1.3,
+              ),
+            )
+          else if (msgType == "image")
+            Container(
+              height: 200,
+              width: 200,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                color: Colors.grey.shade200,
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: image != null && image.isNotEmpty
+                    ? Image.asset(image, fit: BoxFit.cover)
+                    : Icon(Icons.image, size: 50, color: grey2.value),
+              ),
+            )
+          else if (msgType == "voice")
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: isSelf == "true" ? MainAxisAlignment.end : MainAxisAlignment.start,
                 children: [
-                  isSelf == "true"
-                      ? SizedBox(height: 0, width: 0)
-                      : Container(
-                          height: 32,
-                          width: 32,
-                          decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                          child: Image.asset("assets/images/chat1.png", fit: BoxFit.fill),
-                        ),
-                  SizedBox(width: 10),
-
-                  Padding(
-                    padding: const EdgeInsets.only(right: 0),
-                    child: Row(
-                      children: [
-                        Text(
-                          "$time",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
-                        ),
-                        SizedBox(width: 3),
-
-                        if (isSelf == "true")
-                          deliver == "deliver"
-                              ? Container(height: 8, width: 14.5, child: Image.asset("assets/images/111.png"))
-                              : Container(height: 8, width: 14.5, child: Image.asset("assets/images/112.png")),
-                      ],
+                  Icon(Icons.mic, color: isMe ? Colors.white : primaryColor.value),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      "Voice Message",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontFamily: "Nunito Sans",
+                        color: isMe ? Colors.white : darkGrey.value,
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ],
+
+          SizedBox(height: 6),
+
+          // Time and read status
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Text(
+                time ?? "",
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w400,
+                  color: isMe 
+                      ? Colors.white.withOpacity(0.8) 
+                      : grey2.value.withOpacity(0.8),
+                ),
+              ),
+              if (isMe) ...[
+                SizedBox(width: 4),
+                deliver == "deliver"
+                    ? Container(
+                        height: 8,
+                        width: 14.5,
+                        child: Image.asset("assets/images/111.png"),
+                      )
+                    : Container(
+                        height: 8,
+                        width: 14.5,
+                        child: Image.asset("assets/images/112.png"),
+                      ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 

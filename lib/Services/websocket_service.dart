@@ -88,7 +88,7 @@ class WebSocketService {
 
       // Configure socket with proper timeout and connection options
       _socket = IO.io(
-        'http://10.220.133.95:3101/chat', 
+        'http://172.29.90.95:3101/chat', 
         IO.OptionBuilder()
           .setTransports(['websocket'])
           .setAuth({'token': cleanToken})

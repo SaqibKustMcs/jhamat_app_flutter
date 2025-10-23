@@ -12,6 +12,8 @@ import '../../Widgets/inputFields.dart';
 import '../Notification/notification.dart';
 import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
+import '../community/community_list_screen.dart';
+import '../community/community_controller.dart';
 
 class MyProfile extends StatefulWidget {
   MyProfile({super.key});
@@ -46,6 +48,11 @@ class _MyProfileState extends State<MyProfile> {
       shopController = Get.put(ShopController());
     }
 
+    // Initialize community controller
+    if (!Get.isRegistered<CommunityController>()) {
+      Get.put(CommunityController());
+    }
+
     // Check and fetch user's shops when profile loads
     Future.delayed(Duration.zero, () {
       shopController.checkUserHasShop();
@@ -56,6 +63,7 @@ class _MyProfileState extends State<MyProfile> {
   List getProfileList() {
     return [
       {"image": "assets/images/s1.png", "title": "My Messages", "screenRoute": "My Messages", "icon": Icons.chat_bubble_outline},
+      {"image": "assets/images/s1.png", "title": "Community", "screenRoute": "community", "icon": Icons.people_outline},
       {"image": "assets/images/s2.png", "title": "My Orders", "screenRoute": "My Orders", "icon": Icons.shopping_bag_outlined},
       {"image": "assets/images/s3.png", "title": "Payments Options", "screenRoute": "image", "icon": Icons.payment_outlined},
       {"image": "assets/images/s4.png", "title": "Notification Settings", "screenRoute": "notification", "icon": Icons.notifications_outlined},
@@ -321,6 +329,8 @@ class _MyProfileState extends State<MyProfile> {
                             Navigator.push(context, MaterialPageRoute(builder: (context) => MyOrders(backIcon: true)));
                           } else if (profileList[index]["screenRoute"] == "My Messages") {
                             // Navigator.push(context, MaterialPageRoute(builder: (context) => AllChats()));
+                          } else if (profileList[index]["screenRoute"] == "community") {
+                            Navigator.push(context, MaterialPageRoute(builder: (context) => const CommunityListScreen()));
                           } else if (profileList[index]["screenRoute"] == "categories") {
                             Get.toNamed('/add-category');
                           } else if (profileList[index]["screenRoute"] == "chat_test") {
