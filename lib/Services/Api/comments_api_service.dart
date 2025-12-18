@@ -259,6 +259,54 @@ class CommentsApiService {
     }
   }
 
+  /// Get replies for a specific comment
+  Future<Map<String, dynamic>> getReplies({
+    required String commentId,
+    int offset = 0,
+    int limit = 10,
+  }) async {
+    try {
+      print("📥 Fetching replies for comment: $commentId");
+
+      final response = await DataService().genericDioGetCall(
+        '/comment/getReplies/$commentId?offset=$offset&limit=$limit'
+      );
+      
+      if (response?.statusCode == 200) {
+        print('✅ Replies fetched successfully');
+        print('📦 Response data type: ${response?.data.runtimeType}');
+        
+        // Backend returns { success, message, data: [...], total: X }
+        if (response?.data is Map && response?.data['data'] is List) {
+          return {
+            'success': true,
+            'message': response?.data['message'] ?? 'Replies fetched successfully',
+            'data': response?.data['data'],
+            'total': response?.data['total'] ?? 0,
+          };
+        } else {
+          print('⚠️ Unexpected response structure: ${response?.data}');
+          return {
+            'success': false,
+            'message': 'Unexpected response format',
+          };
+        }
+      } else {
+        print('❌ Failed to fetch replies: ${response?.statusCode}');
+        return {
+          'success': false,
+          'message': response?.data?['message'] ?? 'Failed to fetch replies',
+        };
+      }
+    } catch (e) {
+      print('❌ Get replies service error: $e');
+      return {
+        'success': false,
+        'message': 'Network error occurred',
+      };
+    }
+  }
+
   /// Parse comments from API response
   List<CommentModel> parseCommentsFromResponse(Map<String, dynamic> responseData) {
     try {

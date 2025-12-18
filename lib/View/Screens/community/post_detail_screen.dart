@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -19,7 +20,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   final CommunityController controller = Get.find<CommunityController>();
   final TextEditingController commentController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  
+
   // Observable counts that update in real-time
   late final RxInt commentsCount;
   late final RxInt sharesCount;
@@ -27,12 +28,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   @override
   void initState() {
     super.initState();
-    
+
     // Initialize counts as observable
     commentsCount = widget.post.commentsCount.obs;
     sharesCount = widget.post.sharesCount.obs;
-    
-    controller.loadComments(widget.post.id!);
+
+    // ✅ Load comments with refresh flag to clear any stale data
+    controller.loadComments(widget.post.id!, refresh: true);
 
     // Scroll to bottom when comments are loaded
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -226,66 +228,41 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         ),
         const SizedBox(width: 24),
         // ✅ Use Obx to reactively update comments count
-        Obx(() => _buildActionButton(
-          icon: Icons.chat_bubble_outline, 
-          label: commentsCount.value.toString()
-        )),
+        Obx(() => _buildActionButton(icon: Icons.chat_bubble_outline, label: commentsCount.value.toString())),
         const SizedBox(width: 24),
         // ✅ Use Obx to reactively update shares count
-        Obx(() => _buildActionButton(
-          icon: Icons.share_outlined, 
-          label: sharesCount.value.toString(), 
-          onTap: _sharePost
-        )),
+        Obx(() => _buildActionButton(icon: Icons.share_outlined, label: sharesCount.value.toString(), onTap: _sharePost)),
       ],
     );
   }
 
   Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap, bool isLikeButton = false}) {
     // For like button, explicitly ensure filled heart is always primary color
-    final Color iconColor = isLikeButton 
-        ? (icon == Icons.favorite ? primaryColor.value : grey2.value) 
-        : (isActive ? primaryColor.value : grey2.value);
-    
+    final Color iconColor = isLikeButton ? (icon == Icons.favorite ? primaryColor.value : grey2.value) : (isActive ? primaryColor.value : grey2.value);
+
     final Color textColor = isActive ? primaryColor.value : grey2.value;
-    
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: AnimatedContainer(
         duration: Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20), 
-          color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent
-        ),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedSwitcher(
               duration: Duration(milliseconds: 200),
               transitionBuilder: (child, animation) {
-                return ScaleTransition(
-                  scale: animation,
-                  child: child,
-                );
+                return ScaleTransition(scale: animation, child: child);
               },
-              child: Icon(
-                icon, 
-                key: ValueKey('${icon.hashCode}_$isActive'),
-                size: 20, 
-                color: iconColor
-              ),
+              child: Icon(icon, key: ValueKey('${icon.hashCode}_$isActive'), size: 20, color: iconColor),
             ),
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(
-                fontSize: 14, 
-                fontFamily: "Nunito Sans", 
-                fontWeight: FontWeight.w600, 
-                color: textColor
-              ),
+              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: textColor),
             ),
           ],
         ),
@@ -329,6 +306,26 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
               ),
             ),
             ...controller.comments.map((comment) => _buildCommentItem(comment)),
+
+            // Load More Comments Button
+            if (controller.hasMoreComments.value)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: Obx(
+                    () => controller.isLoadingMoreComments.value
+                        ? CircularProgressIndicator(color: primaryColor.value, strokeWidth: 2)
+                        : TextButton.icon(
+                            onPressed: () => controller.loadMoreComments(),
+                            icon: Icon(Icons.expand_more, color: primaryColor.value),
+                            label: Text(
+                              'Load More Comments',
+                              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
           ],
         );
       }),
@@ -375,7 +372,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   InkWell(
-                    onTap: () => controller.setReplyingTo(comment.id!),
+                    onTap: () => _showRepliesBottomSheet(comment),
                     borderRadius: BorderRadius.circular(16),
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -388,6 +385,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                             'Reply',
                             style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
                           ),
+                          if (comment.hasReplies) ...[
+                            const SizedBox(width: 4),
+                            Text(
+                              '(${comment.repliesLength})',
+                              style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", color: grey2.value),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -423,10 +427,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
           ),
 
-          // Replies
+          // Show reply count if has replies
           if (comment.hasReplies) ...[
             const SizedBox(height: 12),
-            ...comment.replies!.map((reply) => Container(margin: const EdgeInsets.only(left: 32, bottom: 8), child: _buildReplyItem(reply))),
+            InkWell(
+              onTap: () => _showRepliesBottomSheet(comment),
+              borderRadius: BorderRadius.circular(8),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.subdirectory_arrow_right, size: 14, color: primaryColor.value),
+                    const SizedBox(width: 6),
+                    Text(
+                      'View ${comment.repliesLength} ${comment.repliesLength == 1 ? "reply" : "replies"}',
+                      style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ],
       ),
@@ -563,13 +584,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
     // ✅ Update comments count in real-time
     commentsCount.value = controller.comments.length;
-    
+
     commentController.clear();
 
     // Scroll to bottom after adding comment
     Future.delayed(const Duration(milliseconds: 100), () {
       if (_scrollController.hasClients) {
-        _scrollController.animateTo(_scrollController.position.maxScrollExtent, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+        _scrollController.animateTo(_scrollController.position.minScrollExtent, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
       }
     });
   }
@@ -582,12 +603,314 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   void _sharePost() async {
     // Call controller's sharePost method
     await controller.sharePost(widget.post);
-    
+
     // Update local shares count to reflect the change
-    final updatedPost = controller.posts.firstWhere(
-      (p) => p.id == widget.post.id,
-      orElse: () => widget.post,
-    );
+    final updatedPost = controller.posts.firstWhere((p) => p.id == widget.post.id, orElse: () => widget.post);
     sharesCount.value = updatedPost.sharesCount;
+  }
+
+  void _showRepliesBottomSheet(CommentModel comment) {
+    final TextEditingController replyController = TextEditingController();
+    final RxBool isSending = false.obs;
+    final RxInt repliesOffset = 0.obs;
+    final RxBool hasMoreReplies = true.obs;
+    final RxBool isLoadingReplies = false.obs;
+    final RxBool isLoadingMoreReplies = false.obs;
+    final RxList<CommentModel> displayedReplies = <CommentModel>[].obs;
+    final RxInt totalReplies = (comment.replyCount ?? 0).obs;
+
+    // Load replies from API
+    Future<void> loadReplies({bool loadMore = false}) async {
+      if (loadMore) {
+        if (!hasMoreReplies.value || isLoadingMoreReplies.value) return;
+        isLoadingMoreReplies.value = true;
+      } else {
+        isLoadingReplies.value = true;
+      }
+
+      try {
+        final replies = await controller.loadReplies(comment.id!, offset: repliesOffset.value, limit: 10);
+
+        if (replies.isNotEmpty) {
+          if (loadMore) {
+            displayedReplies.addAll(replies);
+          } else {
+            displayedReplies.value = replies;
+          }
+
+          repliesOffset.value += replies.length;
+          hasMoreReplies.value = displayedReplies.length < totalReplies.value;
+        } else {
+          hasMoreReplies.value = false;
+        }
+      } finally {
+        isLoadingReplies.value = false;
+        isLoadingMoreReplies.value = false;
+      }
+    }
+
+    // Initialize by loading first batch
+    loadReplies();
+
+    Get.bottomSheet(
+      Container(
+        height: MediaQuery.of(context).size.height * 0.85,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20)),
+        ),
+        child: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: lightGrey.value)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Replies',
+                          style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Replying to ${comment.displayAuthorName}',
+                          style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", color: grey2.value),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Get.back(),
+                    icon: Icon(Icons.close, color: darkGrey.value),
+                  ),
+                ],
+              ),
+            ),
+
+            // Original Comment
+            Container(
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                border: Border.all(width: 1, color: primaryColor.value.withOpacity(0.1)),
+                color: lightGrey.value.withOpacity(0.8),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor: lightGrey.value,
+                        backgroundImage: comment.displayAuthorPicture.isNotEmpty ? NetworkImage(comment.displayAuthorPicture) : null,
+                        child: comment.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 14) : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        comment.displayAuthorName,
+                        style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        comment.formattedTime,
+                        style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", color: grey2.value),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    comment.content!,
+                    style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+
+            // Replies List
+            Expanded(
+              child: Obx(() {
+                // Loading state
+                if (isLoadingReplies.value && displayedReplies.isEmpty) {
+                  return Center(child: CircularProgressIndicator(color: primaryColor.value));
+                }
+
+                // Empty state
+                if (displayedReplies.isEmpty && !isLoadingReplies.value) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.chat_bubble_outline, size: 48, color: grey2.value.withOpacity(0.5)),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No replies yet',
+                          style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", color: grey2.value),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Be the first to reply!',
+                          style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", color: grey2.value.withOpacity(0.7)),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                return ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  itemCount: displayedReplies.length + (hasMoreReplies.value ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    // Load more button
+                    if (index == displayedReplies.length) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Center(
+                          child: Obx(
+                            () => isLoadingMoreReplies.value
+                                ? CircularProgressIndicator(color: primaryColor.value, strokeWidth: 2)
+                                : TextButton.icon(
+                                    onPressed: () => loadReplies(loadMore: true),
+                                    icon: Icon(Icons.expand_more, color: primaryColor.value, size: 18),
+                                    label: Text(
+                                      'Load More Replies',
+                                      style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      );
+                    }
+
+                    final reply = displayedReplies[index];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.2), borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(
+                                radius: 14,
+                                backgroundColor: lightGrey.value,
+                                backgroundImage: reply.displayAuthorPicture.isNotEmpty ? NetworkImage(reply.displayAuthorPicture) : null,
+                                child: reply.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 14) : null,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  reply.displayAuthorName,
+                                  style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                                ),
+                              ),
+                              Text(
+                                reply.formattedTime,
+                                style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", color: grey2.value),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            reply.content!,
+                            style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              }),
+            ),
+
+            // Reply Input
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: lightGrey.value)),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
+              ),
+              child: SafeArea(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: replyController,
+                        decoration: InputDecoration(
+                          hintText: 'Write a reply...',
+                          hintStyle: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(color: lightGrey.value),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(color: lightGrey.value),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(color: primaryColor.value),
+                          ),
+                          filled: true,
+                          fillColor: lightGrey.value,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
+                        maxLines: null,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Obx(
+                      () => InkWell(
+                        onTap: isSending.value
+                            ? null
+                            : () async {
+                                final content = replyController.text.trim();
+                                if (content.isEmpty) return;
+
+                                isSending.value = true;
+
+                                await controller.addComment(widget.post.id!, content, parentCommentId: comment.id);
+
+                                // Reload replies to show the new one
+                                repliesOffset.value = 0;
+                                await loadReplies();
+                                totalReplies.value += 1;
+
+                                replyController.clear();
+                                isSending.value = false;
+
+                                // Update comments count
+                                commentsCount.value = controller.comments.length;
+                              },
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
+                          child: isSending.value
+                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
+                              : Icon(Icons.send, color: Colors.white, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+      isScrollControlled: true,
+      isDismissible: true,
+      enableDrag: true,
+    );
   }
 }

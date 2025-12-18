@@ -12,6 +12,7 @@ class CommentModel {
   final String? updatedAt;
   final List<String>? likedBy;
   final List<CommentModel>? replies;
+  final int? replyCount; // Total number of replies from backend
 
   CommentModel({
     this.id,
@@ -27,6 +28,7 @@ class CommentModel {
     this.updatedAt,
     this.likedBy,
     this.replies,
+    this.replyCount,
   });
 
   factory CommentModel.fromJson(Map<String, dynamic> json) {
@@ -55,6 +57,23 @@ class CommentModel {
       return null;
     }
     
+    // Extract and normalize parentCommentId
+    String? extractParentCommentId() {
+      final parentId = json['parentCommentId'] ?? json['parentComment'];
+      
+      // Check if it's explicitly null or an empty string
+      if (parentId == null) return null;
+      if (parentId is String && parentId.isEmpty) return null;
+      
+      // Return the value
+      return parentId.toString();
+    }
+    
+    final parentCommentId = extractParentCommentId();
+    
+    // Debug logging
+    print('🔍 Parsing comment ${json['id']}: parentCommentId = "$parentCommentId" (${parentCommentId == null ? "NULL" : parentCommentId.isEmpty ? "EMPTY" : "HAS_VALUE"})');
+    
     return CommentModel(
       id: json['_id'] ?? json['id'],
       postId: json['postId'] ?? json['post'],
@@ -62,7 +81,7 @@ class CommentModel {
       authorName: extractAuthorName(),
       authorProfilePic: extractAuthorProfilePic(),
       content: json['content'] ?? json['text'], // Backend sends 'text'
-      parentCommentId: json['parentCommentId'] ?? json['parentComment'],
+      parentCommentId: parentCommentId,
       likesCount: json['likesCount'] ?? 0,
       isLiked: json['isLiked'] ?? false,
       createdAt: json['createdAt'],
@@ -75,6 +94,7 @@ class CommentModel {
               .map((reply) => CommentModel.fromJson(reply))
               .toList()
           : null,
+      replyCount: json['replyCount'] ?? 0,
     );
   }
 
@@ -93,6 +113,7 @@ class CommentModel {
       'updatedAt': updatedAt,
       'likedBy': likedBy,
       'replies': replies?.map((reply) => reply.toJson()).toList(),
+      'replyCount': replyCount,
     };
   }
 
@@ -110,6 +131,7 @@ class CommentModel {
     String? updatedAt,
     List<String>? likedBy,
     List<CommentModel>? replies,
+    int? replyCount,
   }) {
     return CommentModel(
       id: id ?? this.id,
@@ -125,12 +147,14 @@ class CommentModel {
       updatedAt: updatedAt ?? this.updatedAt,
       likedBy: likedBy ?? this.likedBy,
       replies: replies ?? this.replies,
+      replyCount: replyCount ?? this.replyCount,
     );
   }
 
   // Helper getters
   bool get isReply => parentCommentId != null && parentCommentId!.isNotEmpty;
-  bool get hasReplies => replies != null && replies!.isNotEmpty;
+  bool get hasReplies => (replyCount != null && replyCount! > 0) || (replies != null && replies!.isNotEmpty);
+  int get repliesLength => replyCount ?? replies?.length ?? 0;
   
   String get displayAuthorName => authorName?.isNotEmpty == true ? authorName! : 'Anonymous';
   String get displayAuthorPicture => authorProfilePic?.isNotEmpty == true ? authorProfilePic! : '';

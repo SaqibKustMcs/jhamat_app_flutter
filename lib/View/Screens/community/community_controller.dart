@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -443,19 +444,115 @@ class CommunityController extends GetxController {
     }
   }
 
-  /// Load comments for a post
-  Future<void> loadComments(String postId) async {
+  // Comments pagination state
+  final RxInt commentsOffset = 0.obs;
+  final RxBool isLoadingComments = false.obs;
+  final RxBool isLoadingMoreComments = false.obs;
+  final RxBool hasMoreComments = true.obs;
+
+  /// Load comments for a post with pagination
+  Future<void> loadComments(String postId, {bool refresh = false, bool loadMore = false}) async {
     try {
+      // 🔄 Check if switching to a different post
+      final bool isSwitchingPost = selectedPostId.value.isNotEmpty && selectedPostId.value != postId;
+      
+      if (isSwitchingPost) {
+        print('🔄 Switching from post ${selectedPostId.value} to $postId - clearing old comments');
+        comments.clear();
+        commentsOffset.value = 0;
+        hasMoreComments.value = true;
+        refresh = true; // Force refresh when switching posts
+      }
+      
       selectedPostId.value = postId;
       
-      final response = await _commentsService.getComments(postId: postId);
+      if (refresh) {
+        print('🔄 Refreshing comments - clearing list');
+        comments.clear(); // ✅ Clear immediately
+        commentsOffset.value = 0;
+        hasMoreComments.value = true;
+        isLoadingComments.value = true;
+      } else if (loadMore) {
+        if (!hasMoreComments.value || isLoadingMoreComments.value) return;
+        isLoadingMoreComments.value = true;
+      } else {
+        // First time loading or explicit load
+        if (commentsOffset.value == 0) {
+          print('🔄 Offset is 0 - clearing list');
+          comments.clear(); // ✅ Clear when offset is 0
+        }
+        isLoadingComments.value = true;
+      }
+      
+      print('📥 Loading comments for post $postId: offset=${commentsOffset.value}, limit=10');
+      
+      final response = await _commentsService.getComments(
+        postId: postId,
+        offset: commentsOffset.value,
+        limit: 10,
+      );
 
       if (response['success'] == true && response['data'] != null) {
-        final List<CommentModel> commentsList = _commentsService.parseCommentsFromResponse(response);
-        comments.assignAll(commentsList.where((comment) => comment.id != null).toList());
+        final List<CommentModel> parentComments = _commentsService.parseCommentsFromResponse(response);
+        
+        if (refresh || commentsOffset.value == 0) {
+          comments.assignAll(parentComments.where((comment) => comment.id != null).toList());
+        } else {
+          comments.addAll(parentComments.where((comment) => comment.id != null).toList());
+        }
+        
+        // Update pagination state
+        hasMoreComments.value = parentComments.length >= 10;
+        if (parentComments.isNotEmpty) {
+          commentsOffset.value += parentComments.length;
+        }
+        
+        print('✅ Loaded ${parentComments.length} parent comments. Total: ${comments.length}');
+      } else {
+        print('⚠️ No comments found or API returned empty data');
+        if (commentsOffset.value == 0) {
+          comments.clear(); // ✅ Clear if no data on first load
+        }
       }
     } catch (e) {
       print('❌ Error loading comments: $e');
+      if (commentsOffset.value == 0) {
+        comments.clear(); // ✅ Clear on error if first load
+      }
+    } finally {
+      isLoadingComments.value = false;
+      isLoadingMoreComments.value = false;
+    }
+  }
+
+  /// Load more comments
+  Future<void> loadMoreComments() async {
+    if (selectedPostId.value.isEmpty) return;
+    await loadComments(selectedPostId.value, loadMore: true);
+  }
+
+  /// Load replies for a specific comment
+  Future<List<CommentModel>> loadReplies(String commentId, {int offset = 0, int limit = 10}) async {
+    try {
+      print('📥 Loading replies for comment $commentId: offset=$offset, limit=$limit');
+      
+      final response = await _commentsService.getReplies(
+        commentId: commentId,
+        offset: offset,
+        limit: limit,
+      );
+
+      if (response['success'] == true && response['data'] != null) {
+        final List<CommentModel> replies = _commentsService.parseCommentsFromResponse(response);
+        
+        print('✅ Loaded ${replies.length} replies for comment $commentId');
+        return replies;
+      }
+      
+      return [];
+    } catch (e) {
+      print('❌ Error loading replies: $e');
+      return [];
     }
   }
 
@@ -481,8 +578,8 @@ class CommunityController extends GetxController {
       );
 
       if (response['success'] == true) {
-        // Refresh comments for this post
-        await loadComments(postId);
+        // Refresh comments for this post (refresh to ensure fresh data)
+        await loadComments(postId, refresh: true);
 
         // Update post comment count
         final postIndex = posts.indexWhere((post) => post.id == postId);
