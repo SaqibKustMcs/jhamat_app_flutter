@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 import 'community_controller.dart';
 import 'models/post_model.dart';
 import 'models/comment_model.dart';
@@ -80,7 +81,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             child: SingleChildScrollView(
               padding: EdgeInsets.symmetric(horizontal: 0),
               controller: _scrollController,
-              child: Column(children: [_buildPostContent(), const SizedBox(height: 16), _buildCommentsSection()]),
+              child: Column(
+                children: [
+                  _buildPostContent(),
+                  const SizedBox(height: 16),
+                  Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _buildCommentsSection()),
+                ],
+              ),
             ),
           ),
           _buildCommentInput(),
@@ -94,7 +101,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
     return Container(
       // margin: const EdgeInsets.all(16),
-      // padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
@@ -104,39 +110,45 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Header
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: lightGrey.value,
-                backgroundImage: post.displayAuthorPicture.isNotEmpty ? NetworkImage(post.displayAuthorPicture) : null,
-                child: post.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 20) : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      post.displayAuthorName,
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                    ),
-                    Text(
-                      post.formattedTime,
-                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
-                    ),
-                  ],
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: lightGrey.value,
+                  backgroundImage: post.displayAuthorPicture.isNotEmpty ? NetworkImage(post.displayAuthorPicture) : null,
+                  child: post.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 20) : null,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        post.displayAuthorName,
+                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      ),
+                      Text(
+                        post.formattedTime,
+                        style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
 
           // Content
           if (post.content != null && post.content!.isNotEmpty) ...[
-            Text(
-              post.content!,
-              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                post.content!,
+                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -188,7 +200,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           height: 250,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: lightGrey.value),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            // borderRadius: BorderRadius.circular(8),
             child: widget.post.isImage
                 ? Image.network(
                     url,
@@ -274,7 +286,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     return Container(
       // margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Obx(() {
-        if (controller.comments.isEmpty) {
+        // Loading state - show shimmer
+        if (controller.isLoadingComments.value && controller.comments.isEmpty) {
+          return _buildCommentsLoadingShimmer();
+        }
+
+        // Empty state
+        if (controller.comments.isEmpty && !controller.isLoadingComments.value) {
           return Container(
             padding: const EdgeInsets.all(40),
             child: Column(
@@ -295,6 +313,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           );
         }
 
+        // Loaded comments
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -329,6 +348,94 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           ],
         );
       }),
+    );
+  }
+
+  Widget _buildCommentsLoadingShimmer() {
+    return Skeletonizer(
+      enabled: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              'Comments (0)',
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+            ),
+          ),
+          ...List.generate(3, (index) => _buildCommentShimmerItem()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCommentShimmerItem() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: lightGrey.value.withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(radius: 18, backgroundColor: lightGrey.value),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 14,
+                      width: 120,
+                      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+                    ),
+                    const SizedBox(height: 4),
+                    Container(
+                      height: 10,
+                      width: 80,
+                      decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            height: 12,
+            width: double.infinity,
+            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+          ),
+          const SizedBox(height: 6),
+          Container(
+            height: 12,
+            width: 200,
+            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                height: 10,
+                width: 60,
+                decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+              ),
+              const SizedBox(width: 16),
+              Container(
+                height: 10,
+                width: 60,
+                decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -396,27 +503,27 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  InkWell(
-                    onTap: () => _likeComment(comment),
-                    borderRadius: BorderRadius.circular(16),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(comment.isLiked ? Icons.favorite : Icons.favorite_border, color: comment.isLiked ? primaryColor.value : grey2.value, size: 16),
-                          if (comment.likesCount > 0) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              comment.likesCount.toString(),
-                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: comment.isLiked ? primaryColor.value : grey2.value),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+                  // const SizedBox(width: 8),
+                  // InkWell(
+                  //   onTap: () => _likeComment(comment),
+                  //   borderRadius: BorderRadius.circular(16),
+                  //   child: Container(
+                  //     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  //     child: Row(
+                  //       mainAxisSize: MainAxisSize.min,
+                  //       children: [
+                  //         Icon(comment.isLiked ? Icons.favorite : Icons.favorite_border, color: comment.isLiked ? primaryColor.value : grey2.value, size: 16),
+                  //         if (comment.likesCount > 0) ...[
+                  //           const SizedBox(width: 4),
+                  //           Text(
+                  //             comment.likesCount.toString(),
+                  //             style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: comment.isLiked ? primaryColor.value : grey2.value),
+                  //           ),
+                  //         ],
+                  //       ],
+                  //     ),
+                  //   ),
+                  // ),
                 ],
               ),
             ],
@@ -737,9 +844,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             // Replies List
             Expanded(
               child: Obx(() {
-                // Loading state
+                // Loading state with shimmer
                 if (isLoadingReplies.value && displayedReplies.isEmpty) {
-                  return Center(child: CircularProgressIndicator(color: primaryColor.value));
+                  return _buildRepliesLoadingShimmer();
                 }
 
                 // Empty state
@@ -911,6 +1018,72 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       isScrollControlled: true,
       isDismissible: true,
       enableDrag: true,
+    );
+  }
+
+  Widget _buildRepliesLoadingShimmer() {
+    return Skeletonizer(
+      enabled: true,
+      child: ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        itemCount: 3,
+        itemBuilder: (context, index) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.2), borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(radius: 14, backgroundColor: lightGrey.value),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          height: 12,
+                          width: 100,
+                          decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+                        ),
+                        const SizedBox(height: 4),
+                        Container(
+                          height: 9,
+                          width: 60,
+                          decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  height: 11,
+                  width: double.infinity,
+                  decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  height: 11,
+                  width: 150,
+                  decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Container(
+                      height: 9,
+                      width: 50,
+                      decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
