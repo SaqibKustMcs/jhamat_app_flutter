@@ -254,31 +254,35 @@ class _PostItemState extends State<PostItem> {
   }
 
   Widget _buildActionButtons() {
+    // Debug print to check comments count
+    print('📊 Post ${widget.post.id} - Comments count: ${widget.post.commentsCount}');
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Row(
         children: [
           _buildActionButton(
             icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
-            label: widget.post.likesCount.toString(),
+            label: '${widget.post.likesCount}',
             isActive: widget.post.isLiked,
             onTap: widget.onLike,
+            isLikeButton: true, // ✅ Flag to ensure liked heart is always primary color
           ),
           const SizedBox(width: 24),
           _buildActionButton(
             icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
-            label: widget.post.commentsCount.toString(),
+            label: '${widget.post.commentsCount}', // ✅ Shows count including replies
             isActive: _showComments,
             onTap: () {
-              setState(() {
-                _showComments = !_showComments;
-              });
+              // setState(() {
+              //   _showComments = !_showComments;
+              // });
             },
           ),
           const SizedBox(width: 24),
           _buildActionButton(
             icon: widget.post.isShared ? Icons.share : Icons.share_outlined,
-            label: widget.post.sharesCount.toString(),
+            label: '${widget.post.sharesCount}',
             isActive: widget.post.isShared,
             onTap: widget.onShare,
           ),
@@ -287,7 +291,12 @@ class _PostItemState extends State<PostItem> {
     );
   }
 
-  Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap}) {
+  Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap, bool isLikeButton = false}) {
+    // For like button, explicitly ensure filled heart is always primary color
+    final Color iconColor = isLikeButton ? (icon == Icons.favorite ? primaryColor.value : grey2.value) : (isActive ? primaryColor.value : grey2.value);
+
+    final Color textColor = isActive ? primaryColor.value : grey2.value;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -305,37 +314,21 @@ class _PostItemState extends State<PostItem> {
         child: AnimatedContainer(
           duration: Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20), 
-            color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               AnimatedSwitcher(
                 duration: Duration(milliseconds: 200),
                 transitionBuilder: (child, animation) {
-                  return ScaleTransition(
-                    scale: animation,
-                    child: child,
-                  );
+                  return ScaleTransition(scale: animation, child: child);
                 },
-                child: Icon(
-                  icon, 
-                  key: ValueKey(icon),
-                  size: 20, 
-                  color: isActive ? primaryColor.value : grey2.value
-                ),
+                child: Icon(icon, key: ValueKey('${icon.hashCode}_$isActive'), size: 20, color: iconColor),
               ),
               const SizedBox(width: 6),
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 14, 
-                  fontFamily: "Nunito Sans", 
-                  fontWeight: FontWeight.w600, 
-                  color: isActive ? primaryColor.value : grey2.value
-                ),
+                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: textColor),
               ),
             ],
           ),

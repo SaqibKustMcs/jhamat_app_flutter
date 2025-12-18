@@ -133,7 +133,7 @@ class PostModel {
       pollOptions: pollOptions,
       question: json['question'],
       likesCount: json['likesCount'] ?? json['totalVotes'] ?? 0, // Backend might use totalVotes
-      commentsCount: json['commentsCount'] ?? 0,
+      commentsCount: json['commentsCount'] ?? 0, // ✅ Total comments including replies
       sharesCount: json['sharesCount'] ?? 0,
       isLiked: json['isLiked'] ?? json['hasVoted'] ?? false, // Backend uses hasVoted for polls
       isShared: json['isShared'] ?? false,

@@ -30,13 +30,38 @@ class CommentModel {
   });
 
   factory CommentModel.fromJson(Map<String, dynamic> json) {
+    // Backend sends userId as nested object: { id, fullName, profilePic, email }
+    // Backend sends 'text' instead of 'content'
+    
+    String? extractAuthorId() {
+      if (json['authorId'] != null) return json['authorId'];
+      if (json['userId'] is String) return json['userId'];
+      if (json['userId'] is Map) return json['userId']['id'];
+      if (json['author'] is Map) return json['author']['_id'] ?? json['author']['id'];
+      return null;
+    }
+    
+    String? extractAuthorName() {
+      if (json['authorName'] != null) return json['authorName'];
+      if (json['userId'] is Map) return json['userId']['fullName'] ?? json['userId']['name'];
+      if (json['author'] is Map) return json['author']['fullName'] ?? json['author']['name'];
+      return null;
+    }
+    
+    String? extractAuthorProfilePic() {
+      if (json['authorProfilePic'] != null) return json['authorProfilePic'];
+      if (json['userId'] is Map) return json['userId']['profilePic'];
+      if (json['author'] is Map) return json['author']['profilePic'];
+      return null;
+    }
+    
     return CommentModel(
       id: json['_id'] ?? json['id'],
       postId: json['postId'] ?? json['post'],
-      authorId: json['authorId'] ?? json['author']['_id'],
-      authorName: json['authorName'] ?? json['author']?['name'] ?? json['author']?['fullName'],
-      authorProfilePic: json['authorProfilePic'] ?? json['author']?['profilePic'],
-      content: json['content'],
+      authorId: extractAuthorId(),
+      authorName: extractAuthorName(),
+      authorProfilePic: extractAuthorProfilePic(),
+      content: json['content'] ?? json['text'], // Backend sends 'text'
       parentCommentId: json['parentCommentId'] ?? json['parentComment'],
       likesCount: json['likesCount'] ?? 0,
       isLiked: json['isLiked'] ?? false,

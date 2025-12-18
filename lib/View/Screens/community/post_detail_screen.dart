@@ -19,10 +19,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   final CommunityController controller = Get.find<CommunityController>();
   final TextEditingController commentController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  
+  // Observable counts that update in real-time
+  late final RxInt commentsCount;
+  late final RxInt sharesCount;
 
   @override
   void initState() {
     super.initState();
+    
+    // Initialize counts as observable
+    commentsCount = widget.post.commentsCount.obs;
+    sharesCount = widget.post.sharesCount.obs;
+    
     controller.loadComments(widget.post.id!);
 
     // Scroll to bottom when comments are loaded
@@ -31,6 +40,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         _scrollController.animateTo(_scrollController.position.maxScrollExtent, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    commentController.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   @override
@@ -206,30 +222,70 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           label: widget.post.likesCount.toString(),
           isActive: widget.post.isLiked,
           onTap: () => controller.toggleLike(widget.post.id!),
+          isLikeButton: true, // ✅ Flag to ensure liked heart is always primary color
         ),
         const SizedBox(width: 24),
-        _buildActionButton(icon: Icons.chat_bubble_outline, label: widget.post.commentsCount.toString()),
+        // ✅ Use Obx to reactively update comments count
+        Obx(() => _buildActionButton(
+          icon: Icons.chat_bubble_outline, 
+          label: commentsCount.value.toString()
+        )),
         const SizedBox(width: 24),
-        _buildActionButton(icon: Icons.share_outlined, label: widget.post.sharesCount.toString(), onTap: _sharePost),
+        // ✅ Use Obx to reactively update shares count
+        Obx(() => _buildActionButton(
+          icon: Icons.share_outlined, 
+          label: sharesCount.value.toString(), 
+          onTap: _sharePost
+        )),
       ],
     );
   }
 
-  Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap}) {
+  Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap, bool isLikeButton = false}) {
+    // For like button, explicitly ensure filled heart is always primary color
+    final Color iconColor = isLikeButton 
+        ? (icon == Icons.favorite ? primaryColor.value : grey2.value) 
+        : (isActive ? primaryColor.value : grey2.value);
+    
+    final Color textColor = isActive ? primaryColor.value : grey2.value;
+    
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
-      child: Container(
+      child: AnimatedContainer(
+        duration: Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20), 
+          color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 20, color: isActive ? primaryColor.value : grey2.value),
+            AnimatedSwitcher(
+              duration: Duration(milliseconds: 200),
+              transitionBuilder: (child, animation) {
+                return ScaleTransition(
+                  scale: animation,
+                  child: child,
+                );
+              },
+              child: Icon(
+                icon, 
+                key: ValueKey('${icon.hashCode}_$isActive'),
+                size: 20, 
+                color: iconColor
+              ),
+            ),
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: isActive ? primaryColor.value : grey2.value),
+              style: TextStyle(
+                fontSize: 14, 
+                fontFamily: "Nunito Sans", 
+                fontWeight: FontWeight.w600, 
+                color: textColor
+              ),
             ),
           ],
         ),
@@ -499,12 +555,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     );
   }
 
-  void _addComment() {
+  void _addComment() async {
     final content = commentController.text.trim();
     if (content.isEmpty) return;
 
-    controller.addComment(widget.post.id!, content, parentCommentId: controller.replyingToCommentId.value.isNotEmpty ? controller.replyingToCommentId.value : null);
+    await controller.addComment(widget.post.id!, content, parentCommentId: controller.replyingToCommentId.value.isNotEmpty ? controller.replyingToCommentId.value : null);
 
+    // ✅ Update comments count in real-time
+    commentsCount.value = controller.comments.length;
+    
     commentController.clear();
 
     // Scroll to bottom after adding comment
@@ -520,7 +579,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     print('Like comment ${comment.id}');
   }
 
-  void _sharePost() {
-    Get.snackbar('Share', 'Sharing functionality would be implemented here', snackPosition: SnackPosition.BOTTOM, backgroundColor: primaryColor.value, colorText: Colors.white);
+  void _sharePost() async {
+    // Call controller's sharePost method
+    await controller.sharePost(widget.post);
+    
+    // Update local shares count to reflect the change
+    final updatedPost = controller.posts.firstWhere(
+      (p) => p.id == widget.post.id,
+      orElse: () => widget.post,
+    );
+    sharesCount.value = updatedPost.sharesCount;
   }
 }

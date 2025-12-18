@@ -124,7 +124,10 @@ class CommunityController extends GetxController {
         final List<PostModel> newPosts = postsData
             .map((json) {
               try {
-                return PostModel.fromJson(json as Map<String, dynamic>);
+                final postJson = json as Map<String, dynamic>;
+                // Debug logging for commentsCount
+                print('📊 Post API response - commentsCount: ${postJson['commentsCount']}, likesCount: ${postJson['likesCount']}, sharesCount: ${postJson['sharesCount']}');
+                return PostModel.fromJson(postJson);
               } catch (e) {
                 print('❌ Error parsing post: $e, JSON: $json');
                 return null;
@@ -705,16 +708,32 @@ class CommunityController extends GetxController {
     try {
       print('🔍 Share button tapped for post: ${post.id}');
       
-      // Show immediate feedback
-      Get.snackbar(
-        'Sharing',
-        'Opening share dialog...',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: primaryColor.value,
-        colorText: Colors.white,
-        duration: Duration(seconds: 1),
-      );
+      // Call backend to increment share count
+      final result = await _dataService.genericDioPostCall('/posts/${post.id}/share', data: {});
       
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        print('✅ Share count updated on server');
+        
+        // Update local post data with new share count
+        if (result.data != null) {
+          try {
+            final responseData = result.data is Map && result.data['data'] != null 
+                ? result.data['data'] 
+                : result.data;
+            
+            final updatedPost = PostModel.fromJson(responseData);
+            final postIndex = posts.indexWhere((p) => p.id == post.id);
+            if (postIndex != -1) {
+              posts[postIndex] = updatedPost;
+              print('✅ Local post updated with new share count: ${updatedPost.sharesCount}');
+            }
+          } catch (e) {
+            print('⚠️ Error parsing updated post: $e');
+          }
+        }
+      }
+      
+      // Build share text
       String shareText = '';
       
       // Build share text based on post type
@@ -734,30 +753,16 @@ class CommunityController extends GetxController {
       
       print('🔍 Share text: $shareText');
       
-      // Share the post
+      // Share the post using Flutter's share functionality (no snackbar)
       await Share.share(
         shareText,
         subject: 'Check out this post from ${post.displayAuthorName}',
       );
       
-      // Update share count (optimistic update)
-      final postIndex = posts.indexWhere((p) => p.id == post.id);
-      if (postIndex != -1) {
-        posts[postIndex] = posts[postIndex].copyWith(
-          sharesCount: posts[postIndex].sharesCount + 1,
-          isShared: true,
-        );
-      }
-      
-      Get.snackbar(
-        'Success',
-        'Post shared successfully!',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green.shade400,
-        colorText: Colors.white,
-      );
+      print('✅ Share dialog opened successfully');
     } catch (e) {
       print('❌ Error sharing post: $e');
+      // Only show error snackbar if there's an actual error
       Get.snackbar(
         'Error',
         'Failed to share post',

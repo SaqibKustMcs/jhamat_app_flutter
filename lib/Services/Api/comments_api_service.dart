@@ -12,7 +12,7 @@ class CommentsApiService {
     String? parentCommentId,
   }) async {
     try {
-      print("Creating comment for post: $postId");
+      print("💬 Creating comment for post: $postId");
       
       var data = {
         "postId": postId,
@@ -20,17 +20,25 @@ class CommentsApiService {
         if (parentCommentId != null) "parentCommentId": parentCommentId,
       };
 
-      print("Create comment data: $data");
+      print("📤 Create comment data: $data");
 
       final response = await DataService().genericDioPostCall('/comment/createComment', data: data);
       
       if (response?.statusCode == 200 || response?.statusCode == 201) {
         print('✅ Comment created successfully');
-        return {
-          'success': true,
-          'message': 'Comment created successfully',
-          'data': response?.data,
-        };
+        
+        // Backend returns { success, message, data: {...} }
+        // Return the backend response directly
+        if (response?.data is Map && response?.data['data'] != null) {
+          return response?.data as Map<String, dynamic>;
+        } else {
+          // Fallback if response structure is different
+          return {
+            'success': true,
+            'message': 'Comment created successfully',
+            'data': response?.data,
+          };
+        }
       } else {
         print('❌ Failed to create comment: ${response?.statusCode}');
         return {
@@ -54,17 +62,37 @@ class CommentsApiService {
     int limit = 20,
   }) async {
     try {
-      print("Fetching comments for post: $postId");
+      print("📥 Fetching comments for post: $postId");
 
       final response = await DataService().genericDioGetCall('/comment/getAllComments?postId=$postId&offset=$offset&limit=$limit');
       
       if (response?.statusCode == 200) {
         print('✅ Comments fetched successfully');
-        return {
-          'success': true,
-          'message': 'Comments fetched successfully',
-          'data': response?.data,
-        };
+        print('📦 Response data type: ${response?.data.runtimeType}');
+        
+        // Backend already returns { success, message, data: [...] }
+        // So we should return it directly or extract the data array
+        if (response?.data is Map && response?.data['data'] is List) {
+          // Backend returned nested structure
+          return {
+            'success': true,
+            'message': response?.data['message'] ?? 'Comments fetched successfully',
+            'data': response?.data['data'], // Extract the actual comments array
+          };
+        } else if (response?.data is List) {
+          // Backend returned direct array (unlikely but handle it)
+          return {
+            'success': true,
+            'message': 'Comments fetched successfully',
+            'data': response?.data,
+          };
+        } else {
+          print('⚠️ Unexpected response structure: ${response?.data}');
+          return {
+            'success': false,
+            'message': 'Unexpected response format',
+          };
+        }
       } else {
         print('❌ Failed to fetch comments: ${response?.statusCode}');
         return {
@@ -86,17 +114,25 @@ class CommentsApiService {
     required String commentId,
   }) async {
     try {
-      print("Toggling like for comment: $commentId");
+      print("❤️ Toggling like for comment: $commentId");
 
       final response = await DataService().genericDioPostCall('/comment/$commentId/like');
       
-      if (response?.statusCode == 200) {
+      if (response?.statusCode == 200 || response?.statusCode == 201) {
         print('✅ Comment like toggled successfully');
-        return {
-          'success': true,
-          'message': 'Comment like toggled successfully',
-          'data': response?.data,
-        };
+        
+        // Backend returns { success, message, data: {...} }
+        // Return the backend response directly
+        if (response?.data is Map && response?.data['data'] != null) {
+          return response?.data as Map<String, dynamic>;
+        } else {
+          // Fallback if response structure is different
+          return {
+            'success': true,
+            'message': 'Comment like toggled successfully',
+            'data': response?.data,
+          };
+        }
       } else {
         print('❌ Failed to toggle comment like: ${response?.statusCode}');
         return {
@@ -226,13 +262,38 @@ class CommentsApiService {
   /// Parse comments from API response
   List<CommentModel> parseCommentsFromResponse(Map<String, dynamic> responseData) {
     try {
+      print('🔍 Parsing comments response...');
+      print('🔍 Response data: ${responseData.keys}');
+      
       if (responseData['success'] == true && responseData['data'] != null) {
-        final List<dynamic> commentsData = responseData['data'];
-        return commentsData.map((commentData) => CommentModel.fromJson(commentData)).toList();
+        print('🔍 Data type: ${responseData['data'].runtimeType}');
+        
+        // Ensure data is a List
+        if (responseData['data'] is! List) {
+          print('❌ Expected List but got ${responseData['data'].runtimeType}');
+          print('❌ Data content: ${responseData['data']}');
+          return [];
+        }
+        
+        final List<dynamic> commentsData = responseData['data'] as List;
+        print('✅ Parsing ${commentsData.length} comments');
+        
+        return commentsData.map((commentData) {
+          try {
+            return CommentModel.fromJson(commentData as Map<String, dynamic>);
+          } catch (e) {
+            print('⚠️ Error parsing single comment: $e');
+            print('⚠️ Comment data: $commentData');
+            return null;
+          }
+        }).whereType<CommentModel>().toList(); // Filter out null values
       }
+      
+      print('⚠️ Invalid response structure or no data');
       return [];
     } catch (e) {
       print('❌ Error parsing comments: $e');
+      print('❌ Stack trace: ${StackTrace.current}');
       return [];
     }
   }
