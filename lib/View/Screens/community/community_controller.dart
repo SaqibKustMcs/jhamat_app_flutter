@@ -299,13 +299,17 @@ class CommunityController extends GetxController {
         // Reset form
         _resetPostForm();
         
-        Get.snackbar(
-          'Success',
-          'Post created successfully!',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade400,
-          colorText: Colors.white,
-        );
+        // Show success snackbar after a small delay to not interfere with navigation
+        Future.delayed(Duration(milliseconds: 500), () {
+          Get.snackbar(
+            'Success',
+            'Post created successfully!',
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.green.shade400,
+            colorText: Colors.white,
+            duration: Duration(seconds: 2),
+          );
+        });
         
         return true;
       } else {

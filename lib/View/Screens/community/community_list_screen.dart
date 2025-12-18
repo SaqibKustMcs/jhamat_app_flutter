@@ -57,11 +57,11 @@ class _CommunityListScreenState extends State<CommunityListScreen> {
           return _buildPostsList(controller);
         }),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Get.to(() => const CreatePostScreen()),
-        backgroundColor: primaryColor.value,
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
+      // floatingActionButton: FloatingActionButton(
+      //   onPressed: () => Get.to(() => const CreatePostScreen()),
+      //   backgroundColor: primaryColor.value,
+      //   child: const Icon(Icons.add, color: Colors.white),
+      // ),
     );
   }
 

@@ -60,33 +60,30 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
         ),
         centerTitle: true,
-        actions: [
-          Obx(
-            () => TextButton(
-              onPressed: controller.isCreatingPost.value ? null : _createPost,
-              child: Text(
-                'Post',
-                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: controller.isCreatingPost.value ? grey2.value : primaryColor.value),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Obx(
+              () => SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildPostTypeSelector(),
+                    const SizedBox(height: 20),
+                    _buildContentSection(),
+                    const SizedBox(height: 20),
+                    if (controller.selectedPostType.value == PostType.poll) _buildPollSection(),
+                    if (controller.selectedPostType.value == PostType.image || controller.selectedPostType.value == PostType.video) _buildMediaSection(),
+                    const SizedBox(height: 80), // Extra padding for bottom button
+                  ],
+                ),
               ),
             ),
           ),
+          _buildBottomPostButton(),
         ],
-      ),
-      body: Obx(
-        () => SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildPostTypeSelector(),
-              const SizedBox(height: 20),
-              _buildContentSection(),
-              const SizedBox(height: 20),
-              if (controller.selectedPostType.value == PostType.poll) _buildPollSection(),
-              if (controller.selectedPostType.value == PostType.image || controller.selectedPostType.value == PostType.video) _buildMediaSection(),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -499,6 +496,72 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
+  Widget _buildBottomPostButton() {
+    return Obx(
+      () => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.05),
+              blurRadius: 10,
+              offset: const Offset(0, -2),
+            ),
+          ],
+        ),
+        child: SafeArea(
+          child: ElevatedButton(
+            onPressed: controller.isCreatingPost.value ? null : _createPost,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: primaryColor.value,
+              disabledBackgroundColor: grey2.value.withOpacity(0.5),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              elevation: 0,
+            ),
+            child: controller.isCreatingPost.value
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Posting...',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontFamily: "Nunito Sans",
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    'Post',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontFamily: "Nunito Sans",
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _createPost() async {
     try {
       String content = contentController.text.trim();
@@ -517,6 +580,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           return;
         }
 
+        print('📝 Creating poll post...');
         final success = await controller.createPost(
           content: content,
           type: PostType.poll,
@@ -525,10 +589,28 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           context: context, // Pass context for uploads
         );
 
+        print('📝 Poll post creation result: $success');
+        
         if (success) {
-          controller.refreshPosts;
-
+          // Clear form data
+          _clearFormData();
+          
+          // Navigate back first (before refresh to avoid any blocking)
+          print('🔙 Navigating back...');
           Get.back();
+          
+          // Then refresh posts in background
+          Future.delayed(Duration(milliseconds: 100), () {
+            controller.refreshPosts().then((_) {
+              print('✅ Posts refreshed successfully');
+            }).catchError((e) {
+              print('⚠️ Error refreshing posts: $e');
+            });
+          });
+          
+          print('✅ Navigation initiated');
+        } else {
+          print('❌ Post creation failed');
         }
       } else {
         // Updated validation to check both selectedMediaUrls and selectedMediaFiles
@@ -537,6 +619,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           return;
         }
 
+        print('📝 Creating post...');
         final success = await controller.createPost(
           content: content,
           type: controller.selectedPostType.value,
@@ -544,14 +627,47 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           context: context, // Pass context for uploads
         );
 
+        print('📝 Post creation result: $success');
+        
         if (success) {
-          controller.refreshPosts;
-
+          // Clear form data
+          _clearFormData();
+          
+          // Navigate back first (before refresh to avoid any blocking)
+          print('🔙 Navigating back...');
           Get.back();
+          
+          // Then refresh posts in background
+          Future.delayed(Duration(milliseconds: 100), () {
+            controller.refreshPosts().then((_) {
+              print('✅ Posts refreshed successfully');
+            }).catchError((e) {
+              print('⚠️ Error refreshing posts: $e');
+            });
+          });
+          
+          print('✅ Navigation initiated');
+        } else {
+          print('❌ Post creation failed');
         }
       }
     } catch (e) {
+      print('❌ Error in _createPost: $e');
       Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
     }
+  }
+
+  void _clearFormData() {
+    // Clear text controllers
+    contentController.clear();
+    questionController.clear();
+    
+    // Clear poll options
+    for (var controller in pollOptionControllers) {
+      controller.clear();
+    }
+    
+    // Clear controller state (already done in controller._resetPostForm, but ensure it's cleared)
+    print('✅ Form data cleared');
   }
 }
