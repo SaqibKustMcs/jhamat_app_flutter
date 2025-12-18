@@ -254,58 +254,91 @@ class _PostItemState extends State<PostItem> {
   }
 
   Widget _buildActionButtons() {
-    return Row(
-      children: [
-        _buildActionButton(
-          icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
-          label: widget.post.likesCount.toString(),
-          isActive: widget.post.isLiked,
-          onTap: widget.onLike,
-        ),
-        const SizedBox(width: 24),
-        _buildActionButton(
-          icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
-          label: widget.post.commentsCount.toString(),
-          isActive: _showComments,
-          onTap: () {
-            setState(() {
-              _showComments = !_showComments;
-            });
-          },
-        ),
-        const SizedBox(width: 24),
-        _buildActionButton(
-          icon: widget.post.isShared ? Icons.share : Icons.share_outlined,
-          label: widget.post.sharesCount.toString(),
-          isActive: widget.post.isShared,
-          onTap: widget.onShare,
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Row(
+        children: [
+          _buildActionButton(
+            icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
+            label: widget.post.likesCount.toString(),
+            isActive: widget.post.isLiked,
+            onTap: widget.onLike,
+          ),
+          const SizedBox(width: 24),
+          _buildActionButton(
+            icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
+            label: widget.post.commentsCount.toString(),
+            isActive: _showComments,
+            onTap: () {
+              setState(() {
+                _showComments = !_showComments;
+              });
+            },
+          ),
+          const SizedBox(width: 24),
+          _buildActionButton(
+            icon: widget.post.isShared ? Icons.share : Icons.share_outlined,
+            label: widget.post.sharesCount.toString(),
+            isActive: widget.post.isShared,
+            onTap: widget.onShare,
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap}) {
-    return InkWell(
-      onTap: () {
-        print('🔍 Action button tapped: $label');
-        if (onTap != null) {
-          onTap();
-        }
-      },
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: isActive ? primaryColor.value : grey2.value),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: isActive ? primaryColor.value : grey2.value),
-            ),
-          ],
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          print('🔍 Action button tapped: $label, isActive: $isActive');
+          if (onTap != null) {
+            onTap();
+            // Add haptic feedback for better UX
+            // HapticFeedback.lightImpact();
+          }
+        },
+        borderRadius: BorderRadius.circular(20),
+        splashColor: primaryColor.value.withOpacity(0.2),
+        highlightColor: primaryColor.value.withOpacity(0.1),
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20), 
+            color: isActive ? primaryColor.value.withOpacity(0.1) : Colors.transparent
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSwitcher(
+                duration: Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(
+                    scale: animation,
+                    child: child,
+                  );
+                },
+                child: Icon(
+                  icon, 
+                  key: ValueKey(icon),
+                  size: 20, 
+                  color: isActive ? primaryColor.value : grey2.value
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14, 
+                  fontFamily: "Nunito Sans", 
+                  fontWeight: FontWeight.w600, 
+                  color: isActive ? primaryColor.value : grey2.value
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

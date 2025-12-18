@@ -340,14 +340,22 @@ class CommunityController extends GetxController {
   /// Like/Unlike a post
   Future<void> toggleLike(String postId) async {
     try {
+      print('❤️ Toggling like for post: $postId');
+      
       final postIndex = posts.indexWhere((post) => post.id == postId);
-      if (postIndex == -1) return;
+      if (postIndex == -1) {
+        print('⚠️ Post not found in local list');
+        return;
+      }
 
       final post = posts[postIndex];
       final isCurrentlyLiked = post.isLiked;
       final newLikesCount = isCurrentlyLiked ? post.likesCount - 1 : post.likesCount + 1;
 
-      // Optimistic update
+      print('❤️ Current state: isLiked=$isCurrentlyLiked, likesCount=${post.likesCount}');
+      print('❤️ New state: isLiked=${!isCurrentlyLiked}, likesCount=$newLikesCount');
+
+      // Optimistic update for instant UI feedback
       posts[postIndex] = post.copyWith(
         isLiked: !isCurrentlyLiked,
         likesCount: newLikesCount,
@@ -356,22 +364,52 @@ class CommunityController extends GetxController {
       final result = await _dataService.genericDioPostCall('/posts/$postId/like', data: {});
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
-        // Update with actual data from server
-        final updatedPost = PostModel.fromJson(result.data);
-        posts[postIndex] = updatedPost;
+        print('✅ Like toggled successfully on server');
+        
+        // Update with actual data from server response
+        if (result.data != null) {
+          try {
+            // Check if response has nested data structure
+            final responseData = result.data is Map && result.data['data'] != null 
+                ? result.data['data'] 
+                : result.data;
+            
+            final updatedPost = PostModel.fromJson(responseData);
+            posts[postIndex] = updatedPost;
+            print('✅ Post updated with server data: isLiked=${updatedPost.isLiked}, likesCount=${updatedPost.likesCount}');
+          } catch (e) {
+            print('⚠️ Error parsing server response: $e');
+            // Keep optimistic update
+          }
+        }
       } else {
+        print('❌ Failed to toggle like on server: ${result?.statusCode}');
         // Revert optimistic update
         posts[postIndex] = post;
         Get.snackbar(
           'Error',
-          'Failed to update like',
+          'Failed to update like. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.red.shade400,
           colorText: Colors.white,
+          duration: Duration(seconds: 2),
         );
       }
     } catch (e) {
       print('❌ Error toggling like: $e');
+      // Try to revert if possible
+      final postIndex = posts.indexWhere((post) => post.id == postId);
+      if (postIndex != -1) {
+        // Reload this specific post or just show error
+        Get.snackbar(
+          'Error',
+          'Network error. Please check your connection.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          duration: Duration(seconds: 2),
+        );
+      }
     }
   }
 
