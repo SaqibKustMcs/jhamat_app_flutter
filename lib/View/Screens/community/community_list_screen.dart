@@ -7,13 +7,24 @@ import 'widgets/post_item.dart';
 import 'create_post_screen.dart';
 import 'post_detail_screen.dart';
 
-class CommunityListScreen extends StatelessWidget {
+class CommunityListScreen extends StatefulWidget {
   const CommunityListScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final CommunityController controller = Get.put(CommunityController());
+  State<CommunityListScreen> createState() => _CommunityListScreenState();
+}
 
+class _CommunityListScreenState extends State<CommunityListScreen> {
+  final CommunityController controller = Get.put(CommunityController());
+  @override
+  void initState() {
+    controller.refreshPosts;
+    // TODO: implement initState
+    super.initState();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: background.value,
       appBar: AppBar(
@@ -117,8 +128,7 @@ class CommunityListScreen extends StatelessWidget {
             post: post,
             onTap: () => Get.to(() => PostDetailScreen(post: post)),
             onLike: () => controller.toggleLike(post.id!),
-            onComment: () => Get.to(() => PostDetailScreen(post: post)),
-            onShare: () => _sharePost(post),
+            onShare: () => controller.sharePost(post),
           );
         } else {
           // Loading indicator for pagination
@@ -142,10 +152,5 @@ class CommunityListScreen extends StatelessWidget {
       }
     });
     return scrollController;
-  }
-
-  void _sharePost(PostModel post) {
-    // Implement share functionality
-    Get.snackbar('Share', 'Sharing functionality would be implemented here', snackPosition: SnackPosition.BOTTOM, backgroundColor: primaryColor.value, colorText: Colors.white);
   }
 }

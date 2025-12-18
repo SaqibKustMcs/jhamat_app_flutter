@@ -6,13 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:http/http.dart' as http;
+import '../Constants/api_constants.dart';
 
 class DataService {
-  // Base URL for the shop backend
-  String baseURL = 'http://172.29.90.95:3101'; // For same network (physical device/emulator)
-  // String baseURL = 'http://localhost:3101'; // For local development (web/desktop)
-  // String baseURL = 'http://10.0.2.2:3101'; // For Android emulator (localhost)
-  // String baseURL = 'YOUR_PRODUCTION_URL'; // For production
+  // Base URL for the shop backend - now using centralized ApiConstants
+  String baseURL = ApiConstants.baseUrl;
 
   String authToken = '';
   var response;
@@ -44,13 +42,11 @@ class DataService {
 
   Future<Response?> genericDioPostCall(String api, {var data}) async {
     print(baseURL + '$api' + ' data: ${data}');
-    
+
     String headerValue = '';
-    
+
     // Don't require token for auth endpoints
-    if (api.contains('auth/signup') || 
-        api.contains('auth/login') || 
-        api.contains('auth/isEmailExists')) {
+    if (api.contains('auth/signup') || api.contains('auth/login') || api.contains('auth/isEmailExists')) {
       // No token needed for these endpoints
       headerValue = '';
     }
@@ -160,7 +156,7 @@ class DataService {
     // Get token for authenticated endpoints
     String? token = await getToken();
     String headerValue = '';
-    
+
     if (token != null && token.isNotEmpty) {
       authToken = token;
       // Ensure proper Bearer format
@@ -252,7 +248,7 @@ class DataService {
     String fileName = file.path.split('/').last;
     print("📁 Uploading file: $fileName from path: ${file.path}");
     print("🔗 Upload endpoint: $baseURL$api");
-    
+
     // Check if file exists
     if (!await file.exists()) {
       print("❌ File does not exist: ${file.path}");
@@ -262,9 +258,9 @@ class DataService {
         data: {'error': 'File does not exist'},
       );
     }
-    
+
     FormData formData = FormData.fromMap({"file": await MultipartFile.fromFile(file.path, filename: fileName)});
-    
+
     // Get token safely
     String? token = await getToken();
     if (token == null || token.isEmpty) {
@@ -278,7 +274,7 @@ class DataService {
       );
     }
     authToken = token;
-    
+
     // Ensure proper Bearer format
     String headerValue;
     if (token.startsWith('Bearer ')) {
@@ -286,25 +282,20 @@ class DataService {
     } else {
       headerValue = 'Bearer $token';
     }
-    
+
     print('🔑 Token retrieved for upload: Token exists (${token.substring(0, token.length > 20 ? 20 : token.length)}...)');
-    
+
     // Fix headers for file upload - don't set Content-Type, let Dio handle multipart boundaries
-    var _dio = Dio(BaseOptions(
-      baseUrl: baseURL, 
-      headers: {
-        "Authorization": headerValue,
-      },
-      connectTimeout: const Duration(seconds: 60),
-      receiveTimeout: const Duration(seconds: 60),
-    ));
-    
+    var _dio = Dio(
+      BaseOptions(baseUrl: baseURL, headers: {"Authorization": headerValue}, connectTimeout: const Duration(seconds: 60), receiveTimeout: const Duration(seconds: 60)),
+    );
+
     Response? response;
     try {
       print("🚀 Starting upload request to: $baseURL$api");
       print("📦 FormData size: ${formData.fields.length} fields, ${formData.files.length} files");
       print("🔐 Using Authorization header: ${headerValue.substring(0, headerValue.length > 30 ? 30 : headerValue.length)}...");
-      
+
       response = await _dio.post(api, data: formData);
       print("✅ Upload successful: ${response.statusCode}");
       print("📁 Response data: ${response.data}");
@@ -312,11 +303,11 @@ class DataService {
       print("❌ Upload error: ${e.message}");
       print("❌ Upload error type: ${e.type}");
       print("❌ Upload error response: ${e.response}");
-      
+
       if (e.response != null) {
         print("❌ Error response status: ${e.response?.statusCode}");
         print("❌ Error response data: ${e.response?.data}");
-        final message = e.response?.data is Map && e.response?.data['message'] != null 
+        final message = e.response?.data is Map && e.response?.data['message'] != null
             ? e.response?.data['message'].toString() ?? 'Upload failed'
             : 'Upload failed with status ${e.response?.statusCode}';
         showToast(message);
@@ -333,10 +324,10 @@ class DataService {
         } else if (e.message != null && e.message!.isNotEmpty) {
           message = e.message!;
         }
-        
+
         print("❌ Network error details: $message");
         showToast(message);
-        
+
         // Create an error response
         response = Response(
           requestOptions: RequestOptions(path: api),
@@ -403,7 +394,7 @@ class DataService {
     // Get token for authenticated endpoints
     String? token = await getToken();
     String headerValue = '';
-    
+
     if (token != null && token.isNotEmpty) {
       authToken = token;
       // Ensure proper Bearer format
@@ -497,7 +488,7 @@ class DataService {
     // Get token for authenticated endpoints
     String? token = await getToken();
     String headerValue = '';
-    
+
     if (token != null && token.isNotEmpty) {
       authToken = token;
       // Ensure proper Bearer format

@@ -4,8 +4,9 @@ import 'package:get/get.dart';
 import '../models/post_model.dart';
 import '../community_controller.dart';
 import 'poll_post_widget.dart';
+import 'comment_section_widget.dart';
 
-class PostItem extends StatelessWidget {
+class PostItem extends StatefulWidget {
   final PostModel post;
   final VoidCallback? onTap;
   final VoidCallback? onLike;
@@ -13,6 +14,13 @@ class PostItem extends StatelessWidget {
   final VoidCallback? onShare;
 
   const PostItem({super.key, required this.post, this.onTap, this.onLike, this.onComment, this.onShare});
+
+  @override
+  State<PostItem> createState() => _PostItemState();
+}
+
+class _PostItemState extends State<PostItem> {
+  bool _showComments = false;
 
   @override
   Widget build(BuildContext context) {
@@ -23,127 +31,147 @@ class PostItem extends StatelessWidget {
         // borderRadius: BorderRadius.circular(12),
         boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 2))],
       ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(),
-                const SizedBox(height: 12),
-                if (post.content != null && post.content!.isNotEmpty) _buildContent(),
-                // Show poll section for poll posts OR if there are poll options or question
-                if (post.type == PostType.poll || post.hasPoll || (post.question != null && post.question!.isNotEmpty)) _buildPollSection(),
-                if (post.hasMedia) _buildMediaSection(),
-                const SizedBox(height: 16),
-                _buildActionButtons(),
-              ],
+      child: Column(
+        children: [
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: widget.onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 12),
+                    if (widget.post.content != null && widget.post.content!.isNotEmpty) _buildContent(),
+                    // Show poll section for poll posts OR if there are poll options or question
+                    if (widget.post.type == PostType.poll || widget.post.hasPoll || (widget.post.question != null && widget.post.question!.isNotEmpty)) _buildPollSection(),
+                    if (widget.post.hasMedia) _buildMediaSection(),
+                    const SizedBox(height: 16),
+                    _buildActionButtons(),
+                  ],
+                ),
+              ),
             ),
           ),
-        ),
+
+          // Comment section
+          if (_showComments) SizedBox(),
+          // CommentSectionWidget(
+          //   postId: widget.post.id!,
+          //   isVisible: _showComments,
+          // ),
+        ],
       ),
     );
   }
 
   Widget _buildHeader() {
-    return Row(
-      children: [
-        CircleAvatar(
-          radius: 20,
-          backgroundColor: lightGrey.value,
-          backgroundImage: post.displayAuthorPicture.isNotEmpty ? NetworkImage(post.displayAuthorPicture) : null,
-          child: post.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 20) : null,
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                post.displayAuthorName,
-                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-              ),
-              Text(
-                post.formattedTime,
-                style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: lightGrey.value,
+            backgroundImage: widget.post.displayAuthorPicture.isNotEmpty ? NetworkImage(widget.post.displayAuthorPicture) : null,
+            child: widget.post.displayAuthorPicture.isEmpty ? Icon(Icons.person, color: grey2.value, size: 20) : null,
           ),
-        ),
-        IconButton(
-          onPressed: () => _showMoreOptions(),
-          icon: Icon(Icons.more_vert, color: grey2.value),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.post.displayAuthorName,
+                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                ),
+                Text(
+                  widget.post.formattedTime,
+                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: () => _showMoreOptions(),
+            icon: Icon(Icons.more_vert, color: grey2.value),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildContent() {
-    return Text(
-      post.content!,
-      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Text(
+        widget.post.content!,
+        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value, height: 1.4),
+      ),
     );
   }
 
   Widget _buildPollSection() {
     // Debug logging
-    print('🔍 Building poll section for post ${post.id}:');
-    print('  - Post type: ${post.type}');
-    print('  - Is poll: ${post.isPoll}');
-    print('  - Has poll: ${post.hasPoll}');
-    print('  - Question: ${post.question}');
-    print('  - Poll options: ${post.pollOptions?.length ?? 0}');
-    print('  - Poll options content: ${post.pollOptions}');
+    print('🔍 Building poll section for post ${widget.post.id}:');
+    print('  - Post type: ${widget.post.type}');
+    print('  - Is poll: ${widget.post.isPoll}');
+    print('  - Has poll: ${widget.post.hasPoll}');
+    print('  - Question: ${widget.post.question}');
+    print('  - Poll options: ${widget.post.pollOptions?.length ?? 0}');
+    print('  - Poll options content: ${widget.post.pollOptions}');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (post.question != null && post.question!.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            post.question!,
-            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-          ),
-        ],
-        if (post.pollOptions != null && post.pollOptions!.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          PollPostWidget(
-            pollOptions: post.pollOptions!,
-            onVote: (optionId) {
-              // Handle vote - this would be managed by the controller
-              print('🔍 Vote cast for option: $optionId');
-            },
-          ),
-        ],
-        // Show debug info in development
-        if (post.pollOptions != null && post.pollOptions!.isEmpty && (post.question?.isNotEmpty == true)) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.orange.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.orange.withOpacity(0.3)),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.post.question != null && widget.post.question!.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              widget.post.question!,
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
             ),
-            child: Text('Poll detected but no options available', style: TextStyle(fontSize: 12, color: Colors.orange.shade700)),
-          ),
+          ],
+          if (widget.post.pollOptions != null && widget.post.pollOptions!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            PollPostWidget(
+              pollOptions: widget.post.pollOptions!,
+              onVote: (optionId) {
+                // Handle vote - this would be managed by the controller
+                print('🔍 Vote cast for option: $optionId');
+              },
+            ),
+          ],
+          // Show debug info in development
+          if (widget.post.pollOptions != null && widget.post.pollOptions!.isEmpty && (widget.post.question?.isNotEmpty == true)) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.orange.withOpacity(0.3)),
+              ),
+              child: Text('Poll detected but no options available', style: TextStyle(fontSize: 12, color: Colors.orange.shade700)),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
   Widget _buildMediaSection() {
-    if (!post.hasMedia) return const SizedBox.shrink();
+    if (!widget.post.hasMedia) return const SizedBox.shrink();
 
-    if (post.isImage && post.mediaUrls!.length == 1) {
+    if (widget.post.isImage && widget.post.mediaUrls!.length == 1) {
       return _buildSingleImage();
-    } else if (post.isImage && post.mediaUrls!.length > 1) {
+    } else if (widget.post.isImage && widget.post.mediaUrls!.length > 1) {
       return _buildImageCarousel();
-    } else if (post.isVideo && post.mediaUrls!.length == 1) {
+    } else if (widget.post.isVideo && widget.post.mediaUrls!.length == 1) {
       return _buildVideoPlayer();
     }
 
@@ -157,9 +185,9 @@ class PostItem extends StatelessWidget {
       height: 200,
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: lightGrey.value),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
+        // borderRadius: BorderRadius.circular(8),
         child: Image.network(
-          post.mediaUrls!.first,
+          widget.post.mediaUrls!.first,
           fit: BoxFit.cover,
           errorBuilder: (context, error, stackTrace) {
             return Container(
@@ -177,15 +205,15 @@ class PostItem extends StatelessWidget {
       margin: const EdgeInsets.only(top: 12),
       height: 200,
       child: PageView.builder(
-        itemCount: post.mediaUrls!.length,
+        itemCount: widget.post.mediaUrls!.length,
         itemBuilder: (context, index) {
           return Container(
-            margin: EdgeInsets.only(right: index < post.mediaUrls!.length - 1 ? 8 : 0),
+            margin: EdgeInsets.only(right: index < widget.post.mediaUrls!.length - 1 ? 8 : 0),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: lightGrey.value),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Image.network(
-                post.mediaUrls![index],
+                widget.post.mediaUrls![index],
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
@@ -228,18 +256,42 @@ class PostItem extends StatelessWidget {
   Widget _buildActionButtons() {
     return Row(
       children: [
-        _buildActionButton(icon: post.isLiked ? Icons.favorite : Icons.favorite_border, label: post.likesCount.toString(), isActive: post.isLiked, onTap: onLike),
+        _buildActionButton(
+          icon: widget.post.isLiked ? Icons.favorite : Icons.favorite_border,
+          label: widget.post.likesCount.toString(),
+          isActive: widget.post.isLiked,
+          onTap: widget.onLike,
+        ),
         const SizedBox(width: 24),
-        _buildActionButton(icon: Icons.chat_bubble_outline, label: post.commentsCount.toString(), onTap: onComment),
+        _buildActionButton(
+          icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
+          label: widget.post.commentsCount.toString(),
+          isActive: _showComments,
+          onTap: () {
+            setState(() {
+              _showComments = !_showComments;
+            });
+          },
+        ),
         const SizedBox(width: 24),
-        _buildActionButton(icon: Icons.share_outlined, label: post.sharesCount.toString(), onTap: onShare),
+        _buildActionButton(
+          icon: widget.post.isShared ? Icons.share : Icons.share_outlined,
+          label: widget.post.sharesCount.toString(),
+          isActive: widget.post.isShared,
+          onTap: widget.onShare,
+        ),
       ],
     );
   }
 
   Widget _buildActionButton({required IconData icon, required String label, bool isActive = false, VoidCallback? onTap}) {
     return InkWell(
-      onTap: onTap,
+      onTap: () {
+        print('🔍 Action button tapped: $label');
+        if (onTap != null) {
+          onTap();
+        }
+      },
       borderRadius: BorderRadius.circular(20),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -278,7 +330,7 @@ class PostItem extends StatelessWidget {
             const SizedBox(height: 20),
             _buildOptionTile(Icons.bookmark_border, 'Save Post'),
             _buildOptionTile(Icons.report_outlined, 'Report Post'),
-            if (post.authorId == Get.find<CommunityController>().currentUserId.value) ...[
+            if (widget.post.authorId == Get.find<CommunityController>().currentUserId.value) ...[
               _buildOptionTile(Icons.edit_outlined, 'Edit Post'),
               _buildOptionTile(Icons.delete_outline, 'Delete Post', isDestructive: true),
             ],

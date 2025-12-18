@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloth_shop_flutter/Services/dataService.dart';
 import 'package:socket_io_client/socket_io_client.dart' as IO;
 import '../Models/Chat/message_model.dart';
+import '../Constants/api_constants.dart';
 import 'sharedPrefs.dart';
 
 class WebSocketService {
@@ -87,19 +88,20 @@ class WebSocketService {
       print('🔐 Cleaned token preview: ${cleanToken.length > 50 ? cleanToken.substring(0, 50) + '...' : cleanToken}');
 
       // Configure socket with proper timeout and connection options
+      print('🔧 Connecting to WebSocket URL: ${ApiConstants.wsUrl}');
       _socket = IO.io(
-        'http://172.29.90.95:3101/chat', 
+        ApiConstants.wsUrl,
         IO.OptionBuilder()
-          .setTransports(['websocket'])
-          .setAuth({'token': cleanToken})
-          .enableAutoConnect()
-          .setTimeout(15000) // 15 seconds timeout
-          .enableReconnection()
-          .setReconnectionAttempts(3)
-          .setReconnectionDelay(3000) // 3 seconds delay between attempts
-          .setReconnectionDelayMax(8000) // Max 8 seconds delay
-          .setRandomizationFactor(0.5)
-          .build()
+            .setTransports(['websocket'])
+            .setAuth({'token': cleanToken})
+            .enableAutoConnect()
+            .setTimeout(15000) // 15 seconds timeout
+            .enableReconnection()
+            .setReconnectionAttempts(3)
+            .setReconnectionDelay(3000) // 3 seconds delay between attempts
+            .setReconnectionDelayMax(8000) // Max 8 seconds delay
+            .setRandomizationFactor(0.5)
+            .build(),
       );
 
       print('🔧 Socket configured with timeout: 15s, reconnection attempts: 3');
@@ -120,14 +122,14 @@ class WebSocketService {
       print('✅ WebSocket connected successfully - waiting for server confirmation');
       // Don't set _isConnected = true yet, wait for server confirmation
       _retryCount = 0; // Reset retry count on successful connection
-      
+
       // Add a timeout for server confirmation (10 seconds) - increased for JWT processing
       Future.delayed(Duration(seconds: 10), () {
         if (!_isConnected && _socket != null) {
           print('⏰ No server confirmation received within 10 seconds');
           print('🔍 Possible causes: JWT token invalid, server authentication error, or network issues');
           print('🔄 Attempting to get fresh token and retry...');
-          
+
           // Try to get a fresh token and retry connection
           _handleAuthenticationTimeout();
         }
@@ -138,7 +140,7 @@ class WebSocketService {
       print('⏰ WebSocket connection timeout');
       _updateConnectionStatus(false);
       _errorController.add('Connection timeout. Please check your network.');
-      
+
       // Retry on timeout if under limit
       if (_retryCount < _maxRetries) {
         _retryCount++;
@@ -156,7 +158,7 @@ class WebSocketService {
     _socket!.onDisconnect((reason) {
       print('❌ WebSocket disconnected: $reason');
       _updateConnectionStatus(false);
-      
+
       // If disconnected due to server-side issues (like auth failure), don't retry immediately
       if (reason == 'io server disconnect') {
         print('🔐 Server disconnected client - likely authentication issue');
@@ -173,24 +175,22 @@ class WebSocketService {
     _socket!.onConnectError((error) {
       print('❌ WebSocket connection error: $error');
       _updateConnectionStatus(false);
-      
+
       String errorMessage = 'Connection failed: $error';
-      
+
       // Check if it's a timeout error
       if (error.toString().contains('timeout') || error.toString().contains('TIMEOUT')) {
         print('⏰ WebSocket connection timeout detected');
         errorMessage = 'Connection timeout. Please check your network connection.';
       }
       // Check if it's a JWT token error
-      else if (error.toString().contains('invalid token') || 
-               error.toString().contains('JsonWebTokenError') ||
-               error.toString().contains('Unauthorized')) {
+      else if (error.toString().contains('invalid token') || error.toString().contains('JsonWebTokenError') || error.toString().contains('Unauthorized')) {
         print('🔐 JWT Token error detected. Please re-login to get a fresh token.');
         errorMessage = 'Authentication token expired. Please re-login.';
         _errorController.add(errorMessage);
         return; // Don't retry on auth errors
       }
-      
+
       _errorController.add(errorMessage);
 
       // Auto-reconnect with retry limit - only for non-auth errors
@@ -218,7 +218,7 @@ class WebSocketService {
       print('📨 New message received: $data');
       print('📨 Message type: ${data.runtimeType}');
       print('📨 Connection status: $_isConnected');
-      
+
       try {
         final message = MessageModel.fromJson(data);
         print('📨 Parsed message successfully: ${message.messageContent}');
@@ -272,20 +272,12 @@ class WebSocketService {
     // Confirmation events
     _socket!.on('joined_chat_room', (data) {
       print('✅ Joined chat room: $data');
-      _chatRoomController.add({
-        'type': 'joined',
-        'chatRoomId': data['chatRoomId'],
-        'data': data,
-      });
+      _chatRoomController.add({'type': 'joined', 'chatRoomId': data['chatRoomId'], 'data': data});
     });
 
     _socket!.on('left_chat_room', (data) {
       print('👋 Left chat room: $data');
-      _chatRoomController.add({
-        'type': 'left',
-        'chatRoomId': data['chatRoomId'],
-        'data': data,
-      });
+      _chatRoomController.add({'type': 'left', 'chatRoomId': data['chatRoomId'], 'data': data});
     });
 
     _socket!.on('message_sent', (data) {
@@ -301,19 +293,19 @@ class WebSocketService {
     print('🚪 ChatRoomId type: ${chatRoomId.runtimeType}');
     print('🚪 ChatRoomId length: ${chatRoomId.length}');
     print('🚪 Current userId: $_currentUserId');
-    
+
     if (_socket == null) {
       print('❌ Socket is null, cannot join chat room');
       _errorController.add('WebSocket not initialized. Cannot join chat room.');
       return;
     }
-    
+
     if (!_isConnected) {
       print('❌ WebSocket not connected, cannot join chat room');
       _errorController.add('WebSocket not connected. Cannot join chat room.');
       return;
     }
-    
+
     if (_currentUserId == null || _currentUserId!.isEmpty) {
       print('❌ No current user ID, cannot join chat room');
       _errorController.add('User not authenticated. Cannot join chat room.');
@@ -331,16 +323,15 @@ class WebSocketService {
       print('🚪 Emitting join_chat_room event with data: $joinData');
       print('🚪 Data type check: ${joinData.runtimeType}');
       print('🚪 Stringified data: ${joinData.toString()}');
-      
+
       _socket!.emit('join_chat_room', joinData);
       print('🚪 Join event emitted successfully');
-      
+
       // Set a timeout to detect if join fails
       Timer(Duration(seconds: 5), () {
         print('⏰ Join timeout - no confirmation received for room: $chatRoomId');
         // Don't show error here as it might be handled elsewhere
       });
-      
     } catch (e) {
       print('❌ Error emitting join_chat_room event: $e');
       _errorController.add('Failed to send join request: $e');
@@ -375,7 +366,7 @@ class WebSocketService {
     print('📤 MessageContent: $messageContent');
     print('📤 Socket status: ${_socket != null ? 'Connected' : 'Null'}');
     print('📤 Connection status: $_isConnected');
-    
+
     if (_socket == null || !_isConnected) {
       print('❌ WebSocket not connected, cannot send message');
       return;
@@ -391,7 +382,7 @@ class WebSocketService {
       if (replyTo != null) 'replyTo': replyTo,
       if (metadata != null) 'metadata': metadata.toJson(),
     };
-    
+
     print('📤 Sending message via WebSocket with data: $messageData');
     _socket!.emit('send_message', messageData);
   }
@@ -472,10 +463,10 @@ class WebSocketService {
   Future<void> _handleAuthenticationTimeout() async {
     try {
       print('🔄 Handling authentication timeout...');
-      
+
       // Disconnect current socket
       await disconnect();
-      
+
       // Check if token is valid
       final isValid = await isTokenValid();
       if (!isValid) {
@@ -483,12 +474,12 @@ class WebSocketService {
         _errorController.add('Authentication token is invalid or expired. Please log in again.');
         return;
       }
-      
+
       // Try reconnecting with retry limit
       if (_retryCount < _maxRetries && _currentUserId != null) {
         _retryCount++;
         print('🔄 Retrying WebSocket connection after auth timeout... (attempt $_retryCount/$_maxRetries)');
-        
+
         // Wait a bit before retrying
         await Future.delayed(Duration(seconds: 2));
         await initialize(_currentUserId!);

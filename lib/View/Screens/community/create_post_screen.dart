@@ -311,56 +311,52 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Widget _buildSelectedMedia() {
-    return Obx(
-      () {
-        // Prioritize showing selectedMediaFiles if available, otherwise show selectedMediaUrls
-        final hasFiles = controller.selectedMediaFiles.isNotEmpty;
-        final itemCount = hasFiles ? controller.selectedMediaFiles.length : controller.selectedMediaUrls.length;
-        
-        return Container(
-          height: 120,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: itemCount,
-            itemBuilder: (context, index) {
-              return Container(
-                width: 120,
-                margin: EdgeInsets.only(right: index < itemCount - 1 ? 12 : 0),
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value),
-                child: Stack(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: hasFiles 
-                        ? _buildMediaFromFile(controller.selectedMediaFiles[index])
-                        : _buildMediaFromUrl(controller.selectedMediaUrls[index]),
-                    ),
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: GestureDetector(
-                        onTap: () {
-                          if (hasFiles) {
-                            controller.selectedMediaFiles.removeAt(index);
-                          } else {
-                            controller.selectedMediaUrls.removeAt(index);
-                          }
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), shape: BoxShape.circle),
-                          child: Icon(Icons.close, color: Colors.white, size: 16),
-                        ),
+    return Obx(() {
+      // Prioritize showing selectedMediaFiles if available, otherwise show selectedMediaUrls
+      final hasFiles = controller.selectedMediaFiles.isNotEmpty;
+      final itemCount = hasFiles ? controller.selectedMediaFiles.length : controller.selectedMediaUrls.length;
+
+      return Container(
+        height: 120,
+        child: ListView.builder(
+          scrollDirection: Axis.horizontal,
+          itemCount: itemCount,
+          itemBuilder: (context, index) {
+            return Container(
+              width: 120,
+              margin: EdgeInsets.only(right: index < itemCount - 1 ? 12 : 0),
+              decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value),
+              child: Stack(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: hasFiles ? _buildMediaFromFile(controller.selectedMediaFiles[index]) : _buildMediaFromUrl(controller.selectedMediaUrls[index]),
+                  ),
+                  Positioned(
+                    top: 8,
+                    right: 8,
+                    child: GestureDetector(
+                      onTap: () {
+                        if (hasFiles) {
+                          controller.selectedMediaFiles.removeAt(index);
+                        } else {
+                          controller.selectedMediaUrls.removeAt(index);
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), shape: BoxShape.circle),
+                        child: Icon(Icons.close, color: Colors.white, size: 16),
                       ),
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
-        );
-      },
-    );
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    });
   }
 
   Widget _buildMediaFromFile(File file) {
@@ -458,7 +454,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     final imagePicker = ImagePickerActionSheet(
       onCompletion: (file) async {
         File? selectedFile;
-        
+
         // Handle different return types from ImagePickerActionSheet (following createShop.dart pattern)
         if (file != null) {
           if (file is File) {
@@ -473,7 +469,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
             return;
           }
-          
+
           if (selectedFile != null) {
             print('✅ Image selected: ${selectedFile.path}');
             // Store the file locally (no immediate upload, like createShop.dart)
@@ -522,21 +518,21 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         }
 
         final success = await controller.createPost(
-          content: content, 
-          type: PostType.poll, 
-          question: question, 
+          content: content,
+          type: PostType.poll,
+          question: question,
           pollOptionsList: pollOptions,
           context: context, // Pass context for uploads
         );
 
         if (success) {
+          controller.refreshPosts;
+
           Get.back();
         }
       } else {
         // Updated validation to check both selectedMediaUrls and selectedMediaFiles
-        if (content.isEmpty && 
-            controller.selectedMediaUrls.isEmpty && 
-            controller.selectedMediaFiles.isEmpty) {
+        if (content.isEmpty && controller.selectedMediaUrls.isEmpty && controller.selectedMediaFiles.isEmpty) {
           Get.snackbar('Error', 'Please add some content or media');
           return;
         }
@@ -549,6 +545,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
 
         if (success) {
+          controller.refreshPosts;
+
           Get.back();
         }
       }

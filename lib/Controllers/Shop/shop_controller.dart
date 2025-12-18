@@ -21,6 +21,7 @@ class ShopController extends GetxController {
   final hasShop = false.obs;
   final isCheckingShop = false.obs;
   final isLoadingProducts = false.obs;
+  final isLoadingFeaturedProducts = false.obs;
 
   // Text Controllers
   final shopNameController = TextEditingController();
@@ -40,6 +41,7 @@ class ShopController extends GetxController {
   final RxList<ShopModel> myShops = <ShopModel>[].obs;
   final RxList<ShopModel> allShops = <ShopModel>[].obs;
   final RxList<ProductModel> shopProducts = <ProductModel>[].obs;
+  final RxList<ProductModel> featuredProducts = <ProductModel>[].obs;
 
   // Error messages
   final shopNameError = ''.obs;
@@ -741,6 +743,40 @@ class ShopController extends GetxController {
       );
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  /// Fetch featured products for home page
+  Future<void> fetchFeaturedProducts({
+    String sortBy = 'createdAt',
+    String sortOrder = 'desc',
+    int limit = 10,
+    int offset = 0,
+  }) async {
+    try {
+      isLoadingFeaturedProducts.value = true;
+      print('🌟 Fetching featured products for home page...');
+      
+      final products = await _productApiService.getFeaturedProducts(
+        sortBy: sortBy,
+        sortOrder: sortOrder,
+        limit: limit,
+        offset: offset,
+        isFeatured: true,
+      );
+      
+      if (products.isNotEmpty) {
+        featuredProducts.value = products;
+        print('✅ Loaded ${products.length} featured products');
+      } else {
+        featuredProducts.value = [];
+        print('ℹ️ No featured products found');
+      }
+    } catch (e) {
+      print('❌ Error fetching featured products: $e');
+      featuredProducts.value = [];
+    } finally {
+      isLoadingFeaturedProducts.value = false;
     }
   }
 }

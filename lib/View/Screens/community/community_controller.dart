@@ -3,10 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../Constants/colors.dart';
 import '../../../Services/dataService.dart';
 import '../../../Services/uploadMediaService.dart';
 import '../../../Services/sharedPrefs.dart';
+import '../../../Services/Api/comments_api_service.dart';
 import 'models/post_model.dart';
 import 'models/comment_model.dart';
 import 'models/posts_response_model.dart';
@@ -14,6 +16,7 @@ import 'models/posts_response_model.dart';
 class CommunityController extends GetxController {
   final DataService _dataService = DataService();
   final UploadMediaService _uploadService = UploadMediaService();
+  final CommentsApiService _commentsService = CommentsApiService();
 
   // Observable variables
   final RxList<PostModel> posts = <PostModel>[].obs;
@@ -38,6 +41,9 @@ class CommunityController extends GetxController {
   // Comment variables
   final RxString commentText = ''.obs;
   final RxString replyingToCommentId = ''.obs;
+  
+  // Comments storage - maps postId to list of comments
+  final Map<String, List<CommentModel>> postComments = {};
 
   StreamSubscription? _postUpdatesSubscription;
 
@@ -397,15 +403,11 @@ class CommunityController extends GetxController {
     try {
       selectedPostId.value = postId;
       
-      final result = await _dataService.genericDioGetCall('/posts/$postId/comments');
+      final response = await _commentsService.getComments(postId: postId);
 
-      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
-        final List<dynamic> commentsData = result.data is List ? result.data : (result.data['comments'] ?? result.data['data'] ?? []);
-        
-        comments.assignAll(commentsData
-            .map((json) => CommentModel.fromJson(json))
-            .where((comment) => comment.id != null)
-            .toList());
+      if (response['success'] == true && response['data'] != null) {
+        final List<CommentModel> commentsList = _commentsService.parseCommentsFromResponse(response);
+        comments.assignAll(commentsList.where((comment) => comment.id != null).toList());
       }
     } catch (e) {
       print('❌ Error loading comments: $e');
@@ -427,11 +429,15 @@ class CommunityController extends GetxController {
         commentData['parentCommentId'] = parentCommentId;
       }
 
-      final result = await _dataService.genericDioPostCall('/posts/$postId/comments', data: commentData);
+      final response = await _commentsService.createComment(
+        postId: postId,
+        text: content,
+        parentCommentId: parentCommentId,
+      );
 
-      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
-        final newComment = CommentModel.fromJson(result.data);
-        comments.insert(0, newComment);
+      if (response['success'] == true) {
+        // Refresh comments for this post
+        await loadComments(postId);
 
         // Update post comment count
         final postIndex = posts.indexWhere((post) => post.id == postId);
@@ -446,7 +452,7 @@ class CommunityController extends GetxController {
       } else {
         Get.snackbar(
           'Error',
-          'Failed to add comment',
+          response['message'] ?? 'Failed to add comment',
           snackPosition: SnackPosition.BOTTOM,
           backgroundColor: Colors.red.shade400,
           colorText: Colors.white,
@@ -562,4 +568,288 @@ class CommunityController extends GetxController {
     final comment = comments.firstWhereOrNull((c) => c.id == replyingToCommentId.value);
     return comment != null ? 'Replying to ${comment.displayAuthorName}' : '';
   }
+
+  /// Create a new comment
+  // Future<void> createComment(String postId, String content, {String? parentCommentId}) async {
+  //   try {
+  //     final user = await SharedPrefs.getUser();
+  //     if (user == null) {
+  //       Get.snackbar('Error', 'Please login to comment');
+  //       return;
+  //     }
+  //
+  //     final response = await DataService.createComment({
+  //       'postId': postId,
+  //       'text': content,
+  //       if (parentCommentId != null) 'parentCommentId': parentCommentId,
+  //     });
+  //
+  //     if (response['success'] == true) {
+  //       // Refresh comments for this post
+  //       await getComments(postId);
+  //
+  //       Get.snackbar(
+  //         'Success',
+  //         'Comment posted successfully',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.green,
+  //         colorText: Colors.white,
+  //       );
+  //     } else {
+  //       Get.snackbar(
+  //         'Error',
+  //         response['message'] ?? 'Failed to post comment',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.red,
+  //         colorText: Colors.white,
+  //       );
+  //     }
+  //   } catch (e) {
+  //     print('Error creating comment: $e');
+  //     Get.snackbar(
+  //       'Error',
+  //       'Failed to post comment',
+  //       snackPosition: SnackPosition.BOTTOM,
+  //       backgroundColor: Colors.red,
+  //       colorText: Colors.white,
+  //     );
+  //   }
+  // }
+
+  /// Get comments for a post
+  // Future<void> getComments(String postId) async {
+  //   try {
+  //     final response = await CommentsApiService().getComments(postId);
+  //
+  //     if (response['success'] == true) {
+  //       final commentsData = response['data'] as List;
+  //       final comments = commentsData.map((comment) => CommentModel.fromJson(comment)).toList();
+  //
+  //       // Update comments for this post
+  //       final postIndex = posts.indexWhere((p) => p.id == postId);
+  //       if (postIndex != -1) {
+  //         // Store comments in a separate map for now
+  //         postComments[postId] = comments;
+  //         update();
+  //       }
+  //     }
+  //   } catch (e) {
+  //     print('Error fetching comments: $e');
+  //   }
+  // }
+
+
+  /// Update comment in local state
+  void updateCommentInState(Map<String, dynamic> updatedComment) {
+    final commentId = updatedComment['id'];
+    
+    // Find and update the comment in postComments
+    postComments.forEach((postId, comments) {
+      final commentIndex = comments.indexWhere((c) => c.id == commentId);
+      if (commentIndex != -1) {
+        comments[commentIndex] = CommentModel.fromJson(updatedComment);
+        update();
+      }
+    });
+  }
+
+  /// Get comments for a specific post
+  List<CommentModel> getCommentsForPost(String postId) {
+    return postComments[postId] ?? [];
+  }
+
+  /// Share a post
+  Future<void> sharePost(PostModel post) async {
+    try {
+      print('🔍 Share button tapped for post: ${post.id}');
+      
+      // Show immediate feedback
+      Get.snackbar(
+        'Sharing',
+        'Opening share dialog...',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: primaryColor.value,
+        colorText: Colors.white,
+        duration: Duration(seconds: 1),
+      );
+      
+      String shareText = '';
+      
+      // Build share text based on post type
+      if (post.content != null && post.content!.isNotEmpty) {
+        shareText += post.content!;
+      }
+      
+      if (post.question != null && post.question!.isNotEmpty) {
+        shareText += '\n\n${post.question!}';
+      }
+      
+      // Add author information
+      shareText += '\n\n- Shared from ${post.displayAuthorName}';
+      
+      // Add app information
+      shareText += '\n\nShared via Community App';
+      
+      print('🔍 Share text: $shareText');
+      
+      // Share the post
+      await Share.share(
+        shareText,
+        subject: 'Check out this post from ${post.displayAuthorName}',
+      );
+      
+      // Update share count (optimistic update)
+      final postIndex = posts.indexWhere((p) => p.id == post.id);
+      if (postIndex != -1) {
+        posts[postIndex] = posts[postIndex].copyWith(
+          sharesCount: posts[postIndex].sharesCount + 1,
+          isShared: true,
+        );
+      }
+      
+      Get.snackbar(
+        'Success',
+        'Post shared successfully!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      print('❌ Error sharing post: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to share post',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+      );
+    }
+  }
+
+  // /// Create a new comment
+  // Future<void> createComment(String postId, String content, {String? parentCommentId}) async {
+  //   try {
+  //     final user = await SharedPrefs.getUser();
+  //     if (user == null) {
+  //       Get.snackbar('Error', 'Please login to comment');
+  //       return;
+  //     }
+  //
+  //     final response = await _commentsService.createComment(
+  //       postId: postId,
+  //       text: content,
+  //       parentCommentId: parentCommentId,
+  //     );
+  //
+  //     if (response['success'] == true) {
+  //       // Refresh comments for this post
+  //       await getComments(postId);
+  //
+  //       Get.snackbar(
+  //         'Success',
+  //         'Comment posted successfully',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.green,
+  //         colorText: Colors.white,
+  //       );
+  //     } else {
+  //       Get.snackbar(
+  //         'Error',
+  //         response['message'] ?? 'Failed to post comment',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.red,
+  //         colorText: Colors.white,
+  //       );
+  //     }
+  //   } catch (e) {
+  //     print('Error creating comment: $e');
+  //     Get.snackbar(
+  //       'Error',
+  //       'Failed to post comment',
+  //       snackPosition: SnackPosition.BOTTOM,
+  //       backgroundColor: Colors.red,
+  //       colorText: Colors.white,
+  //     );
+  //   }
+  // }
+  //
+  // /// Get comments for a specific post
+  // Future<void> getComments(String postId) async {
+  //   try {
+  //     final response = await _commentsService.getComments(postId: postId);
+  //
+  //     if (response['success'] == true && response['data'] != null) {
+  //       final List<CommentModel> commentsList = _commentsService.parseCommentsFromResponse(response);
+  //
+  //       // Store comments for this post
+  //       postComments[postId] = commentsList;
+  //
+  //       print('✅ Loaded ${commentsList.length} comments for post $postId');
+  //     } else {
+  //       print('⚠️ No comments found for post $postId');
+  //       postComments[postId] = [];
+  //     }
+  //   } catch (e) {
+  //     print('Error fetching comments: $e');
+  //     postComments[postId] = [];
+  //   }
+  // }
+  //
+  // /// Toggle like on a comment
+  // Future<void> toggleCommentLike(String commentId) async {
+  //   try {
+  //     final response = await _commentsService.toggleCommentLike(commentId: commentId);
+  //
+  //     if (response['success'] == true) {
+  //       // Update the comment in the local state
+  //       await updateCommentInState(response['data']);
+  //
+  //       Get.snackbar(
+  //         'Success',
+  //         response['message'] ?? 'Comment liked successfully',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.green,
+  //         colorText: Colors.white,
+  //       );
+  //     } else {
+  //       Get.snackbar(
+  //         'Error',
+  //         response['message'] ?? 'Failed to like comment',
+  //         snackPosition: SnackPosition.BOTTOM,
+  //         backgroundColor: Colors.red,
+  //         colorText: Colors.white,
+  //       );
+  //     }
+  //   } catch (e) {
+  //     print('Error toggling comment like: $e');
+  //     Get.snackbar(
+  //       'Error',
+  //       'Failed to like comment',
+  //       snackPosition: SnackPosition.BOTTOM,
+  //       backgroundColor: Colors.red,
+  //       colorText: Colors.white,
+  //     );
+  //   }
+  // }
+  //
+  // /// Update comment in local state after like/unlike
+  // void updateCommentInState(Map<String, dynamic> updatedComment) {
+  //   final commentId = updatedComment['id'];
+  //
+  //   // Find and update the comment in postComments
+  //   for (String postId in postComments.keys) {
+  //     final comments = postComments[postId]!;
+  //     final commentIndex = comments.indexWhere((c) => c.id == commentId);
+  //
+  //     if (commentIndex != -1) {
+  //       comments[commentIndex] = CommentModel.fromJson(updatedComment);
+  //       break;
+  //     }
+  //   }
+  // }
+  //
+  // /// Get comments for a specific post (for external use)
+  // List<CommentModel> getCommentsForPost(String postId) {
+  //   return postComments[postId] ?? [];
+  // }
 }

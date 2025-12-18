@@ -268,4 +268,82 @@ class ProductApiService {
       return false;
     }
   }
+
+  /// Get featured products with query parameters
+  Future<List<ProductModel>> getFeaturedProducts({
+    String sortBy = 'createdAt',
+    String sortOrder = 'desc',
+    int limit = 10,
+    int offset = 0,
+    bool isFeatured = true,
+  }) async {
+    List<ProductModel> products = [];
+
+    try {
+      print('🌟 Fetching featured products...');
+      print('   sortBy: $sortBy, sortOrder: $sortOrder, limit: $limit, offset: $offset, isFeatured: $isFeatured');
+
+      final queryParams = 'sortBy=$sortBy&sortOrder=$sortOrder&limit=$limit&offset=$offset&isFeatured=$isFeatured';
+      
+      await DataService()
+          .genericDioGetCall('/products?$queryParams')
+          .then((value) {
+            if (value != null && value.statusCode != null) {
+              if (value.statusCode! <= 201) {
+                print('✅ Featured products fetched successfully');
+                print('📦 Response data: ${value.data}');
+                
+                // Check if response has data wrapper
+                var productsData = value.data;
+                if (value.data is Map && value.data['data'] != null) {
+                  productsData = value.data['data'];
+                  print('📦 Extracted data from wrapper: $productsData');
+                }
+                
+                // Check if data has products array
+                if (productsData is Map && productsData['products'] != null) {
+                  productsData = productsData['products'];
+                  print('📦 Extracted products array: $productsData');
+                }
+                
+                if (productsData != null && productsData is List) {
+                  try {
+                    products = (productsData as List).map((item) {
+                      try {
+                        return ProductModel.fromJson(item);
+                      } catch (e) {
+                        print('❌ Error parsing product item: $e');
+                        print('   Product data: $item');
+                        rethrow;
+                      }
+                    }).toList();
+                    print('✅ Parsed ${products.length} featured products');
+                    if (products.isNotEmpty) {
+                      print('   First product: ${products[0].name} (ID: ${products[0].id})');
+                    }
+                  } catch (e) {
+                    print('❌ Error parsing products list: $e');
+                    products = [];
+                  }
+                } else {
+                  print('ℹ️ No featured products found or empty list');
+                  products = [];
+                }
+              } else {
+                print('⚠️ Featured products fetch failed with status: ${value.statusCode}');
+              }
+            }
+          })
+          .catchError((err) {
+            print('❌ Get Featured Products Service Error: $err');
+            print('Error type: ${err.runtimeType}');
+            products = [];
+          });
+    } catch (e) {
+      print('❌ Get Featured Products Exception: $e');
+      products = [];
+    }
+
+    return products;
+  }
 }

@@ -1,5 +1,6 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 class CustomButton extends StatelessWidget {
   String? title;
@@ -19,7 +20,7 @@ class CustomButton extends StatelessWidget {
             "$title",
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: lightGrey.value),
-          ),
+          ).animate().fade(duration: 500.ms).scale(delay: 500.ms),
         ),
       ),
     );

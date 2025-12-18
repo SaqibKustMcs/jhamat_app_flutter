@@ -339,8 +339,8 @@ class ImagePickerActionSheet {
           final pickedFile = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
           if (pickedFile != null) {
             File originalFile = File(pickedFile.path);
-            // Resize the image
-            File resizedFile = await resizeImage(originalFile);
+            // Resize the image to prevent 413 error (aggressive compression)
+            File resizedFile = await resizeImage(originalFile, maxWidth: 800, maxHeight: 800, maxFileSizeKB: 200);
             this.onCompletion!(resizedFile);
           } else {
             this.onCompletion!('No file selected.');
@@ -355,8 +355,8 @@ class ImagePickerActionSheet {
           final pickedFile = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
           if (pickedFile != null) {
             File originalFile = File(pickedFile.path);
-            // Resize the image
-            File resizedFile = await resizeImage(originalFile);
+            // Resize the image to prevent 413 error (aggressive compression)
+            File resizedFile = await resizeImage(originalFile, maxWidth: 800, maxHeight: 800, maxFileSizeKB: 200);
             this.onCompletion!(resizedFile);
           } else {
             this.onCompletion!('No file selected.');
@@ -371,25 +371,101 @@ class ImagePickerActionSheet {
     }
   }
 
-  Future<File> resizeImage(File file) async {
-    final bytes = await file.readAsBytes();
-    img.Image? image = img.decodeImage(bytes);
-    if (image == null) return file;
+  Future<File> resizeImage(File file, {int maxWidth = 800, int maxHeight = 800, int maxFileSizeKB = 200}) async {
+    try {
+      final bytes = await file.readAsBytes();
+      final originalSizeKB = bytes.length ~/ 1024;
+      print('📏 Original image size: ${originalSizeKB}KB');
+      
+      img.Image? image = img.decodeImage(bytes);
+      if (image == null) {
+        print('❌ Failed to decode image');
+        return file;
+      }
 
-    // Resize to width of 800px while maintaining aspect ratio
-    final resized = img.copyResize(image, width: 800);
+      print('📐 Original dimensions: ${image.width}x${image.height}');
 
-    // Encode resized image as JPEG with quality 80
-    final resizedBytes = img.encodeJpg(resized, quality: 80);
+      // Calculate new dimensions while maintaining aspect ratio
+      int newWidth = image.width;
+      int newHeight = image.height;
+      
+      if (image.width > maxWidth || image.height > maxHeight) {
+        double aspectRatio = image.width / image.height;
+        if (image.width > image.height) {
+          newWidth = maxWidth;
+          newHeight = (maxWidth / aspectRatio).round();
+        } else {
+          newHeight = maxHeight;
+          newWidth = (maxHeight * aspectRatio).round();
+        }
+      }
 
-    // Create new file in temp directory with unique timestamp
-    final tempDir = await getTemporaryDirectory();
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final resizedFile = File(p.join(tempDir.path, 'resized_${timestamp}_${p.basename(file.path)}'));
+      // Resize image
+      img.Image resized = img.copyResize(image, width: newWidth, height: newHeight);
+      print('📐 Resized dimensions: ${resized.width}x${resized.height}');
 
-    await resizedFile.writeAsBytes(resizedBytes);
+      // Try different quality levels until file size is acceptable
+      int quality = 75; // Start with lower quality
+      Uint8List resizedBytes;
+      int fileSizeKB;
+      int attempts = 0;
+      const maxAttempts = 10;
+      
+      do {
+        resizedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: quality));
+        fileSizeKB = resizedBytes.length ~/ 1024;
+        print('💾 Attempt ${attempts + 1}: Quality: $quality, Size: ${fileSizeKB}KB');
+        
+        if (fileSizeKB <= maxFileSizeKB) {
+          break;
+        }
+        
+        attempts++;
+        
+        // Reduce quality more aggressively
+        quality -= 5;
+        
+        // If quality gets too low or too many attempts, reduce dimensions
+        if (quality < 40 || attempts >= maxAttempts) {
+          newWidth = (newWidth * 0.75).round(); // Reduce by 25%
+          newHeight = (newHeight * 0.75).round();
+          resized = img.copyResize(image, width: newWidth, height: newHeight);
+          quality = 60; // Reset quality for new dimensions
+          print('📐 Reducing dimensions to: ${newWidth}x${newHeight}');
+          
+          // If still too large after dimension reduction, use very low quality
+          resizedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 50));
+          fileSizeKB = resizedBytes.length ~/ 1024;
+          
+          // Last resort: reduce even more
+          if (fileSizeKB > maxFileSizeKB) {
+            newWidth = (newWidth * 0.7).round();
+            newHeight = (newHeight * 0.7).round();
+            resized = img.copyResize(image, width: newWidth, height: newHeight);
+            resizedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 40));
+            fileSizeKB = resizedBytes.length ~/ 1024;
+            print('📐 Final aggressive resize: ${newWidth}x${newHeight}, Size: ${fileSizeKB}KB');
+          }
+          break;
+        }
+      } while (fileSizeKB > maxFileSizeKB && attempts < maxAttempts);
 
-    return resizedFile;
+      // Create new file in temp directory with unique name
+      final tempDir = await getTemporaryDirectory();
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
+      final resizedFile = File(p.join(tempDir.path, 'resized_${timestamp}_${p.basename(file.path)}'));
+
+      await resizedFile.writeAsBytes(resizedBytes);
+      
+      final finalSizeKB = resizedFile.lengthSync() ~/ 1024;
+      print('✅ Final resized image size: ${finalSizeKB}KB (reduced from ${originalSizeKB}KB) - Dimensions: ${resized.width}x${resized.height}');
+
+      return resizedFile;
+    } catch (e) {
+      print('❌ Error resizing image: $e');
+      // Return original file if resize fails
+      return file;
+    }
   }
 
   // Future imgFromGallery(context) async {
@@ -570,21 +646,10 @@ class ImagePickerActionSheet {
         return;
       }
 
-      // ✅ Resize image
-      final bytes = await pickedFile.readAsBytes();
-      img.Image? originalImage = img.decodeImage(bytes);
-      if (originalImage == null) {
-        UtilService().showToast('Failed to process image');
-        return;
-      }
-
-      // Resize image (e.g. max width 800, keeping aspect ratio)
-      final resized = img.copyResize(originalImage, width: 800);
-
-      // Save resized image to a temp file
-      final resizedBytes = img.encodeJpg(resized, quality: 85);
-      final resizedFile = await _writeToFile(resizedBytes, ext);
-
+      // ✅ Resize image before upload to prevent 413 error (aggressive compression)
+      File originalFile = File(pickedFile.path);
+      File resizedFile = await resizeImage(originalFile, maxWidth: 800, maxHeight: 800, maxFileSizeKB: 200);
+      
       // ✅ Pass resized file to callback
       this.onCompletion?.call(XFile(resizedFile.path));
     } else {
@@ -594,9 +659,7 @@ class ImagePickerActionSheet {
 
   Future<File> _writeToFile(Uint8List data, String ext) async {
     final tempDir = Directory.systemTemp;
-    // Use timestamp to create unique filename for each image
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final tempPath = '${tempDir.path}/resized_image_$timestamp$ext';
+    final tempPath = '${tempDir.path}/resized_image$ext';
     final file = File(tempPath);
     await file.writeAsBytes(data);
     return file;
