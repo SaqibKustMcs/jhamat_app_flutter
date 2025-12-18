@@ -503,6 +503,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       ),
                     ),
                   ),
+
                   // const SizedBox(width: 8),
                   // InkWell(
                   //   onTap: () => _likeComment(comment),
