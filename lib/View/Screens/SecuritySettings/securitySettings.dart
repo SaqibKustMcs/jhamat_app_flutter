@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_switch/flutter_switch.dart';
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Auth/auth_controller.dart';
+import '../../../Controllers/theme_controller.dart';
 import '../../../Services/auto_lock_service.dart';
 import '../TwoFactorSetup/twoFactorSetup.dart';
 import '../ChangePassword/changePassword.dart';
@@ -20,16 +21,15 @@ class SecuritySettings extends StatefulWidget {
 class _SecuritySettingsState extends State<SecuritySettings> {
   bool isBiometricEnabled = false;
   bool is2FAEnabled = false;
-  bool isDarkMode = false;
   bool isNotificationEnabled = true;
   bool isLocationEnabled = false;
   bool isAutoLockEnabled = true;
-  String selectedTheme = 'System';
   String biometricType = 'Biometric';
   bool isBiometricAvailable = false;
 
   late AuthController authController;
   late AutoLockService autoLockService;
+  late ThemeController themeController;
 
   @override
   void initState() {
@@ -45,6 +45,12 @@ class _SecuritySettingsState extends State<SecuritySettings> {
       autoLockService = Get.find<AutoLockService>();
     } else {
       autoLockService = Get.put(AutoLockService());
+    }
+    // Initialize theme controller
+    if (Get.isRegistered<ThemeController>()) {
+      themeController = Get.find<ThemeController>();
+    } else {
+      themeController = Get.put(ThemeController());
     }
     _loadSettings();
     _checkBiometricAvailability();
@@ -75,11 +81,9 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     setState(() {
       isBiometricEnabled = backendBiometricStatus;
       is2FAEnabled = authController.currentUser.value?.isTwoFactorEnabled ?? false;
-      isDarkMode = prefs.getBool('dark_mode') ?? false;
       isNotificationEnabled = prefs.getBool('notification_enabled') ?? true;
       isLocationEnabled = prefs.getBool('location_enabled') ?? false;
       isAutoLockEnabled = autoLockService.isAutoLockEnabled.value;
-      selectedTheme = prefs.getString('selected_theme') ?? 'System';
     });
   }
 
@@ -95,11 +99,12 @@ class _SecuritySettingsState extends State<SecuritySettings> {
   void _showThemeBottomSheet() {
     showModalBottomSheet(
       context: context,
+      backgroundColor: background.value,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext context) {
-        return Container(
+        return Obx(() => Container(
           padding: EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -123,34 +128,19 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               SizedBox(height: 20),
             ],
           ),
-        );
+        ));
       },
     );
   }
 
   Widget _buildThemeOption(String title, IconData icon, String value) {
-    bool isSelected = selectedTheme == value;
+    bool isSelected = themeController.selectedTheme.value == value;
     return InkWell(
-      onTap: () {
-        setState(() {
-          selectedTheme = value;
-          isDarkMode = value == 'Dark';
-        });
-        _saveSetting('selected_theme', value);
-        _saveSetting('dark_mode', value == 'Dark');
+      onTap: () async {
+        // Change theme using ThemeController
+        await themeController.changeTheme(value);
         Navigator.pop(context);
-        
-        // Show a toast message
-        Get.snackbar(
-          'Theme Changed',
-          'Theme set to $title',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: primaryColor.value,
-          colorText: Colors.white,
-          duration: Duration(seconds: 2),
-          margin: EdgeInsets.all(16),
-          borderRadius: 12,
-        );
+        setState(() {}); // Update UI
       },
       child: Container(
         padding: EdgeInsets.all(16),
@@ -561,7 +551,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                   // Appearance Section
                   _buildSectionTitle('Appearance'),
                   SizedBox(height: 12),
-                  InkWell(
+                  Obx(() => InkWell(
                     onTap: _showThemeBottomSheet,
                     child: Container(
                       padding: EdgeInsets.all(16),
@@ -589,9 +579,9 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
-                              selectedTheme == 'Light'
+                              themeController.selectedTheme.value == 'Light'
                                   ? Icons.light_mode
-                                  : selectedTheme == 'Dark'
+                                  : themeController.selectedTheme.value == 'Dark'
                                       ? Icons.dark_mode
                                       : Icons.brightness_auto,
                               color: primaryColor.value,
@@ -614,7 +604,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  selectedTheme,
+                                  themeController.selectedTheme.value,
                                   style: TextStyle(
                                     fontSize: 14,
                                     fontFamily: "Nunito Sans",
@@ -633,7 +623,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                         ],
                       ),
                     ),
-                  ),
+                  )),
 
                   SizedBox(height: 24),
 

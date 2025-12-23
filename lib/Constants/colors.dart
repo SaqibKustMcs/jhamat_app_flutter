@@ -30,21 +30,21 @@ var listCardColor = Color(0xFFFAFAFA).obs;
 var appBarColor = Color(0xff462D81).obs;
 var chatBoxBg = Color(0xffF8F8F8).obs;
 
-Color btnTxtColor = const Color(0xFFFCFCFC);
-Color errorTxtColor = const Color(0xFFFF0E41);
-Color lightColor = const Color(0xFFFCFCFC);
+var btnTxtColor = Color(0xFFFCFCFC).obs;
+var errorTxtColor = const Color(0xFFFF0E41).obs;
+var lightColor = const Color(0xFFFCFCFC).obs;
 var cardColor = Color(0xFFFFFFFF).obs;
 var greenCardColor = Color(0xFF39B171).obs;
 var redCardColor = Color(0xFFF16464).obs;
-var chipChoiceColor = Color(0xFF27C19F).withOpacity(0.1);
-var bSheetbtnColor = Color(0x0D27C19F).withOpacity(0.10);
+var chipChoiceColor = Color(0xFF27C19F).withOpacity(0.1).obs;
+var bSheetbtnColor = Color(0x0D27C19F).withOpacity(0.10).obs;
 
 ///////////history screen colors//////////////
-var bgCintainerColor = Color(0xff27C19F);
-var bg2CintainerColor = Color(0xffFED5D5);
-var iconUpColor = Color(0xffE34446);
+var bgCintainerColor = Color(0xff27C19F).obs;
+var bg2CintainerColor = Color(0xffFED5D5).obs;
+var iconUpColor = Color(0xffE34446).obs;
 
-var iconDownColor = Color(0xff0C9D7D);
+var iconDownColor = Color(0xff0C9D7D).obs;
 
 //////////////history/////////
 

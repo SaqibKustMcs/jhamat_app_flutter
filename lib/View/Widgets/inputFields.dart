@@ -180,7 +180,7 @@ class _InputFieldPasswordState extends State<InputFieldPassword> {
   }
 }
 
-TextStyle defaultBtnStyle = new TextStyle(color: btnTxtColor, fontSize: 18, fontFamily: 'sfpro');
+TextStyle defaultBtnStyle = new TextStyle(color: btnTxtColor.value, fontSize: 18, fontFamily: 'sfpro');
 
 class InputFieldsWithSeparateIcon extends StatelessWidget {
   final appController = Get.find<AppController>();
