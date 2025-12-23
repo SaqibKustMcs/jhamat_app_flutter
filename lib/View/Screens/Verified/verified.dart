@@ -2,6 +2,7 @@ import 'package:cloth_shop_flutter/View/Screens/authModule/LoginScreen/loginScre
 import 'package:cloth_shop_flutter/View/Widgets/customButton/custombutton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
+import 'package:get/get.dart';
 
 class Verified extends StatelessWidget {
   const Verified({super.key});
@@ -30,7 +31,7 @@ class Verified extends StatelessWidget {
                   left: 20,
                   child: InkWell(
                     onTap: () {
-                      Navigator.pop(context);
+                      Get.back();
                     },
                     child: Container(
                       height: 40,
@@ -63,7 +64,7 @@ class Verified extends StatelessWidget {
                 onTap: () {
                   print(("saqib"));
 
-                  Navigator.pushAndRemoveUntil(context, MaterialPageRoute(builder: (context) => LoginScreen()), (route) => false);
+                  Get.offAll(() => const LoginScreen());
                 },
               ),
             ),

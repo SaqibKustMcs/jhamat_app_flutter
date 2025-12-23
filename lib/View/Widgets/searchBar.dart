@@ -70,7 +70,7 @@ class SearchBarField extends StatelessWidget {
 
               fontSize: 16,
               fontFamily: 'Nunito Sans',
-              color: Color(0xff2D2E4A)),
+              color: textHeadingColor.value),
           decoration: InputDecoration(
             focusColor: hintColor.value,
 
@@ -79,7 +79,7 @@ class SearchBarField extends StatelessWidget {
                 fontWeight: FontWeight.w600,
                 fontSize: 16,
                 fontFamily: 'Nunito Sans',
-                color: Color(0xff2D2E4A)),
+                color: textHeadingColor.value),
 
 
              prefixIcon:prefixIcon??prefixIcon,

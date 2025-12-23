@@ -42,7 +42,7 @@ class CommunityController extends GetxController {
   // Comment variables
   final RxString commentText = ''.obs;
   final RxString replyingToCommentId = ''.obs;
-  
+
   // Comments storage - maps postId to list of comments
   final Map<String, List<CommentModel>> postComments = {};
 
@@ -78,7 +78,7 @@ class CommunityController extends GetxController {
       print('\n🔄 ========== LOADING POSTS ==========');
       print('📄 Page: ${currentPage.value}');
       print('🔃 Refresh: $refresh');
-      
+
       if (refresh) {
         currentPage.value = 1;
         hasMorePosts.value = true;
@@ -94,7 +94,7 @@ class CommunityController extends GetxController {
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         List<dynamic> postsData = [];
-        
+
         try {
           // Try to parse using the proper response model first
           if (result.data is Map<String, dynamic>) {
@@ -108,13 +108,13 @@ class CommunityController extends GetxController {
           }
         } catch (e) {
           print('⚠️ Failed to parse with response model, fallback to manual parsing: $e');
-          
+
           // Fallback to manual parsing if the response model fails
           if (result.data is List) {
             postsData = result.data;
           } else if (result.data is Map<String, dynamic>) {
             final responseData = result.data as Map<String, dynamic>;
-            
+
             if (responseData.containsKey('data') && responseData['data'] is Map<String, dynamic>) {
               final data = responseData['data'] as Map<String, dynamic>;
               postsData = data['posts'] ?? [];
@@ -126,7 +126,7 @@ class CommunityController extends GetxController {
           }
           print('🔍 Fallback parsed posts data: ${postsData.length} posts');
         }
-        
+
         final List<PostModel> newPosts = postsData
             .map((json) {
               try {
@@ -157,23 +157,11 @@ class CommunityController extends GetxController {
         print('✅ Loaded ${newPosts.length} posts. Total: ${posts.length}');
       } else {
         print('⚠️ Failed to load posts: ${result?.statusCode}');
-        Get.snackbar(
-          'Error',
-          'Failed to load posts',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       }
     } catch (e) {
       print('❌ Error loading posts: $e');
-      Get.snackbar(
-        'Error',
-        'Failed to load posts',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     } finally {
       isLoading.value = false;
       isLoadingMore.value = false;
@@ -206,11 +194,10 @@ class CommunityController extends GetxController {
       // Get user data to extract villageId
       final userData = await SharedPrefs.getUserData();
       String? villageId;
-      
+
       if (userData != null) {
         // Try to get villageId from different possible field names
-        villageId = userData['villageId'] as String? ?? 
-                   userData['village'] as String?;
+        villageId = userData['villageId'] as String? ?? userData['village'] as String?;
         print('📍 Retrieved villageId from user data: $villageId');
         print('📍 Full user data for debugging: $userData');
       }
@@ -220,8 +207,8 @@ class CommunityController extends GetxController {
           'Error',
           'Village information is missing. Please update your profile.',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
         );
         return false;
       }
@@ -245,26 +232,20 @@ class CommunityController extends GetxController {
               'Error',
               'Failed to upload media. Please try again.',
               snackPosition: SnackPosition.BOTTOM,
-              backgroundColor: Colors.red.shade400,
-              colorText: Colors.white,
+              backgroundColor: errorTxtColor.value,
+              colorText: btnTxtColor.value,
             );
             return false;
           }
         } else {
           print('❌ Context is null, cannot upload media');
-          Get.snackbar(
-            'Error',
-            'Cannot upload media without context',
-            snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.red.shade400,
-            colorText: Colors.white,
-          );
+          Get.snackbar('Error', 'Cannot upload media without context', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
           return false;
         }
       }
 
       final Map<String, dynamic> postData = {
-        'text': content,  // Changed from 'content' to 'text' to match backend DTO
+        'text': content, // Changed from 'content' to 'text' to match backend DTO
         'type': type.value,
         'villageId': villageId,
         // authorId is not needed - backend gets user ID from JWT token
@@ -272,21 +253,19 @@ class CommunityController extends GetxController {
 
       // Add media fields if we have uploaded media (prefer new approach, fallback to old)
       String? finalMediaUrl = uploadedMediaUrl ?? (mediaUrls?.isNotEmpty == true ? mediaUrls!.first : null);
-      
+
       if ((type == PostType.image || type == PostType.video) && finalMediaUrl != null) {
         postData['mediaUrl'] = finalMediaUrl; // Backend expects single mediaUrl
-        
+
         // Set mediaType based on file extension
         final urlLower = finalMediaUrl.toLowerCase();
-        if (urlLower.contains('.jpg') || urlLower.contains('.jpeg') ||
-            urlLower.contains('.png') || urlLower.contains('.gif')) {
+        if (urlLower.contains('.jpg') || urlLower.contains('.jpeg') || urlLower.contains('.png') || urlLower.contains('.gif')) {
           postData['mediaType'] = 'image';
-        } else if (urlLower.contains('.mp4') || urlLower.contains('.mov') ||
-                   urlLower.contains('.avi')) {
+        } else if (urlLower.contains('.mp4') || urlLower.contains('.mov') || urlLower.contains('.avi')) {
           postData['mediaType'] = 'video';
         }
       }
-      
+
       // Ensure we don't send mediaType for text posts
       if (type == PostType.text) {
         // Explicitly avoid sending mediaType for text posts
@@ -304,42 +283,30 @@ class CommunityController extends GetxController {
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         final newPost = PostModel.fromJson(result.data);
         posts.insert(0, newPost);
-        
+
         // Reset form
         _resetPostForm();
-        
+
         // Show success snackbar after a small delay to not interfere with navigation
         Future.delayed(Duration(milliseconds: 500), () {
           Get.snackbar(
             'Success',
             'Post created successfully!',
             snackPosition: SnackPosition.BOTTOM,
-            backgroundColor: Colors.green.shade400,
-            colorText: Colors.white,
+            backgroundColor: greenCardColor.value,
+            colorText: btnTxtColor.value,
             duration: Duration(seconds: 2),
           );
         });
-        
+
         return true;
       } else {
-        Get.snackbar(
-          'Error',
-          'Failed to create post',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
     } catch (e) {
       print('❌ Error creating post: $e');
-      Get.snackbar(
-        'Error',
-        'Failed to create post',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return false;
     } finally {
       isCreatingPost.value = false;
@@ -350,7 +317,7 @@ class CommunityController extends GetxController {
   Future<void> toggleLike(String postId) async {
     try {
       print('❤️ Toggling like for post: $postId');
-      
+
       final postIndex = posts.indexWhere((post) => post.id == postId);
       if (postIndex == -1) {
         print('⚠️ Post not found in local list');
@@ -365,24 +332,19 @@ class CommunityController extends GetxController {
       print('❤️ New state: isLiked=${!isCurrentlyLiked}, likesCount=$newLikesCount');
 
       // Optimistic update for instant UI feedback
-      posts[postIndex] = post.copyWith(
-        isLiked: !isCurrentlyLiked,
-        likesCount: newLikesCount,
-      );
+      posts[postIndex] = post.copyWith(isLiked: !isCurrentlyLiked, likesCount: newLikesCount);
 
       final result = await _dataService.genericDioPostCall('/posts/$postId/like', data: {});
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         print('✅ Like toggled successfully on server');
-        
+
         // Update with actual data from server response
         if (result.data != null) {
           try {
             // Check if response has nested data structure
-            final responseData = result.data is Map && result.data['data'] != null 
-                ? result.data['data'] 
-                : result.data;
-            
+            final responseData = result.data is Map && result.data['data'] != null ? result.data['data'] : result.data;
+
             final updatedPost = PostModel.fromJson(responseData);
             posts[postIndex] = updatedPost;
             print('✅ Post updated with server data: isLiked=${updatedPost.isLiked}, likesCount=${updatedPost.likesCount}');
@@ -399,8 +361,8 @@ class CommunityController extends GetxController {
           'Error',
           'Failed to update like. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
           duration: Duration(seconds: 2),
         );
       }
@@ -414,8 +376,8 @@ class CommunityController extends GetxController {
           'Error',
           'Network error. Please check your connection.',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
           duration: Duration(seconds: 2),
         );
       }
@@ -426,57 +388,41 @@ class CommunityController extends GetxController {
   Future<void> voteOnPoll(String postId, String optionId) async {
     try {
       print('🗳️ Voting on poll: postId=$postId, optionId=$optionId');
-      
-      final result = await _dataService.genericDioPostCall('/posts/$postId/vote', data: {
-        'optionId': optionId,
-      });
+
+      final result = await _dataService.genericDioPostCall('/posts/$postId/vote', data: {'optionId': optionId});
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         print('✅ Vote recorded successfully');
         print('📦 Backend response: ${result.data}');
-        
+
         // Parse the response - backend returns { success, message, data: PostResponseDTO }
-        final responseData = result.data is Map && result.data['data'] != null 
-            ? result.data['data'] 
-            : result.data;
-            
+        final responseData = result.data is Map && result.data['data'] != null ? result.data['data'] : result.data;
+
         final updatedPost = PostModel.fromJson(responseData);
-        
+
         print('🔍 Updated post hasVoted: ${updatedPost.hasVoted}');
         print('🔍 Updated post pollOptions: ${updatedPost.pollOptions?.length}');
-        
+
         final postIndex = posts.indexWhere((post) => post.id == postId);
         if (postIndex != -1) {
           posts[postIndex] = updatedPost;
           print('✅ Post updated in list at index $postIndex');
         }
-        
+
         Get.snackbar(
           'Success',
           'Vote recorded successfully!',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade400,
-          colorText: Colors.white,
+          backgroundColor: greenCardColor.value,
+          colorText: btnTxtColor.value,
           duration: Duration(seconds: 2),
         );
       } else {
-        Get.snackbar(
-          'Error',
-          'Failed to vote',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
-        );
+        Get.snackbar('Error', 'Failed to vote', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       }
     } catch (e) {
       print('❌ Error voting on poll: $e');
-      Get.snackbar(
-        'Error',
-        'Failed to vote. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', 'Failed to vote. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -491,7 +437,7 @@ class CommunityController extends GetxController {
     try {
       // 🔄 Check if switching to a different post
       final bool isSwitchingPost = selectedPostId.value.isNotEmpty && selectedPostId.value != postId;
-      
+
       if (isSwitchingPost) {
         print('🔄 Switching from post ${selectedPostId.value} to $postId - clearing old comments');
         comments.clear();
@@ -499,9 +445,9 @@ class CommunityController extends GetxController {
         hasMoreComments.value = true;
         refresh = true; // Force refresh when switching posts
       }
-      
+
       selectedPostId.value = postId;
-      
+
       if (refresh) {
         print('🔄 Refreshing comments - clearing list');
         comments.clear(); // ✅ Clear immediately
@@ -519,30 +465,26 @@ class CommunityController extends GetxController {
         }
         isLoadingComments.value = true;
       }
-      
+
       print('📥 Loading comments for post $postId: offset=${commentsOffset.value}, limit=10');
-      
-      final response = await _commentsService.getComments(
-        postId: postId,
-        offset: commentsOffset.value,
-        limit: 10,
-      );
+
+      final response = await _commentsService.getComments(postId: postId, offset: commentsOffset.value, limit: 10);
 
       if (response['success'] == true && response['data'] != null) {
         final List<CommentModel> parentComments = _commentsService.parseCommentsFromResponse(response);
-        
+
         if (refresh || commentsOffset.value == 0) {
           comments.assignAll(parentComments.where((comment) => comment.id != null).toList());
         } else {
           comments.addAll(parentComments.where((comment) => comment.id != null).toList());
         }
-        
+
         // Update pagination state
         hasMoreComments.value = parentComments.length >= 10;
         if (parentComments.isNotEmpty) {
           commentsOffset.value += parentComments.length;
         }
-        
+
         print('✅ Loaded ${parentComments.length} parent comments. Total: ${comments.length}');
       } else {
         print('⚠️ No comments found or API returned empty data');
@@ -571,20 +513,16 @@ class CommunityController extends GetxController {
   Future<List<CommentModel>> loadReplies(String commentId, {int offset = 0, int limit = 10}) async {
     try {
       print('📥 Loading replies for comment $commentId: offset=$offset, limit=$limit');
-      
-      final response = await _commentsService.getReplies(
-        commentId: commentId,
-        offset: offset,
-        limit: limit,
-      );
+
+      final response = await _commentsService.getReplies(commentId: commentId, offset: offset, limit: limit);
 
       if (response['success'] == true && response['data'] != null) {
         final List<CommentModel> replies = _commentsService.parseCommentsFromResponse(response);
-        
+
         print('✅ Loaded ${replies.length} replies for comment $commentId');
         return replies;
       }
-      
+
       return [];
     } catch (e) {
       print('❌ Error loading replies: $e');
@@ -597,21 +535,13 @@ class CommunityController extends GetxController {
     try {
       isAddingComment.value = true;
 
-      final Map<String, dynamic> commentData = {
-        'content': content,
-        'postId': postId,
-        'authorId': currentUserId.value,
-      };
+      final Map<String, dynamic> commentData = {'content': content, 'postId': postId, 'authorId': currentUserId.value};
 
       if (parentCommentId != null && parentCommentId.isNotEmpty) {
         commentData['parentCommentId'] = parentCommentId;
       }
 
-      final response = await _commentsService.createComment(
-        postId: postId,
-        text: content,
-        parentCommentId: parentCommentId,
-      );
+      final response = await _commentsService.createComment(postId: postId, text: content, parentCommentId: parentCommentId);
 
       if (response['success'] == true) {
         // Refresh comments for this post (refresh to ensure fresh data)
@@ -620,9 +550,7 @@ class CommunityController extends GetxController {
         // Update post comment count
         final postIndex = posts.indexWhere((post) => post.id == postId);
         if (postIndex != -1) {
-          posts[postIndex] = posts[postIndex].copyWith(
-            commentsCount: posts[postIndex].commentsCount + 1,
-          );
+          posts[postIndex] = posts[postIndex].copyWith(commentsCount: posts[postIndex].commentsCount + 1);
         }
 
         commentText.value = '';
@@ -632,19 +560,13 @@ class CommunityController extends GetxController {
           'Error',
           response['message'] ?? 'Failed to add comment',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.red.shade400,
-          colorText: Colors.white,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
         );
       }
     } catch (e) {
       print('❌ Error adding comment: $e');
-      Get.snackbar(
-        'Error',
-        'Failed to add comment',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', 'Failed to add comment', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     } finally {
       isAddingComment.value = false;
     }
@@ -816,11 +738,10 @@ class CommunityController extends GetxController {
   //   }
   // }
 
-
   /// Update comment in local state
   void updateCommentInState(Map<String, dynamic> updatedComment) {
     final commentId = updatedComment['id'];
-    
+
     // Find and update the comment in postComments
     postComments.forEach((postId, comments) {
       final commentIndex = comments.indexWhere((c) => c.id == commentId);
@@ -840,20 +761,18 @@ class CommunityController extends GetxController {
   Future<void> sharePost(PostModel post) async {
     try {
       print('🔍 Share button tapped for post: ${post.id}');
-      
+
       // Call backend to increment share count
       final result = await _dataService.genericDioPostCall('/posts/${post.id}/share', data: {});
-      
+
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         print('✅ Share count updated on server');
-        
+
         // Update local post data with new share count
         if (result.data != null) {
           try {
-            final responseData = result.data is Map && result.data['data'] != null 
-                ? result.data['data'] 
-                : result.data;
-            
+            final responseData = result.data is Map && result.data['data'] != null ? result.data['data'] : result.data;
+
             final updatedPost = PostModel.fromJson(responseData);
             final postIndex = posts.indexWhere((p) => p.id == post.id);
             if (postIndex != -1) {
@@ -865,44 +784,35 @@ class CommunityController extends GetxController {
           }
         }
       }
-      
+
       // Build share text
       String shareText = '';
-      
+
       // Build share text based on post type
       if (post.content != null && post.content!.isNotEmpty) {
         shareText += post.content!;
       }
-      
+
       if (post.question != null && post.question!.isNotEmpty) {
         shareText += '\n\n${post.question!}';
       }
-      
+
       // Add author information
       shareText += '\n\n- Shared from ${post.displayAuthorName}';
-      
+
       // Add app information
       shareText += '\n\nShared via Community App';
-      
+
       print('🔍 Share text: $shareText');
-      
+
       // Share the post using Flutter's share functionality (no snackbar)
-      await Share.share(
-        shareText,
-        subject: 'Check out this post from ${post.displayAuthorName}',
-      );
-      
+      await Share.share(shareText, subject: 'Check out this post from ${post.displayAuthorName}');
+
       print('✅ Share dialog opened successfully');
     } catch (e) {
       print('❌ Error sharing post: $e');
       // Only show error snackbar if there's an actual error
-      Get.snackbar(
-        'Error',
-        'Failed to share post',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-      );
+      Get.snackbar('Error', 'Failed to share post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 

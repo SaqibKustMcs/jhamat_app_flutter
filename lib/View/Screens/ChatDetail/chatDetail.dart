@@ -1172,16 +1172,16 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       if (recordingPath != null && File(recordingPath).existsSync()) {
         print('⏹️ ChatDetail: Recording file exists, sending directly');
         // Close recording indicator first
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
+        if (Get.key.currentState?.canPop() ?? false) {
+          Get.back();
         }
         // Send voice message directly like WhatsApp
         await _sendVoiceMessage(recordingPath);
       } else {
         print('⏹️ ChatDetail: Recording file does not exist or is null');
         // Close recording indicator first
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
+        if (Get.key.currentState?.canPop() ?? false) {
+          Get.back();
         }
         Get.snackbar(
           'Error',
@@ -1198,8 +1198,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _isRecording = false;
       });
       // Close recording indicator on error
-      if (Navigator.canPop(context)) {
-        Navigator.pop(context);
+      if (Get.key.currentState?.canPop() ?? false) {
+        Get.back();
       }
     }
   }
@@ -1238,8 +1238,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
       if (recordingPath != null && File(recordingPath).existsSync()) {
         // Close recording indicator first
-        if (Navigator.canPop(context)) {
-          Navigator.pop(context);
+        if (Get.key.currentState?.canPop() ?? false) {
+          Get.back();
         }
         await _sendVoiceMessage(recordingPath);
       }
@@ -1249,8 +1249,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         _isRecording = false;
       });
       // Close recording indicator on error
-      if (Navigator.canPop(context)) {
-        Navigator.pop(context);
+      if (Get.key.currentState?.canPop() ?? false) {
+        Get.back();
       }
     }
   }
@@ -1299,8 +1299,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 // Delete button
                 GestureDetector(
                   onTap: () {
-                    if (Navigator.canPop(context)) {
-                      Navigator.pop(context);
+                    if (Get.key.currentState?.canPop() ?? false) {
+                      Get.back();
                     }
                     _cancelVoiceRecording();
                   },
@@ -1522,8 +1522,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   void _showVoiceMessageConfirmation(String recordingPath) {
     print('🎵 ChatDetail: _showVoiceMessageConfirmation called with path: $recordingPath');
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context); // Close recording indicator
+    if (Get.key.currentState?.canPop() ?? false) {
+      Get.back(); // Close recording indicator
     }
 
     showModalBottomSheet(
@@ -1573,8 +1573,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
+                      if (Get.key.currentState?.canPop() ?? false) {
+                        Get.back();
                       }
                       _cancelVoiceRecording();
                     },
@@ -1592,8 +1592,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 Expanded(
                   child: ElevatedButton(
                     onPressed: () {
-                      if (Navigator.canPop(context)) {
-                        Navigator.pop(context);
+                      if (Get.key.currentState?.canPop() ?? false) {
+                        Get.back();
                       }
                       _sendVoiceMessage(recordingPath);
                     },

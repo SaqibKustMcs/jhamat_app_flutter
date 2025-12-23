@@ -49,11 +49,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
         elevation: 0,
         leading: InkWell(
           onTap: () => Get.back(),
-          child: Icon(Icons.arrow_back_ios, color: background.value, size: 20),
+          child: Icon(Icons.arrow_back_ios, color: btnTxtColor.value, size: 20),
         ),
         title: Text(
           'Messages',
-          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: background.value),
+          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: btnTxtColor.value),
         ),
         actions: [
           // Connection status indicator

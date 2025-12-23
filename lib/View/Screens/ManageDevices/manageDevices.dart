@@ -109,7 +109,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Get.back(result: false),
             child: Text(
               'Cancel',
               style: TextStyle(
@@ -120,7 +120,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Get.back(result: true),
             style: TextButton.styleFrom(
               backgroundColor: Colors.red.shade400,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -197,7 +197,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context, false),
+            onPressed: () => Get.back(result: false),
             child: Text(
               'Cancel',
               style: TextStyle(
@@ -208,7 +208,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
             ),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(context, true),
+            onPressed: () => Get.back(result: true),
             style: TextButton.styleFrom(
               backgroundColor: Colors.red.shade400,
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -243,7 +243,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: darkGrey.value),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Manage Devices',

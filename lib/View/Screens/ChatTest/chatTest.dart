@@ -213,7 +213,7 @@ class _ChatTestScreenState extends State<ChatTestScreen> {
                   child: ElevatedButton(
                     onPressed: () => chatController.reconnect(),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
+                      backgroundColor: primaryColorDull.value,
                       padding: EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),

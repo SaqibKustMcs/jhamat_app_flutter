@@ -187,14 +187,14 @@ class _ShopDetailState extends State<ShopDetail> {
                                     height: 36,
                                     width: 36,
                                     decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                                    child: Center(child: Icon(Icons.arrow_back_outlined, color: background.value)),
+                                    child: Center(child: Icon(Icons.arrow_back_outlined, color: btnTxtColor.value)),
                                   ),
                                 ),
                               ),
                               SizedBox(width: 10),
                               Text(
                                 "Shop",
-                                style: TextStyle(fontSize: 24, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                                style: TextStyle(fontSize: 24, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
                               ),
                             ],
                           ),
@@ -211,7 +211,7 @@ class _ShopDetailState extends State<ShopDetail> {
                         child: Center(
                           child: Text(
                             "Follow Shop",
-                            style: TextStyle(fontSize: 14, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                            style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
                           ),
                         ),
                       ),
@@ -227,7 +227,7 @@ class _ShopDetailState extends State<ShopDetail> {
                             decoration: BoxDecoration(
                               color: lightGrey.value,
                               shape: BoxShape.circle,
-                              border: Border.all(width: 2, color: background.value),
+                              border: Border.all(width: 2, color: btnTxtColor.value),
                             ),
                             child: widget.shop.profileImage != null && widget.shop.profileImage!.isNotEmpty
                                 ? ClipOval(
@@ -250,9 +250,9 @@ class _ShopDetailState extends State<ShopDetail> {
                               decoration: BoxDecoration(
                                 color: primaryColor.value,
                                 shape: BoxShape.circle,
-                                border: Border.all(width: 2, color: background.value),
+                                border: Border.all(width: 2, color: btnTxtColor.value),
                               ),
-                              child: Icon(Icons.camera_alt, size: 12, color: background.value),
+                              child: Icon(Icons.camera_alt, size: 12, color: btnTxtColor.value),
                             ),
                           ),
                         ],
@@ -287,7 +287,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               child: Center(
                                 child: Text(
                                   "Top Seller",
-                                  style: TextStyle(fontSize: 10, color: background.value, fontFamily: 'Spectral', fontWeight: FontWeight.w500),
+                                  style: TextStyle(fontSize: 10, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w500),
                                 ),
                               ),
                             ),
@@ -315,7 +315,7 @@ class _ShopDetailState extends State<ShopDetail> {
                                   height: 36,
                                   width: 36,
                                   decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(6)),
-                                  child: Icon(Icons.edit, color: background.value, size: 18),
+                                  child: Icon(Icons.edit, color: btnTxtColor.value, size: 18),
                                 ),
                               ),
                             ],
@@ -332,7 +332,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               height: 44,
                               width: 44,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.play_circle_outline, color: background.value),
+                              child: Icon(Icons.play_circle_outline, color: btnTxtColor.value),
                             ),
                           ),
                           Padding(
@@ -344,7 +344,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               child: Center(
                                 child: Text(
                                   'TT',
-                                  style: TextStyle(color: background.value, fontWeight: FontWeight.bold, fontSize: 14),
+                                  style: TextStyle(color: btnTxtColor.value, fontWeight: FontWeight.bold, fontSize: 14),
                                 ),
                               ),
                             ),
@@ -355,7 +355,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               height: 44,
                               width: 44,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.camera_alt, color: background.value),
+                              child: Icon(Icons.camera_alt, color: btnTxtColor.value),
                             ),
                           ),
                           Padding(
@@ -364,7 +364,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               height: 44,
                               width: 44,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.facebook, color: background.value),
+                              child: Icon(Icons.facebook, color: btnTxtColor.value),
                             ),
                           ),
                           Padding(
@@ -373,7 +373,7 @@ class _ShopDetailState extends State<ShopDetail> {
                               height: 44,
                               width: 44,
                               decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.chat_bubble_outline, color: background.value, size: 20),
+                              child: Icon(Icons.chat_bubble_outline, color: btnTxtColor.value, size: 20),
                             ),
                           ),
                         ],
@@ -450,26 +450,27 @@ class _ShopDetailState extends State<ShopDetail> {
                           ],
                         ),
                       ),
-                      if (widget.shop.description != null && widget.shop.description!.length > 100) ...[
-                        SizedBox(height: 16),
-                        ReadMoreText(
-                          widget.shop.description!,
-                          style: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: grey2.value),
-                          trimLines: 2,
-                          colorClickableText: primaryColor.value,
-                          trimMode: TrimMode.Line,
-                          trimCollapsedText: 'Read More',
-                          trimExpandedText: ' Show less',
-                          lessStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
-                          moreStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
-                        ),
-                        SizedBox(height: 16),
-                      ],
+                      SizedBox(height: 16),
+                      // if (widget.shop.description != null && widget.shop.description!.length > 100) ...[
+                      //   SizedBox(height: 16),
+                      //   ReadMoreText(
+                      //     widget.shop.description!,
+                      //     style: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: grey2.value),
+                      //     trimLines: 2,
+                      //     colorClickableText: primaryColor.value,
+                      //     trimMode: TrimMode.Line,
+                      //     trimCollapsedText: 'Read More',
+                      //     trimExpandedText: ' Show less',
+                      //     lessStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
+                      //     moreStyle: TextStyle(fontSize: 14.0, fontStyle: FontStyle.normal, fontWeight: FontWeight.w400, color: primaryColor.value),
+                      //   ),
+                      //   SizedBox(height: 16),
+                      // ],
                       Container(
                         height: 136,
                         width: Get.width,
                         padding: EdgeInsets.all(8),
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: Color(0xffFEFAF5)),
+                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
@@ -560,7 +561,7 @@ class _ShopDetailState extends State<ShopDetail> {
                                           ),
                                           Text(
                                             "Ethereum",
-                                            style: TextStyle(fontSize: 12, color: Color(0xff000000), fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
                                           ),
                                         ],
                                       ),
@@ -586,7 +587,7 @@ class _ShopDetailState extends State<ShopDetail> {
                                               "Reading, Downloadable, Audios, Videos",
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontSize: 12, color: Color(0xff000000), fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
                                             ),
                                           ),
                                         ],
@@ -600,7 +601,7 @@ class _ShopDetailState extends State<ShopDetail> {
                         ),
                       ),
                       if (widget.isOwner) ...[
-                        SizedBox(height: 16),
+                        SizedBox(height: 24),
                         GestureDetector(
                           onTap: () {
                             Get.to(() => ShopHub(shop: widget.shop));
@@ -611,15 +612,14 @@ class _ShopDetailState extends State<ShopDetail> {
                             child: Center(
                               child: Text(
                                 "Shop Hub",
-                                style: TextStyle(fontSize: 16, color: background.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                style: TextStyle(fontSize: 16, color: btnTxtColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
                               ),
                             ),
                           ),
                         ),
-                        SizedBox(height: 10),
                       ] else ...[
                         // Chat button for non-owners
-                        SizedBox(height: 16),
+                        SizedBox(height: 24),
                         GestureDetector(
                           onTap: () => _openChat(),
                           child: Container(
@@ -633,7 +633,7 @@ class _ShopDetailState extends State<ShopDetail> {
                                   SizedBox(width: 8),
                                   Text(
                                     "Chat with Seller",
-                                    style: TextStyle(fontSize: 16, color: background.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                    style: TextStyle(fontSize: 16, color: btnTxtColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
                                   ),
                                 ],
                               ),

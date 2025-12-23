@@ -31,7 +31,7 @@ class _ForgotPasswordEmailState extends State<ForgotPasswordEmail> {
         child: Container(
           height: MediaQuery.of(context).size.height,
           width: MediaQuery.of(context).size.width,
-          color: Color(0xffFFFFFF),
+          color: background.value,
           child: Column(
             children: [
               Stack(
@@ -48,13 +48,13 @@ class _ForgotPasswordEmailState extends State<ForgotPasswordEmail> {
                       onTap: () {
                         // Clear fields when going back
                         controller.clearForgotPasswordFlow();
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,
                         width: 40,
-                        decoration: BoxDecoration(color: Color(0xffFFFFFF).withOpacity(0.30), shape: BoxShape.circle),
-                        child: Icon(Icons.arrow_back, color: Color(0xffFFFFFF)),
+                        decoration: BoxDecoration(color: btnTxtColor.value.withOpacity(0.30), shape: BoxShape.circle),
+                        child: Icon(Icons.arrow_back, color: btnTxtColor.value),
                       ),
                     ),
                   ),
@@ -70,7 +70,7 @@ class _ForgotPasswordEmailState extends State<ForgotPasswordEmail> {
                       child: Text(
                         "Enter the associated\nemail ID",
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
+                        style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: headingColor.value),
                       ),
                     ),
                     SizedBox(height: 24),
@@ -79,7 +79,7 @@ class _ForgotPasswordEmailState extends State<ForgotPasswordEmail> {
                       child: Text(
                         'Enter the associated email with the account to get verification code on. ',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xFF2D2E4A)),
+                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: textHeadingColor.value),
                       ),
                     ),
                     SizedBox(height: 24),
@@ -112,7 +112,7 @@ class _ForgotPasswordEmailState extends State<ForgotPasswordEmail> {
                                   alignment: Alignment.centerLeft,
                                   child: Text(
                                     controller.forgotPasswordEmailError.value,
-                                    style: TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                    style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                                   ),
                                 ),
                               )

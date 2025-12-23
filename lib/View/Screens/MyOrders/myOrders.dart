@@ -35,6 +35,7 @@ class _MyOrdersState extends State<MyOrders> {
   Widget build(BuildContext context) {
     return Obx(
       () => Scaffold(
+        backgroundColor: background.value,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18.0),
@@ -47,7 +48,7 @@ class _MyOrdersState extends State<MyOrders> {
                     widget.backIcon == true
                         ? InkWell(
                             onTap: () {
-                              Navigator.pop(context);
+                              Get.back();
                             },
                             child: Container(
                               height: 40,
@@ -299,7 +300,7 @@ class _MyOrdersState extends State<MyOrders> {
                                         fontSize: 12,
                                         fontFamily: "Nunito Sans",
                                         fontWeight: FontWeight.w400,
-                                        color: processingOrders[index]['status'] == "Waiting" ? primaryColor.value : Color(0xff21BB4C),
+                                        color: processingOrders[index]['status'] == "Waiting" ? primaryColor.value : greenCardColor.value,
                                       ),
                                     ),
                                   ],

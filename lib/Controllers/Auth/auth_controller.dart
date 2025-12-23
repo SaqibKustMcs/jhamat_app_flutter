@@ -832,6 +832,34 @@ class AuthController extends GetxController {
     return currentUser.value?.isProfileComplete ?? false;
   }
 
+  /// Update existing user profile (for edit profile)
+  Future<bool> updateExistingProfile({
+    required String fullName,
+    required String homeAddress,
+  }) async {
+    final user = currentUser.value;
+    if (user == null) return false;
+
+    // Call update profile API with existing data
+    final result = await _authApiService.updateProfile(
+      fullName: fullName,
+      phoneNumber: user.phoneNumber ?? '',
+      village: user.village ?? '',
+      country: user.country ?? '',
+      homeAddress: homeAddress,
+      profilePic: null, // Keep existing profile pic
+      zipcode: user.zipcode ?? '',
+    );
+
+    if (result == "OK") {
+      // Reload user data
+      await _loadUserData();
+      return true;
+    }
+
+    return false;
+  }
+
   // ============ BIOMETRIC AUTHENTICATION ============
 
   /// Check if biometric authentication is available on device

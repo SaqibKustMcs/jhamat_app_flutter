@@ -180,7 +180,7 @@ class _CreateShopState extends State<CreateShop> {
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Text(
                                 shopController.shopNameError.value,
-                                style: TextStyle(color: Colors.red, fontSize: 12, fontFamily: 'sfpro'),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 12, fontFamily: 'sfpro'),
                               ),
                             )
                           : SizedBox(),
@@ -202,7 +202,7 @@ class _CreateShopState extends State<CreateShop> {
                           decoration: BoxDecoration(
                             color: background.value,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: shopController.villageError.value.isNotEmpty ? Colors.red : grey2.value.withOpacity(0.3)),
+                            border: Border.all(color: shopController.villageError.value.isNotEmpty ? errorTxtColor.value : grey2.value.withOpacity(0.3)),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -223,7 +223,7 @@ class _CreateShopState extends State<CreateShop> {
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Text(
                                 shopController.villageError.value,
-                                style: TextStyle(color: Colors.red, fontSize: 12, fontFamily: 'sfpro'),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 12, fontFamily: 'sfpro'),
                               ),
                             )
                           : SizedBox(),
@@ -245,7 +245,7 @@ class _CreateShopState extends State<CreateShop> {
                           decoration: BoxDecoration(
                             color: background.value,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: shopController.categoryError.value.isNotEmpty ? Colors.red : grey2.value.withOpacity(0.3)),
+                            border: Border.all(color: shopController.categoryError.value.isNotEmpty ? errorTxtColor.value : grey2.value.withOpacity(0.3)),
                           ),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -266,7 +266,7 @@ class _CreateShopState extends State<CreateShop> {
                               padding: const EdgeInsets.only(top: 8.0),
                               child: Text(
                                 shopController.categoryError.value,
-                                style: TextStyle(color: Colors.red, fontSize: 12, fontFamily: 'sfpro'),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 12, fontFamily: 'sfpro'),
                               ),
                             )
                           : SizedBox(),
@@ -337,12 +337,12 @@ class _CreateShopState extends State<CreateShop> {
                 Container(
                   height: 7,
                   width: 105,
-                  decoration: BoxDecoration(color: Color(0xffF1F1F1), borderRadius: BorderRadius.circular(100)),
+                  decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(100)),
                 ),
                 SizedBox(height: 10),
                 Expanded(
                   child: Container(
-                    decoration: BoxDecoration(color: Color(0xffFFFFFF), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(16)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16),
                       child: Column(
@@ -356,7 +356,7 @@ class _CreateShopState extends State<CreateShop> {
                                 style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                               ),
                               InkWell(
-                                onTap: () => Navigator.pop(context),
+                                onTap: () => Get.back(),
                                 child: Icon(Icons.clear, color: darkGrey.value),
                               ),
                             ],
@@ -472,12 +472,12 @@ class _CreateShopState extends State<CreateShop> {
                 Container(
                   height: 7,
                   width: 105,
-                  decoration: BoxDecoration(color: Color(0xffF1F1F1), borderRadius: BorderRadius.circular(100)),
+                  decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(100)),
                 ),
                 SizedBox(height: 10),
                 Expanded(
                   child: Container(
-                    decoration: BoxDecoration(color: Color(0xffFFFFFF), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(16)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 16),
                       child: Column(
@@ -491,7 +491,7 @@ class _CreateShopState extends State<CreateShop> {
                                 style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                               ),
                               InkWell(
-                                onTap: () => Navigator.pop(context),
+                                onTap: () => Get.back(),
                                 child: Icon(Icons.clear, color: darkGrey.value),
                               ),
                             ],

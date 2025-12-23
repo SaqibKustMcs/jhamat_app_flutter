@@ -101,9 +101,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: isSelected ? Colors.white : Colors.transparent,
+                  color: isSelected ? cardColor.value : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
-                  boxShadow: isSelected ? [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 4, offset: const Offset(0, 2))] : null,
+                  boxShadow: isSelected ? [BoxShadow(color: darkGrey.value.withOpacity(0.1), blurRadius: 4, offset: const Offset(0, 2))] : null,
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -152,7 +152,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               borderSide: BorderSide(color: primaryColor.value),
             ),
             filled: true,
-            fillColor: Colors.white,
+            fillColor: cardColor.value,
           ),
         ),
         if (controller.selectedPostType.value != PostType.poll) ...[
@@ -181,7 +181,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 borderSide: BorderSide(color: primaryColor.value),
               ),
               filled: true,
-              fillColor: Colors.white,
+              fillColor: cardColor.value,
             ),
           ),
         ],
@@ -247,14 +247,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                   borderSide: BorderSide(color: primaryColor.value),
                 ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: cardColor.value,
               ),
             ),
           ),
           if (pollOptionControllers.length > 2)
             IconButton(
               onPressed: () => _removePollOption(index),
-              icon: Icon(Icons.remove_circle_outline, color: Colors.red),
+              icon: Icon(Icons.remove_circle_outline, color: errorTxtColor.value),
             ),
         ],
       ),
@@ -342,8 +342,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                       },
                       child: Container(
                         padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), shape: BoxShape.circle),
-                        child: Icon(Icons.close, color: Colors.white, size: 16),
+                        decoration: BoxDecoration(color: darkGrey.value.withOpacity(0.8), shape: BoxShape.circle),
+                        child: Icon(Icons.close, color: btnTxtColor.value, size: 16),
                       ),
                     ),
                   ),
@@ -371,8 +371,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             },
           )
         : Container(
-            color: Colors.black87,
-            child: Icon(Icons.play_circle_outline, color: Colors.white, size: 40),
+            color: darkGrey.value.withOpacity(0.9),
+            child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 40),
           );
   }
 
@@ -391,8 +391,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             },
           )
         : Container(
-            color: Colors.black87,
-            child: Icon(Icons.play_circle_outline, color: Colors.white, size: 40),
+            color: darkGrey.value.withOpacity(0.9),
+            child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 40),
           );
   }
 
@@ -463,7 +463,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             return;
           } else {
             print('❌ Invalid file type: ${file.runtimeType}');
-            Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+            Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
             return;
           }
 
@@ -492,7 +492,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     } catch (e) {
       print('❌ Error picking video: $e');
-      Get.snackbar('Error', 'Failed to pick video. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      Get.snackbar('Error', 'Failed to pick video. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -502,14 +502,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, -2),
-            ),
-          ],
+          color: cardColor.value,
+          boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
         ),
         child: SafeArea(
           child: ElevatedButton(
@@ -518,43 +512,24 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               backgroundColor: primaryColor.value,
               disabledBackgroundColor: grey2.value.withOpacity(0.5),
               padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               elevation: 0,
             ),
             child: controller.isCreatingPost.value
                 ? Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                        ),
-                      ),
+                      SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(btnTxtColor.value))),
                       const SizedBox(width: 12),
                       Text(
                         'Posting...',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontFamily: "Nunito Sans",
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
+                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
                       ),
                     ],
                   )
                 : Text(
                     'Post',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
                   ),
           ),
         ),
@@ -590,24 +565,27 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
 
         print('📝 Poll post creation result: $success');
-        
+
         if (success) {
           // Clear form data
           _clearFormData();
-          
+
           // Navigate back first (before refresh to avoid any blocking)
           print('🔙 Navigating back...');
           Get.back();
-          
+
           // Then refresh posts in background
           Future.delayed(Duration(milliseconds: 100), () {
-            controller.refreshPosts().then((_) {
-              print('✅ Posts refreshed successfully');
-            }).catchError((e) {
-              print('⚠️ Error refreshing posts: $e');
-            });
+            controller
+                .refreshPosts()
+                .then((_) {
+                  print('✅ Posts refreshed successfully');
+                })
+                .catchError((e) {
+                  print('⚠️ Error refreshing posts: $e');
+                });
           });
-          
+
           print('✅ Navigation initiated');
         } else {
           print('❌ Post creation failed');
@@ -628,24 +606,27 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
 
         print('📝 Post creation result: $success');
-        
+
         if (success) {
           // Clear form data
           _clearFormData();
-          
+
           // Navigate back first (before refresh to avoid any blocking)
           print('🔙 Navigating back...');
           Get.back();
-          
+
           // Then refresh posts in background
           Future.delayed(Duration(milliseconds: 100), () {
-            controller.refreshPosts().then((_) {
-              print('✅ Posts refreshed successfully');
-            }).catchError((e) {
-              print('⚠️ Error refreshing posts: $e');
-            });
+            controller
+                .refreshPosts()
+                .then((_) {
+                  print('✅ Posts refreshed successfully');
+                })
+                .catchError((e) {
+                  print('⚠️ Error refreshing posts: $e');
+                });
           });
-          
+
           print('✅ Navigation initiated');
         } else {
           print('❌ Post creation failed');
@@ -653,7 +634,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     } catch (e) {
       print('❌ Error in _createPost: $e');
-      Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -661,12 +642,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     // Clear text controllers
     contentController.clear();
     questionController.clear();
-    
+
     // Clear poll options
     for (var controller in pollOptionControllers) {
       controller.clear();
     }
-    
+
     // Clear controller state (already done in controller._resetPostForm, but ensure it's cleared)
     print('✅ Form data cleared');
   }

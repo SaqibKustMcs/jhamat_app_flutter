@@ -22,7 +22,7 @@ class PaymentConfirmScreen extends StatelessWidget {
                 children: [
                   InkWell(
                     onTap: () {
-                      Navigator.pop(context);
+                      Get.back();
                     },
                     child: Container(
                       height: 40,

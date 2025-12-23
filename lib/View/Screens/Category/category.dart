@@ -40,7 +40,7 @@ class _CategoryState extends State<Category> {
                 children: [
                   InkWell(
                     onTap: () {
-                      Navigator.pop(context);
+                      Get.back();
                     },
                     child: Container(
                       height: 40,

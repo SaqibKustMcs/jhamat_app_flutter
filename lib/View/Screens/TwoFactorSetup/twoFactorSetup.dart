@@ -40,7 +40,7 @@ class _TwoFactorSetupState extends State<TwoFactorSetup> {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_ios_new, color: darkGrey.value),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => Get.back(),
         ),
         title: Text(
           'Setup Two-Factor Authentication',
@@ -521,7 +521,7 @@ class _TwoFactorSetupState extends State<TwoFactorSetup> {
 
     if (success) {
       // Close this screen and return to security settings
-      Navigator.pop(context, true);
+      Get.back(result: true);
     }
   }
 

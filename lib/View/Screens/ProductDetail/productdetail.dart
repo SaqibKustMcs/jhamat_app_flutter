@@ -38,7 +38,7 @@ class _ProductDetailState extends State<ProductDetail> {
                   children: [
                     InkWell(
                       onTap: () {
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,
@@ -56,7 +56,7 @@ class _ProductDetailState extends State<ProductDetail> {
                     ),
                     InkWell(
                       onTap: () {
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,

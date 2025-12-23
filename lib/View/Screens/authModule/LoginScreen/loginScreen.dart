@@ -44,7 +44,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Container(
         height: MediaQuery.of(context).size.height,
         width: MediaQuery.of(context).size.width,
-        decoration: const BoxDecoration(color: Color(0xffFFFFFF)),
+        decoration: BoxDecoration(color: background.value),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -242,8 +242,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                     'Info',
                                     'Please enter your 2FA code from your authenticator app',
                                     snackPosition: SnackPosition.BOTTOM,
-                                    backgroundColor: Colors.orange.shade400,
-                                    colorText: Colors.white,
+                                    backgroundColor: primaryColor.value,
+                                    colorText: btnTxtColor.value,
                                     margin: const EdgeInsets.all(10),
                                     duration: const Duration(seconds: 3),
                                   );

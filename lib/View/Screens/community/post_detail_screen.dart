@@ -102,7 +102,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     return Container(
       // margin: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(12),
         // boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 2))],
       ),
@@ -196,15 +196,15 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       children: widget.post.mediaUrls!.map((url) {
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          width: double.infinity,
-          height: 250,
+          width: Get.width,
+          // height: 250,
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: lightGrey.value),
           child: ClipRRect(
             // borderRadius: BorderRadius.circular(8),
             child: widget.post.isImage
                 ? Image.network(
                     url,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) {
                       return Container(
                         color: lightGrey.value,
@@ -213,11 +213,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     },
                   )
                 : Container(
-                    color: Colors.black,
+                    color: darkGrey.value,
                     child: Stack(
                       alignment: Alignment.center,
                       children: [
-                        Icon(Icons.play_circle_outline, color: Colors.white, size: 60),
+                        Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 60),
                         // Video player would be implemented here
                       ],
                     ),
@@ -375,7 +375,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: lightGrey.value.withOpacity(0.3)),
       ),
@@ -444,9 +444,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -607,7 +607,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       () => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardColor.value,
           border: Border(top: BorderSide(color: lightGrey.value)),
         ),
         child: Column(
@@ -671,8 +671,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
                       child: controller.isAddingComment.value
-                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                          : Icon(Icons.send, color: Colors.white, size: 20),
+                          ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(btnTxtColor.value)))
+                          : Icon(Icons.send, color: btnTxtColor.value, size: 20),
                     ),
                   ),
                 ),
@@ -764,7 +764,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       Container(
         height: MediaQuery.of(context).size.height * 0.85,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: background.value,
           borderRadius: BorderRadius.only(topLeft: Radius.circular(20), topRight: Radius.circular(20)),
         ),
         child: Column(
@@ -943,9 +943,9 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: cardColor.value,
                 border: Border(top: BorderSide(color: lightGrey.value)),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
+                boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, -2))],
               ),
               child: SafeArea(
                 child: Row(
@@ -1004,8 +1004,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
                           child: isSending.value
-                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                              : Icon(Icons.send, color: Colors.white, size: 20),
+                              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(btnTxtColor.value)))
+                              : Icon(Icons.send, color: btnTxtColor.value, size: 20),
                         ),
                       ),
                     ),

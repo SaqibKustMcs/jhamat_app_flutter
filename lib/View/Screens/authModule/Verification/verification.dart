@@ -59,16 +59,16 @@ class _VerificationState extends State<Verification> {
     super.dispose();
   }
 
-  final defaultPinTheme = PinTheme(
+  PinTheme get defaultPinTheme => PinTheme(
     width: 45,
     height: 45,
-    textStyle: const TextStyle(
+    textStyle: TextStyle(
       fontSize: 16, 
-      color: Color(0xffA7A6B4), 
+      color: grey2.value, 
       fontWeight: FontWeight.w600
     ),
     decoration: BoxDecoration(
-      border: Border.all(color: const Color(0xffA7A6B4)),
+      border: Border.all(color: grey2.value),
       borderRadius: BorderRadius.circular(16),
     ),
   );
@@ -96,7 +96,7 @@ class _VerificationState extends State<Verification> {
       body: Container(
         height: MediaQuery.of(context).size.height,
         width: MediaQuery.of(context).size.width,
-        color: const Color(0xffFFFFFF),
+        color: background.value,
         child: SingleChildScrollView(
           child: Column(
             children: [
@@ -123,16 +123,16 @@ class _VerificationState extends State<Verification> {
                         } else {
                           controller.otpController.clear();
                         }
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,
                         width: 40,
                         decoration: BoxDecoration(
-                          color: const Color(0xffFFFFFF).withOpacity(0.30),
+                          color: btnTxtColor.value.withOpacity(0.30),
                           shape: BoxShape.circle
                         ),
-                        child: const Icon(Icons.arrow_back, color: Color(0xffFFFFFF)),
+                        child: Icon(Icons.arrow_back, color: btnTxtColor.value),
                       ),
                     ),
                   ),
@@ -275,8 +275,8 @@ class _VerificationState extends State<Verification> {
                             fontFamily: "Nunito Sans",
                             fontWeight: FontWeight.w400,
                             color: value == 0 
-                              ? const Color(0xFFEF643F)
-                              : const Color(0xFFCCCCCC),
+                              ? primaryColor.value
+                              : grey2.value,
                           ),
                         ),
                       );

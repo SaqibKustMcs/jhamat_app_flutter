@@ -66,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     print(a);
     return Obx(
       () => Scaffold(
-        backgroundColor: Color(0xffFFFFFF),
+        backgroundColor: background.value,
         body: NotificationListener<OverscrollIndicatorNotification>(
           onNotification: (OverscrollIndicatorNotification? overscroll) {
             overscroll?.disallowIndicator();
@@ -344,7 +344,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Build shops list
   Widget _buildShopsList() {
     return Container(
-      height: 200,
+      height: 230,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         itemCount: shopController.allShops.length,
@@ -394,7 +394,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Container(
                       height: 112.5,
                       decoration: BoxDecoration(
-                        color: Colors.grey[300],
+                        color: lightGrey.value,
                         borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
                       ),
                     ),
@@ -403,14 +403,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(height: 14, width: double.infinity, color: Colors.grey[300]),
+                          Container(height: 14, width: double.infinity, color: lightGrey.value),
                           SizedBox(height: 8),
-                          Container(height: 16, width: 80, color: Colors.grey[300]),
+                          Container(height: 16, width: 80, color: lightGrey.value),
                           SizedBox(height: 11),
                           Container(
                             height: 31,
                             width: double.infinity,
-                            decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(4)),
+                            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(4)),
                           ),
                         ],
                       ),
@@ -494,16 +494,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           imageUrl: imageUrl,
                           fit: BoxFit.cover,
                           placeholder: (context, url) => Container(
-                            color: Colors.grey[300],
+                            color: lightGrey.value,
                             child: Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value))),
                           ),
                           errorWidget: (context, url, error) => Container(
-                            color: Colors.grey[300],
+                            color: lightGrey.value,
                             child: Icon(Icons.image_not_supported, color: grey2.value, size: 40),
                           ),
                         )
                       : Container(
-                          color: Colors.grey[300],
+                          color: lightGrey.value,
                           child: Icon(Icons.image, color: grey2.value, size: 40),
                         ),
                 ),
@@ -515,10 +515,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   left: 8,
                   child: Container(
                     padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(4)),
+                    decoration: BoxDecoration(color: redCardColor.value, borderRadius: BorderRadius.circular(4)),
                     child: Text(
                       '-${product.discountPercentage.toStringAsFixed(0)}%',
-                      style: TextStyle(fontSize: 10, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
+                      style: TextStyle(fontSize: 10, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
                     ),
                   ),
                 ),
@@ -534,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Container(
                     width: 24,
                     height: 24.5,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Color(0xffFFFFFF)),
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: cardColor.value),
                     child: Center(child: SvgPicture.asset("assets/images/Heart.svg")),
                   ),
                 ),
@@ -552,7 +552,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   product.name ?? 'Unnamed Product',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xff393F42)),
+                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
                 ),
                 SizedBox(height: 4),
                 // Price
@@ -560,7 +560,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     Text(
                       '${product.currency ?? 'PKR'} ${effectivePrice.toStringAsFixed(0)}',
-                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xff393F42)),
+                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                     ),
                     if (hasDiscount) ...[
                       SizedBox(width: 6),
@@ -588,8 +588,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           'Added to Cart',
                           '${product.name} added to cart',
                           snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: Colors.green.shade400,
-                          colorText: Colors.white,
+                          backgroundColor: greenCardColor.value,
+                          colorText: btnTxtColor.value,
                           margin: const EdgeInsets.all(10),
                           duration: const Duration(seconds: 2),
                         );
@@ -601,7 +601,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           SizedBox(width: 5),
                           Text(
                             "Add to cart",
-                            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xffFFFFFF)),
+                            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: btnTxtColor.value),
                           ),
                         ],
                       ),

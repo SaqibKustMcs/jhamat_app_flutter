@@ -1,5 +1,6 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 class Traceorder extends StatelessWidget {
   const Traceorder({super.key});
@@ -34,7 +35,7 @@ class Traceorder extends StatelessWidget {
                           children: [
                             InkWell(
                               onTap: () {
-                                Navigator.pop(context);
+                                Get.back();
                               },
                               child: Container(
                                 height: 40,

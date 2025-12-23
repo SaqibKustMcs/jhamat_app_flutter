@@ -15,7 +15,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   final TextEditingController passwordController = TextEditingController();
   final AuthController authController = Get.find<AuthController>();
   final AutoLockService autoLockService = Get.find<AutoLockService>();
-  
+
   bool isPasswordVisible = false;
   bool isLoading = false;
   String errorMessage = '';
@@ -26,13 +26,8 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    _shakeController = AnimationController(
-      duration: const Duration(milliseconds: 500),
-      vsync: this,
-    );
-    _shakeAnimation = Tween<double>(begin: 0, end: 10).animate(
-      CurvedAnimation(parent: _shakeController, curve: Curves.elasticIn),
-    );
+    _shakeController = AnimationController(duration: const Duration(milliseconds: 500), vsync: this);
+    _shakeAnimation = Tween<double>(begin: 0, end: 10).animate(CurvedAnimation(parent: _shakeController, curve: Curves.elasticIn));
   }
 
   @override
@@ -59,20 +54,20 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     // Here we would normally verify password with backend
     // For now, we'll use a simple check
     // In production, you should verify with backend
-    
+
     // Simulate password verification delay
     await Future.delayed(const Duration(seconds: 1));
 
     // For demo: any non-empty password unlocks
     // TODO: Implement actual password verification with backend
-    
+
     setState(() {
       isLoading = false;
     });
 
     // Unlock the app
     autoLockService.unlock();
-    Navigator.of(context).pop();
+    Get.back();
   }
 
   Future<void> _authenticateWithBiometric() async {
@@ -90,13 +85,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     }
 
     final biometricType = await authController.getBiometricDescription();
-    final authenticated = await authController.authenticateWithBiometric(
-      reason: 'Unlock app with $biometricType',
-    );
+    final authenticated = await authController.authenticateWithBiometric(reason: 'Unlock app with $biometricType');
 
     if (authenticated) {
       autoLockService.unlock();
-      Navigator.of(context).pop();
+      Get.back();
     }
   }
 
@@ -113,10 +106,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
               child: AnimatedBuilder(
                 animation: _shakeAnimation,
                 builder: (context, child) {
-                  return Transform.translate(
-                    offset: Offset(_shakeAnimation.value * (_shakeController.status == AnimationStatus.forward ? 1 : -1), 0),
-                    child: child,
-                  );
+                  return Transform.translate(offset: Offset(_shakeAnimation.value * (_shakeController.status == AnimationStatus.forward ? 1 : -1), 0), child: child);
                 },
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -125,15 +115,8 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     Container(
                       width: 100,
                       height: 100,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: primaryColor.value.withOpacity(0.1),
-                      ),
-                      child: Icon(
-                        Icons.lock_outline,
-                        size: 50,
-                        color: primaryColor.value,
-                      ),
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value.withOpacity(0.1)),
+                      child: Icon(Icons.lock_outline, size: 50, color: primaryColor.value),
                     ),
 
                     const SizedBox(height: 32),
@@ -141,12 +124,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     // Title
                     Text(
                       'App Locked',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontFamily: "Nunito Sans",
-                        fontWeight: FontWeight.w700,
-                        color: darkGrey.value,
-                      ),
+                      style: TextStyle(fontSize: 28, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                     ),
 
                     const SizedBox(height: 12),
@@ -155,12 +133,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     Text(
                       'Enter your password to continue',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontFamily: "Nunito Sans",
-                        fontWeight: FontWeight.w400,
-                        color: grey3.value,
-                      ),
+                      style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
                     ),
 
                     const SizedBox(height: 40),
@@ -168,10 +141,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                     // User Info
                     Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: lightGrey.value,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
+                      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
                       child: Row(
                         children: [
                           CircleAvatar(
@@ -179,11 +149,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                             backgroundColor: primaryColor.value,
                             child: Text(
                               authController.currentUser.value?.displayName.substring(0, 1).toUpperCase() ?? 'U',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
-                              ),
+                              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.white),
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -193,21 +159,11 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                               children: [
                                 Text(
                                   authController.currentUser.value?.displayName ?? 'User',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontFamily: "Nunito Sans",
-                                    fontWeight: FontWeight.w600,
-                                    color: darkGrey.value,
-                                  ),
+                                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                                 ),
                                 Text(
                                   authController.currentUser.value?.email ?? '',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontFamily: "Nunito Sans",
-                                    fontWeight: FontWeight.w400,
-                                    color: grey2.value,
-                                  ),
+                                  style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
                                 ),
                               ],
                             ),
@@ -226,16 +182,10 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                         hintText: 'Password',
                         filled: true,
                         fillColor: lightGrey.value,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                         prefixIcon: Icon(Icons.lock, color: primaryColor.value),
                         suffixIcon: IconButton(
-                          icon: Icon(
-                            isPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                            color: grey2.value,
-                          ),
+                          icon: Icon(isPasswordVisible ? Icons.visibility_off : Icons.visibility, color: grey2.value),
                           onPressed: () {
                             setState(() {
                               isPasswordVisible = !isPasswordVisible;
@@ -257,27 +207,13 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                         style: ElevatedButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 16),
                           backgroundColor: primaryColor.value,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                         child: isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
+                            ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                             : const Text(
                                 'Unlock',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
                               ),
                       ),
                     ),
@@ -293,12 +229,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Text(
                               'OR',
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontFamily: "Nunito Sans",
-                                fontWeight: FontWeight.w500,
-                                color: grey2.value,
-                              ),
+                              style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
                             ),
                           ),
                           Expanded(child: Divider(color: grey2.value)),
@@ -312,9 +243,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             side: BorderSide(color: primaryColor.value, width: 1.5),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                           icon: Icon(Icons.fingerprint, color: primaryColor.value),
                           label: FutureBuilder<String>(
@@ -323,12 +252,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                               final bioType = snapshot.data ?? 'Biometric';
                               return Text(
                                 'Unlock with $bioType',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w600,
-                                  color: primaryColor.value,
-                                ),
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
                               );
                             },
                           ),
@@ -353,12 +277,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
                           Expanded(
                             child: Text(
                               'Your app was locked due to inactivity',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontFamily: "Nunito Sans",
-                                fontWeight: FontWeight.w400,
-                                color: Colors.blue.shade900,
-                              ),
+                              style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Colors.blue.shade900),
                             ),
                           ),
                         ],
@@ -374,4 +293,3 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
     );
   }
 }
-

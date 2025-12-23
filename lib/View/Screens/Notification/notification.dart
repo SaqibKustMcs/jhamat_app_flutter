@@ -82,6 +82,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget build(BuildContext context) {
     return Obx(
       () => Scaffold(
+        backgroundColor: background.value,
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18.0),
@@ -93,7 +94,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   children: [
                     InkWell(
                       onTap: () {
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,
@@ -170,7 +171,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                               Container(
                                 height: 72,
                                 width: 72,
-                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                                decoration: BoxDecoration(color: cardColor.value, borderRadius: BorderRadius.circular(8)),
                                 child: Image.asset("${notificationLists[index]['image']}"),
                               ),
                               SizedBox(width: 10),
@@ -242,12 +243,12 @@ class _NotificationScreenState extends State<NotificationScreen> {
                   Container(
                     height: 7,
                     width: 105,
-                    decoration: BoxDecoration(color: Color(0xffF1F1F1), borderRadius: BorderRadius.circular(100)),
+                    decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(100)),
                   ),
 
                   Container(
                     height: 645,
-                    decoration: BoxDecoration(color: Color(0xffFFFFFF), borderRadius: BorderRadius.circular(16)),
+                    decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(16)),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 18.0),
                       child: SingleChildScrollView(
@@ -266,7 +267,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 ),
                                 InkWell(
                                   onTap: () {
-                                    Navigator.pop(context);
+                                    Get.back();
                                   },
                                   child: Icon(Icons.clear, color: darkGrey.value),
                                 ),
@@ -298,7 +299,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 Expanded(
                                   child: InkWell(
                                     onTap: () {
-                                      Navigator.pop(context);
+                                      Get.back();
                                     },
                                     child: Container(
                                       width: MediaQuery.of(context).size.width,
@@ -318,7 +319,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                                 Expanded(
                                   child: CustomButton(
                                     onTap: () {
-                                      Navigator.pop(context);
+                                      Get.back();
                                       // Get.offAll(BottomNavBar());
                                     },
                                     title: 'Save Changes',
@@ -374,7 +375,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
               Container(
                 child: FlutterSwitch(
                   activeColor: primaryColor.value,
-                  inactiveColor: Color(0xffE8E8E8),
+                  inactiveColor: lightGrey.value,
                   inactiveToggleColor: grey2.value,
                   width: 52.0,
                   height: 32.0,

@@ -89,7 +89,7 @@ class _UpdatePasswordState extends State<UpdatePassword> with SingleTickerProvid
                       left: 20,
                       child: InkWell(
                         onTap: () {
-                          Navigator.pop(context);
+                          Get.back();
                         },
                         child: Container(
                           height: 40,
@@ -196,7 +196,7 @@ class _UpdatePasswordState extends State<UpdatePassword> with SingleTickerProvid
     } else {
       FocusManager.instance.primaryFocus?.unfocus();
       Get.to(() => UpdatePasswordSuccess(), transition: Transition.rightToLeftWithFade);
-      // Navigator.push(context, MaterialPageRoute(builder: (context)=>UpdatePasswordSuccess()));
+      // Get.to(() => const UpdatePasswordSuccess());
     }
   }
 }

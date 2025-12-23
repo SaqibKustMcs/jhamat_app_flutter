@@ -37,7 +37,7 @@ class _WishListState extends State<WishList> {
                   "hj" == "lkkk"
                       ? InkWell(
                           onTap: () {
-                            Navigator.pop(context);
+                            Get.back();
                           },
                           child: Container(
                             height: 40,

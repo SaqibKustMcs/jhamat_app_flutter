@@ -62,18 +62,18 @@ class InputFields extends StatelessWidget {
           onChanged: (val) {
             onChange?.call(val);
           },
-          style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 1, fontSize: 16, fontFamily: 'Nunito Sans', color: Color(0xff2D2E4A)),
+          style: TextStyle(fontWeight: FontWeight.w600, letterSpacing: 1, fontSize: 16, fontFamily: 'Nunito Sans', color: textHeadingColor.value),
           decoration: InputDecoration(
             suffixIcon: suffixIcon ?? suffixIcon,
             focusColor: hintColor.value,
 
-            labelStyle: TextStyle(letterSpacing: 0.1, fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: Color(0xff2D2E4A)),
+            labelStyle: TextStyle(letterSpacing: 0.1, fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: textHeadingColor.value),
             prefixIcon: prefixIcon ?? prefixIcon,
             // prefixIcon: prefixIcon,
             contentPadding: EdgeInsets.symmetric(vertical: 10, horizontal: 20),
             hintStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: grey2.value),
-            // filled: true,
-            // fillColor: inputFieldBackgroundColor.value,
+            filled: true,
+            fillColor: inputFieldBackgroundColor.value,
             hintText: hintText,
 
             border: OutlineInputBorder(
@@ -134,15 +134,15 @@ class _InputFieldPasswordState extends State<InputFieldPassword> {
             onChanged: (val) {
               widget.onChange(val);
             },
-            style: TextStyle(letterSpacing: 1.44, fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xff2D2E4A), fontFamily: 'Nunito Sans'),
+            style: TextStyle(letterSpacing: 1.44, fontSize: 16, fontWeight: FontWeight.w600, color: textHeadingColor.value, fontFamily: 'Nunito Sans'),
             controller: widget.textController,
             obscureText: _visible,
             decoration: InputDecoration(
               prefixIcon: Container(height: 20, padding: EdgeInsets.all(15), child: widget.prefixIcon),
-              labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: Color(0xff2D2E4A)),
+              labelStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: textHeadingColor.value),
               contentPadding: EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               hintText: widget.hintText,
-              hintStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: Color(0xffA7A6B4)),
+              hintStyle: TextStyle(fontWeight: FontWeight.w600, fontSize: 16, fontFamily: 'Nunito Sans', color: grey2.value),
               filled: true,
               //<-- SEE HERE
               fillColor: inputFieldBackgroundColor.value,

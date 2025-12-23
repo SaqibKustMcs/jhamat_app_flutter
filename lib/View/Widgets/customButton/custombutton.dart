@@ -19,7 +19,7 @@ class CustomButton extends StatelessWidget {
           child: Text(
             "$title",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: lightGrey.value),
+            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
           ).animate().fade(duration: 500.ms).scale(delay: 500.ms),
         ),
       ),

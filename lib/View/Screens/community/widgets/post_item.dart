@@ -27,9 +27,9 @@ class _PostItemState extends State<PostItem> {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor.value,
         // borderRadius: BorderRadius.circular(12),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 2))],
+        boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 2))],
       ),
       child: Column(
         children: [
@@ -122,7 +122,7 @@ class _PostItemState extends State<PostItem> {
     print('❓ Question: ${widget.post.question}');
     print('🎯 hasVoted: ${widget.post.hasVoted}');
     print('📋 Options count: ${widget.post.pollOptions?.length ?? 0}');
-    
+
     if (widget.post.pollOptions != null && widget.post.pollOptions!.isNotEmpty) {
       for (var i = 0; i < widget.post.pollOptions!.length; i++) {
         final opt = widget.post.pollOptions![i];
@@ -245,7 +245,7 @@ class _PostItemState extends State<PostItem> {
       margin: const EdgeInsets.only(top: 12),
       width: double.infinity,
       height: 200,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: Colors.black),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: darkGrey.value),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: Stack(
@@ -253,8 +253,8 @@ class _PostItemState extends State<PostItem> {
           children: [
             // Placeholder for video player
             Container(
-              color: Colors.black87,
-              child: Icon(Icons.play_circle_outline, color: Colors.white, size: 60),
+              color: darkGrey.value.withOpacity(0.9),
+              child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 60),
             ),
             // Video thumbnail would go here
             // VideoPlayer widget would be implemented here
@@ -353,7 +353,7 @@ class _PostItemState extends State<PostItem> {
       Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: background.value,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
         ),
         child: Column(
@@ -380,10 +380,10 @@ class _PostItemState extends State<PostItem> {
 
   Widget _buildOptionTile(IconData icon, String title, {bool isDestructive = false}) {
     return ListTile(
-      leading: Icon(icon, color: isDestructive ? Colors.red : grey2.value),
+      leading: Icon(icon, color: isDestructive ? errorTxtColor.value : grey2.value),
       title: Text(
         title,
-        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", color: isDestructive ? Colors.red : darkGrey.value),
+        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", color: isDestructive ? errorTxtColor.value : darkGrey.value),
       ),
       onTap: () {
         Get.back();

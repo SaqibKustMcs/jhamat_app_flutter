@@ -9,14 +9,7 @@ class CommentInputWidget extends StatefulWidget {
   final Function(String content) onComment;
   final VoidCallback? onCancel;
 
-  const CommentInputWidget({
-    super.key,
-    required this.postId,
-    required this.onComment,
-    this.parentCommentId,
-    this.replyingTo,
-    this.onCancel,
-  });
+  const CommentInputWidget({super.key, required this.postId, required this.onComment, this.parentCommentId, this.replyingTo, this.onCancel});
 
   @override
   State<CommentInputWidget> createState() => _CommentInputWidgetState();
@@ -57,10 +50,8 @@ class _CommentInputWidgetState extends State<CommentInputWidget> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Colors.grey[200]!),
-        ),
+        color: cardColor.value,
+        border: Border(top: BorderSide(color: lightGrey.value)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,36 +60,25 @@ class _CommentInputWidgetState extends State<CommentInputWidget> {
           if (widget.replyingTo != null) ...[
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: primaryColor.value.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
+              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(16)),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
                     'Replying to ${widget.replyingTo}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: primaryColor.value,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: TextStyle(fontSize: 12, color: primaryColor.value, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(width: 8),
                   GestureDetector(
                     onTap: widget.onCancel,
-                    child: Icon(
-                      Icons.close,
-                      size: 16,
-                      color: primaryColor.value,
-                    ),
+                    child: Icon(Icons.close, size: 16, color: primaryColor.value),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 8),
           ],
-          
+
           // Comment input
           Row(
             children: [
@@ -108,25 +88,20 @@ class _CommentInputWidgetState extends State<CommentInputWidget> {
                   maxLines: null,
                   textInputAction: TextInputAction.newline,
                   decoration: InputDecoration(
-                    hintText: widget.replyingTo != null 
-                        ? 'Write a reply...' 
-                        : 'Write a comment...',
+                    hintText: widget.replyingTo != null ? 'Write a reply...' : 'Write a comment...',
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
+                      borderSide: BorderSide(color: lightGrey.value),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide(color: Colors.grey[300]!),
+                      borderSide: BorderSide(color: lightGrey.value),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(20),
                       borderSide: BorderSide(color: primaryColor.value),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 ),
               ),
@@ -136,27 +111,12 @@ class _CommentInputWidgetState extends State<CommentInputWidget> {
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _commentController.text.trim().isNotEmpty && !_isSubmitting
-                        ? primaryColor.value
-                        : Colors.grey[300],
+                    color: _commentController.text.trim().isNotEmpty && !_isSubmitting ? primaryColor.value : grey2.value.withOpacity(0.3),
                     shape: BoxShape.circle,
                   ),
                   child: _isSubmitting
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                          ),
-                        )
-                      : Icon(
-                          Icons.send,
-                          color: _commentController.text.trim().isNotEmpty && !_isSubmitting
-                              ? Colors.white
-                              : Colors.grey[600],
-                          size: 20,
-                        ),
+                      ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(btnTxtColor.value)))
+                      : Icon(Icons.send, color: _commentController.text.trim().isNotEmpty && !_isSubmitting ? btnTxtColor.value : grey2.value, size: 20),
                 ),
               ),
             ],

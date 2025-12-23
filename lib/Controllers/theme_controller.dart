@@ -9,51 +9,51 @@ class ThemeController extends GetxController {
   // Observable theme mode
   var themeMode = ThemeMode.system.obs;
   var selectedTheme = 'System'.obs; // 'Light', 'Dark', 'System'
-  
+
   // Observable for current brightness (used to track system theme)
   var currentBrightness = Brightness.light.obs;
-  
+
   @override
   void onInit() {
     super.onInit();
     _loadThemeFromPrefs();
     _listenToSystemBrightness();
   }
-  
+
   /// Load theme preference from SharedPreferences
   Future<void> _loadThemeFromPrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final savedTheme = prefs.getString('selected_theme') ?? 'System';
-      
+
       selectedTheme.value = savedTheme;
       _applyThemeMode(savedTheme);
-      
+
       print('🎨 Theme loaded: $savedTheme');
     } catch (e) {
       print('Error loading theme: $e');
     }
   }
-  
+
   /// Listen to system brightness changes
   void _listenToSystemBrightness() {
     final window = SchedulerBinding.instance.platformDispatcher;
     window.onPlatformBrightnessChanged = () {
       final brightness = window.platformBrightness;
       currentBrightness.value = brightness;
-      
+
       // If theme is set to system, update colors accordingly
       if (selectedTheme.value == 'System') {
         _updateColorsForBrightness(brightness);
       }
-      
+
       print('🌓 System brightness changed: $brightness');
     };
-    
+
     // Set initial brightness
     currentBrightness.value = window.platformBrightness;
   }
-  
+
   /// Apply theme mode based on selection
   void _applyThemeMode(String theme) {
     switch (theme) {
@@ -72,7 +72,7 @@ class ThemeController extends GetxController {
         break;
     }
   }
-  
+
   /// Update app colors based on brightness
   void _updateColorsForBrightness(Brightness brightness) {
     if (brightness == Brightness.dark) {
@@ -81,7 +81,7 @@ class ThemeController extends GetxController {
       _applyLightTheme();
     }
   }
-  
+
   /// Apply light theme colors
   void _applyLightTheme() {
     app_colors.primaryColor.value = const Color(0xffe82643);
@@ -115,27 +115,14 @@ class ThemeController extends GetxController {
     app_colors.grey1.value = const Color(0xFFE0E0E0);
     app_colors.yellowColor.value = const Color(0xFFFFC107);
     app_colors.primaryColorOpacity.value = const Color(0xFFEF643F).withOpacity(0.3);
-    
-    app_colors.appShadow.value = [
-      BoxShadow(
-        color: const Color.fromRGBO(155, 155, 155, 15).withOpacity(0.15),
-        spreadRadius: 5,
-        blurRadius: 7,
-        offset: const Offset(0, 3),
-      ),
-    ];
-    
-    app_colors.homeCardBgShadow.value = [
-      const BoxShadow(
-        color: Color(0x00000000),
-        offset: Offset(0.0, 4.0),
-        blurRadius: 20.0,
-      )
-    ];
-    
+
+    app_colors.appShadow.value = [BoxShadow(color: const Color.fromRGBO(155, 155, 155, 15).withOpacity(0.15), spreadRadius: 5, blurRadius: 7, offset: const Offset(0, 3))];
+
+    app_colors.homeCardBgShadow.value = [const BoxShadow(color: Color(0x00000000), offset: Offset(0.0, 4.0), blurRadius: 20.0)];
+
     print('☀️ Light theme applied');
   }
-  
+
   /// Apply dark theme colors
   void _applyDarkTheme() {
     // Dark theme color palette
@@ -170,59 +157,46 @@ class ThemeController extends GetxController {
     app_colors.grey1.value = const Color(0xFF3A3A4E); // Dark grey
     app_colors.yellowColor.value = const Color(0xFFFFD54F); // Bright yellow
     app_colors.primaryColorOpacity.value = const Color(0xFFFF6B4A).withOpacity(0.3);
-    
-    app_colors.appShadow.value = [
-      BoxShadow(
-        color: Colors.black.withOpacity(0.3),
-        spreadRadius: 5,
-        blurRadius: 10,
-        offset: const Offset(0, 3),
-      ),
-    ];
-    
-    app_colors.homeCardBgShadow.value = [
-      BoxShadow(
-        color: Colors.black.withOpacity(0.2),
-        offset: const Offset(0.0, 4.0),
-        blurRadius: 20.0,
-      )
-    ];
-    
+
+    app_colors.appShadow.value = [BoxShadow(color: Colors.black.withOpacity(0.3), spreadRadius: 5, blurRadius: 10, offset: const Offset(0, 3))];
+
+    app_colors.homeCardBgShadow.value = [BoxShadow(color: Colors.black.withOpacity(0.2), offset: const Offset(0.0, 4.0), blurRadius: 20.0)];
+
     print('🌙 Dark theme applied');
   }
-  
+
   /// Change theme and save preference
   Future<void> changeTheme(String theme) async {
     try {
       selectedTheme.value = theme;
       _applyThemeMode(theme);
-      
+
       // Save to preferences
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('selected_theme', theme);
       await prefs.setBool('dark_mode', theme == 'Dark');
-      
+
       // Show feedback
-      Get.snackbar(
-        'Theme Changed',
-        'Theme set to $theme',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: app_colors.primaryColor.value,
-        colorText: Colors.white,
-        duration: const Duration(seconds: 2),
-        margin: const EdgeInsets.all(16),
-        borderRadius: 12,
-      );
-      
+      // Get.snackbar(
+      //   'Theme Changed',
+      //   'Theme set to $theme',
+      //   snackPosition: SnackPosition.BOTTOM,
+      //   backgroundColor: app_colors.primaryColor.value,
+      //   colorText: Colors.white,
+      //   duration: const Duration(seconds: 2),
+      //   margin: const EdgeInsets.all(16),
+      //   borderRadius: 12,
+      // );
+
       print('🎨 Theme changed to: $theme');
     } catch (e) {
       print('Error changing theme: $e');
     }
   }
-  
+
   /// Get current theme as string
   String get currentTheme => selectedTheme.value;
-  
+
   /// Check if dark mode is active
   bool get isDarkMode {
     if (selectedTheme.value == 'System') {
@@ -230,7 +204,7 @@ class ThemeController extends GetxController {
     }
     return selectedTheme.value == 'Dark';
   }
-  
+
   /// Check if light mode is active
   bool get isLightMode {
     if (selectedTheme.value == 'System') {
@@ -239,4 +213,3 @@ class ThemeController extends GetxController {
     return selectedTheme.value == 'Light';
   }
 }
-

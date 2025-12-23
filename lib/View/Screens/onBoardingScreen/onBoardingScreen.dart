@@ -100,8 +100,8 @@ class OnBoardingScreen extends StatelessWidget {
 
                   // GestureDetector(
                   //     onTap: (){
-                  //       // Navigator.pop(context);
-                  //       Navigator.pushReplacement(context, MaterialPageRoute(builder: (context)=>LoginScreen()));
+                  //       // Get.back();
+                  //       Get.off(() => const LoginScreen());
                   //     },
                   //     child: Image.asset("assets/images/Group 1.png"))
                 ],

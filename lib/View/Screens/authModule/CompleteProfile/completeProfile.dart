@@ -21,19 +21,19 @@ class CompleteProfile extends StatelessWidget {
           'Profile Required',
           'Please complete your profile to continue',
           snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.orange.shade400,
-          colorText: Colors.white,
+          backgroundColor: primaryColor.value,
+          colorText: btnTxtColor.value,
           margin: const EdgeInsets.all(10),
           duration: const Duration(seconds: 2),
         );
         return false;
       },
       child: Scaffold(
-        backgroundColor: const Color(0xffFFFFFF),
+        backgroundColor: background.value,
         body: SingleChildScrollView(
           child: Container(
             width: MediaQuery.of(context).size.width,
-            color: const Color(0xffFFFFFF),
+            color: background.value,
             child: Column(
               children: [
                 // Header with gradient
@@ -56,7 +56,7 @@ class CompleteProfile extends StatelessWidget {
                   child: Text(
                     "Complete Your Profile",
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
+                    style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: headingColor.value),
                   ),
                 ),
 
@@ -68,7 +68,7 @@ class CompleteProfile extends StatelessWidget {
                   child: Text(
                     'Please fill in your details to continue',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xFF2D2E4A)),
+                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: textHeadingColor.value),
                   ),
                 ),
 
@@ -105,7 +105,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profileFullNameError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )
@@ -123,7 +123,7 @@ class CompleteProfile extends StatelessWidget {
                     children: [
                       Text(
                         "Phone Number",
-                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
+                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: headingColor.value),
                       ),
                       const SizedBox(height: 8),
                       SizedBox(
@@ -132,13 +132,13 @@ class CompleteProfile extends StatelessWidget {
                           controller: controller.profilePhoneController,
                           countrySelectorNavigator: CountrySelectorNavigator.modalBottomSheet(
                             height: Get.height * 0.5,
-                            titleStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
-                            subtitleStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 12, color: Colors.grey),
+                            titleStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 16, fontWeight: FontWeight.w600, color: headingColor.value),
+                            subtitleStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 12, color: grey2.value),
                             searchBoxDecoration: InputDecoration(
-                              fillColor: Colors.white,
+                              fillColor: cardColor.value,
                               filled: true,
                               hintText: "Search",
-                              hintStyle: TextStyle(color: Colors.grey, fontSize: 14, fontFamily: "Nunito Sans"),
+                              hintStyle: TextStyle(color: grey2.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               border: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(7)),
                               focusedBorder: OutlineInputBorder(
                                 borderSide: BorderSide(width: 1, color: primaryColor.value),
@@ -159,19 +159,19 @@ class CompleteProfile extends StatelessWidget {
                             showIsoCode: false,
                             showFlag: true,
                             flagSize: 16,
-                            textStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
+                            textStyle: TextStyle(fontFamily: 'Nunito Sans', fontSize: 16, fontWeight: FontWeight.w600, color: headingColor.value),
                           ),
                           decoration: InputDecoration(
-                            fillColor: Colors.white,
+                            fillColor: cardColor.value,
                             filled: true,
                             hintText: "Enter your phone number",
                             hintStyle: TextStyle(color: placeholderColor, fontSize: 14, fontFamily: "Nunito Sans"),
                             border: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(color: lightGrey.value),
                               borderRadius: BorderRadius.circular(7),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderSide: BorderSide(color: Colors.grey.shade300),
+                              borderSide: BorderSide(color: lightGrey.value),
                               borderRadius: BorderRadius.circular(7),
                             ),
                             focusedBorder: OutlineInputBorder(
@@ -195,7 +195,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profilePhoneError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )
@@ -235,7 +235,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profileVillageError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )
@@ -275,7 +275,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profileCountryError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )
@@ -315,7 +315,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profileAddressError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )
@@ -355,7 +355,7 @@ class CompleteProfile extends StatelessWidget {
                               alignment: Alignment.centerLeft,
                               child: Text(
                                 controller.profileZipcodeError.value,
-                                style: const TextStyle(color: Colors.red, fontSize: 14, fontFamily: "Nunito Sans"),
+                                style: TextStyle(color: errorTxtColor.value, fontSize: 14, fontFamily: "Nunito Sans"),
                               ),
                             ),
                           )

@@ -60,26 +60,28 @@ class _BottomNavBarState extends State<BottomNavBar> {
         }
         return true;
       },
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        bottomNavigationBar: Container(
-          height: 65,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -2))],
+      child: Obx(
+        () => Scaffold(
+          backgroundColor: background.value,
+          bottomNavigationBar: Container(
+            height: 65,
+            decoration: BoxDecoration(
+              color: background.value,
+              boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.08), blurRadius: 10, offset: Offset(0, -2))],
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildTabItem(index: 0, icon: Icons.home_outlined, label: "Home"),
+                _buildTabItem(index: 1, icon: Icons.category_outlined, label: "Categories"),
+                _buildTabItem(index: 2, icon: Icons.chat_bubble_outline, label: "Chat"),
+                _buildTabItem(index: 3, icon: Icons.shopping_bag_outlined, label: "Orders"),
+                _buildTabItem(index: 4, icon: Icons.person_outline, label: "Profile"),
+              ],
+            ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildTabItem(index: 0, icon: Icons.home_outlined, label: "Home"),
-              _buildTabItem(index: 1, icon: Icons.category_outlined, label: "Categories"),
-              _buildTabItem(index: 2, icon: Icons.chat_bubble_outline, label: "Chat"),
-              _buildTabItem(index: 3, icon: Icons.shopping_bag_outlined, label: "Orders"),
-              _buildTabItem(index: 4, icon: Icons.person_outline, label: "Profile"),
-            ],
-          ),
+          body: buildPage(appController.selectedBOttomTabIndex.value),
         ),
-        body: Obx(() => buildPage(appController.selectedBOttomTabIndex.value)),
       ),
     );
   }
@@ -120,7 +122,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
             children: [
               Stack(
                 children: [
-                  Icon(icon, size: 24, color: isSelected ? primaryColor.value : Colors.grey),
+                  Icon(icon, size: 24, color: isSelected ? primaryColor.value : grey2.value),
                   if (isChatTab && unreadCount > 0)
                     Positioned(
                       right: -2,
@@ -128,14 +130,14 @@ class _BottomNavBarState extends State<BottomNavBar> {
                       child: Container(
                         padding: EdgeInsets.all(2),
                         decoration: BoxDecoration(
-                          color: Colors.red,
+                          color: redCardColor.value,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 1),
+                          border: Border.all(color: background.value, width: 1),
                         ),
                         constraints: BoxConstraints(minWidth: 16, minHeight: 16),
                         child: Text(
                           unreadCount > 99 ? '99+' : unreadCount.toString(),
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600, fontFamily: "Nunito Sans"),
+                          style: TextStyle(color: btnTxtColor.value, fontSize: 10, fontWeight: FontWeight.w600, fontFamily: "Nunito Sans"),
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -148,7 +150,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                  color: isSelected ? primaryColor.value : Colors.grey,
+                  color: isSelected ? primaryColor.value : grey2.value,
                   fontFamily: "Nunito Sans",
                 ),
               ),

@@ -48,7 +48,7 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
     if (widget.pollOptions != oldWidget.pollOptions || widget.showResults != oldWidget.showResults) {
       hasVoted = widget.showResults || widget.pollOptions.any((option) => option.hasUserVoted);
       _createPercentageAnimations();
-      
+
       print('🔄 PollPostWidget updated:');
       print('  - showResults: ${widget.showResults}');
       print('  - hasVoted: $hasVoted');
@@ -91,15 +91,8 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isSelected 
-                    ? primaryColor.value 
-                    : (hasVotedForThis ? primaryColor.value : lightGrey.value), 
-                width: isSelected || hasVotedForThis ? 2 : 1
-              ),
-              color: isSelected 
-                  ? primaryColor.value.withOpacity(0.1) 
-                  : (hasVotedForThis ? primaryColor.value.withOpacity(0.1) : Colors.white),
+              border: Border.all(color: isSelected ? primaryColor.value : (hasVotedForThis ? primaryColor.value : lightGrey.value), width: isSelected || hasVotedForThis ? 2 : 1),
+              color: isSelected ? primaryColor.value.withOpacity(0.1) : (hasVotedForThis ? primaryColor.value.withOpacity(0.1) : lightGrey.value.withOpacity(0.3)),
             ),
             child: Stack(
               children: [
@@ -126,12 +119,7 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
                               const SizedBox(width: 8),
                               Text(
                                 '${option.percentage.toStringAsFixed(0)}%',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w700,
-                                  color: hasVotedForThis ? primaryColor.value : grey2.value,
-                                ),
+                                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: hasVotedForThis ? primaryColor.value : grey2.value),
                               ),
                             ],
                           ],
@@ -141,11 +129,7 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
                       if (hasVoted) _buildVoteCount(option),
                       const SizedBox(width: 8),
                       if (isSelected || hasVotedForThis)
-                        Icon(
-                          hasVotedForThis ? Icons.check_circle : Icons.radio_button_checked, 
-                          color: primaryColor.value, 
-                          size: 20
-                        )
+                        Icon(hasVotedForThis ? Icons.check_circle : Icons.radio_button_checked, color: primaryColor.value, size: 20)
                       else if (widget.onVote != null && !hasVoted)
                         Icon(Icons.radio_button_unchecked, color: grey2.value, size: 20),
                     ],
@@ -174,12 +158,9 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(7),
             gradient: LinearGradient(
-              begin: Alignment.centerLeft, 
-              end: Alignment.centerRight, 
-              colors: [
-                primaryColor.value.withOpacity(opacity), 
-                primaryColor.value.withOpacity(opacity * 0.6)
-              ]
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [primaryColor.value.withOpacity(opacity), primaryColor.value.withOpacity(opacity * 0.6)],
             ),
           ),
           width: MediaQuery.of(context).size.width * (0.8 * _percentageAnimations[index].value),
@@ -206,7 +187,7 @@ class _PollPostWidgetState extends State<PollPostWidget> with TickerProviderStat
         onPressed: selectedOptionId != null ? _submitVote : null,
         style: ElevatedButton.styleFrom(
           backgroundColor: primaryColor.value,
-          foregroundColor: Colors.white,
+          foregroundColor: btnTxtColor.value,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           padding: const EdgeInsets.symmetric(vertical: 12),
         ),

@@ -99,12 +99,16 @@ class _SecuritySettingsState extends State<SecuritySettings> {
   void _showThemeBottomSheet() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: background.value,
+      backgroundColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (BuildContext context) {
         return Obx(() => Container(
+          decoration: BoxDecoration(
+            color: background.value,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
           padding: EdgeInsets.all(20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -139,7 +143,9 @@ class _SecuritySettingsState extends State<SecuritySettings> {
       onTap: () async {
         // Change theme using ThemeController
         await themeController.changeTheme(value);
-        Navigator.pop(context);
+        // Close the bottom sheet after a short delay so user can see the theme change
+        await Future.delayed(Duration(milliseconds: 300));
+        Get.back();
         setState(() {}); // Update UI
       },
       child: Container(
@@ -162,7 +168,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               ),
               child: Icon(
                 icon,
-                color: isSelected ? Colors.white : darkGrey.value,
+                color: isSelected ? btnTxtColor.value : darkGrey.value,
                 size: 20,
               ),
             ),
@@ -239,7 +245,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
+                Get.back();
               },
               child: Text(
                 'Cancel',
@@ -253,7 +259,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
             ),
             ElevatedButton(
               onPressed: () async {
-                Navigator.of(context).pop();
+                Get.back();
                 
                 // Show loading
                 Get.dialog(
@@ -308,12 +314,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
 
     if (qrData != null) {
       // Navigate to 2FA setup screen
-      final result = await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => TwoFactorSetup(qrData: qrData),
-        ),
-      );
+      final result = await Get.to(() => TwoFactorSetup(qrData: qrData));
 
       // If setup was successful, reload settings
       if (result == true) {
@@ -357,7 +358,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
           actions: [
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
+                Get.back();
               },
               child: Text(
                 'Cancel',
@@ -371,7 +372,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
             ),
             ElevatedButton(
               onPressed: () async {
-                Navigator.of(context).pop();
+                Get.back();
 
                 // Show loading
                 Get.dialog(
@@ -434,7 +435,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               child: Row(
                 children: [
                   InkWell(
-                    onTap: () => Navigator.pop(context),
+                    onTap: () => Get.back(),
                     child: Container(
                       height: 40,
                       width: 40,
@@ -666,12 +667,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                     title: 'Change Password',
                     subtitle: 'Update your account password',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const ChangePasswordScreen(),
-                        ),
-                      );
+                      Get.to(() => const ChangePasswordScreen());
                     },
                   ),
                   SizedBox(height: 12),
@@ -680,12 +676,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                     title: 'Manage Devices',
                     subtitle: 'View and manage logged-in devices',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const ManageDevicesScreen(),
-                        ),
-                      );
+                      Get.to(() => const ManageDevicesScreen());
                     },
                   ),
                   SizedBox(height: 12),
@@ -694,12 +685,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                     title: 'Login History',
                     subtitle: 'View your recent login activities',
                     onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const LoginHistoryScreen(),
-                        ),
-                      );
+                      Get.to(() => const LoginHistoryScreen());
                     },
                   ),
 
@@ -894,7 +880,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                 onTap: () async {
                   await autoLockService.setAutoLockTimeout(option['value']);
                   setState(() {});
-                  Navigator.pop(context);
+                  Get.back();
                 },
                 child: Container(
                   padding: EdgeInsets.all(16),

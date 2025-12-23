@@ -19,7 +19,7 @@ class SignupScreen extends StatelessWidget {
       body: Container(
         height: MediaQuery.of(context).size.height,
         width: MediaQuery.of(context).size.width,
-        decoration: const BoxDecoration(color: Color(0xffFFFFFF)),
+        decoration: BoxDecoration(color: background.value),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
@@ -41,10 +41,10 @@ class SignupScreen extends StatelessWidget {
               child: ListView(
                 children: [
                   // Title
-                  const Text(
+                  Text(
                     "Create an account",
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xFF2D2E4A)),
+                    style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: headingColor.value),
                   ),
                   const SizedBox(height: 26),
 
@@ -128,10 +128,10 @@ class SignupScreen extends StatelessWidget {
                           width: 30,
                           child: Checkbox(activeColor: primaryColor.value, value: controller.isChecked.value, onChanged: controller.toggleCheckbox),
                         ),
-                        const Text(
+                        Text(
                           "I agree with the",
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xFFA7A6B4)),
+                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
                         ),
                         Text(
                           " terms & conditions.",
@@ -157,13 +157,13 @@ class SignupScreen extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Text(
+                    Text(
                       "Already have account?",
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xFFA7A6B4)),
+                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
                     ),
                     InkWell(
-                      onTap: () => Navigator.pop(context),
+                      onTap: () => Get.back(),
                       child: Text(
                         " Sign in",
                         textAlign: TextAlign.center,

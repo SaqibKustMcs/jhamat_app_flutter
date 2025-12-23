@@ -63,7 +63,7 @@ class AllCategories extends StatelessWidget {
                     backIcon == true
                         ? InkWell(
                             onTap: () {
-                              Navigator.pop(context);
+                              Get.back();
                             },
                             child: Container(
                               height: 40,

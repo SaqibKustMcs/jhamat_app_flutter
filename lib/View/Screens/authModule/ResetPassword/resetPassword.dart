@@ -18,7 +18,7 @@ class ResetPassword extends StatelessWidget {
         child: Container(
           height: MediaQuery.of(context).size.height,
           width: MediaQuery.of(context).size.width,
-          color: Color(0xffFFFFFF),
+          color: background.value,
           child: Column(
             children: [
               Stack(
@@ -44,16 +44,16 @@ class ResetPassword extends StatelessWidget {
                         controller.confirmPasswordController.clear();
                         controller.newPasswordError.value = '';
                         controller.confirmPasswordError.value = '';
-                        Navigator.pop(context);
+                        Get.back();
                       },
                       child: Container(
                         height: 40,
                         width: 40,
                         decoration: BoxDecoration(
-                          color: Color(0xffFFFFFF).withOpacity(0.30), 
+                          color: btnTxtColor.value.withOpacity(0.30), 
                           shape: BoxShape.circle
                         ),
-                        child: Icon(Icons.arrow_back, color: Color(0xffFFFFFF)),
+                        child: Icon(Icons.arrow_back, color: btnTxtColor.value),
                       ),
                     ),
                   ),
@@ -69,7 +69,7 @@ class ResetPassword extends StatelessWidget {
                     fontSize: 25, 
                     fontFamily: "Nunito Sans", 
                     fontWeight: FontWeight.w600, 
-                    color: Color(0xFF2D2E4A)
+                    color: headingColor.value
                   ),
                 ),
               ),
@@ -83,7 +83,7 @@ class ResetPassword extends StatelessWidget {
                     fontSize: 16, 
                     fontFamily: "Nunito Sans", 
                     fontWeight: FontWeight.w400, 
-                    color: Color(0xFF2D2E4A)
+                    color: textHeadingColor.value
                   ),
                 ),
               ),
@@ -120,7 +120,7 @@ class ResetPassword extends StatelessWidget {
                             child: Text(
                               controller.newPasswordError.value,
                               style: TextStyle(
-                                color: Colors.red, 
+                                color: errorTxtColor.value, 
                                 fontSize: 14, 
                                 fontFamily: "Nunito Sans"
                               ),
@@ -164,7 +164,7 @@ class ResetPassword extends StatelessWidget {
                             child: Text(
                               controller.confirmPasswordError.value,
                               style: TextStyle(
-                                color: Colors.red, 
+                                color: errorTxtColor.value, 
                                 fontSize: 14, 
                                 fontFamily: "Nunito Sans"
                               ),

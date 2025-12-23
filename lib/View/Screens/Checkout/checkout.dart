@@ -104,7 +104,7 @@ class _CheckoutState extends State<Checkout> with SingleTickerProviderStateMixin
                     children: [
                       InkWell(
                         onTap: () {
-                          Navigator.pop(context);
+                          Get.back();
                         },
                         child: Container(
                           height: 40,
@@ -626,7 +626,7 @@ class _CheckoutState extends State<Checkout> with SingleTickerProviderStateMixin
                 CustomButton(
                   onTap: () {
                     appController.payWithCash.value == true
-                        ? Navigator.push(context, MaterialPageRoute(builder: (context) => PaymentConfirmScreen()))
+                        ? Get.to(() => const PaymentConfirmScreen())
                         : CommonWidgets().paymentSuccessBottomSheet(context);
                   },
                   title: "Submit Order",
