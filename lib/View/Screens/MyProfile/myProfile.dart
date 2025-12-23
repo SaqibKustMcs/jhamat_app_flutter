@@ -14,6 +14,7 @@ import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
 import '../community/community_list_screen.dart';
 import '../community/community_controller.dart';
+import '../SecuritySettings/securitySettings.dart';
 
 class MyProfile extends StatefulWidget {
   MyProfile({super.key});
@@ -67,6 +68,7 @@ class _MyProfileState extends State<MyProfile> {
       {"image": "assets/images/s2.png", "title": "My Orders", "screenRoute": "My Orders", "icon": Icons.shopping_bag_outlined},
       {"image": "assets/images/s3.png", "title": "Payments Options", "screenRoute": "image", "icon": Icons.payment_outlined},
       {"image": "assets/images/s4.png", "title": "Notification Settings", "screenRoute": "notification", "icon": Icons.notifications_outlined},
+      {"image": "assets/images/s4.png", "title": "Security Settings", "screenRoute": "security", "icon": Icons.shield_outlined},
       {"image": "assets/images/s5.png", "title": "Shipping Details", "screenRoute": "image", "icon": Icons.local_shipping_outlined},
       {"image": "assets/images/s2.png", "title": "Manage Categories", "screenRoute": "categories", "icon": Icons.category_outlined},
       {"image": "assets/images/s1.png", "title": "Chat Test", "screenRoute": "chat_test", "icon": Icons.bug_report_outlined},
@@ -325,6 +327,8 @@ class _MyProfileState extends State<MyProfile> {
                             _showLogoutConfirmation(context);
                           } else if (profileList[index]["screenRoute"] == "notification") {
                             Navigator.push(context, MaterialPageRoute(builder: (context) => NotificationScreen()));
+                          } else if (profileList[index]["screenRoute"] == "security") {
+                            Navigator.push(context, MaterialPageRoute(builder: (context) => SecuritySettings()));
                           } else if (profileList[index]["screenRoute"] == "My Orders") {
                             Navigator.push(context, MaterialPageRoute(builder: (context) => MyOrders(backIcon: true)));
                           } else if (profileList[index]["screenRoute"] == "My Messages") {

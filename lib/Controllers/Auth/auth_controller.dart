@@ -1,8 +1,11 @@
 import 'package:cloth_shop_flutter/View/Widgets/bottomNavBar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:local_auth/local_auth.dart';
 import 'package:phone_form_field/phone_form_field.dart';
 import '../../Services/Api/auth_api_service.dart';
+import '../../Services/biometric_service.dart';
+import '../../Services/device_info_service.dart';
 import '../../Models/Auth/user_model.dart';
 import '../../View/Screens/authModule/Verification/verification.dart';
 import '../../View/Screens/authModule/LoginScreen/loginScreen.dart';
@@ -13,6 +16,8 @@ import '../../View/Screens/HomeScreen/homeScreen.dart';
 /// AuthController - Manages all authentication operations (signup, login, verification, etc.)
 class AuthController extends GetxController {
   final AuthApiService _authApiService = AuthApiService();
+  final BiometricService _biometricService = BiometricService();
+  final DeviceInfoService _deviceInfoService = DeviceInfoService();
 
   // Current user data
   final Rx<UserModel?> currentUser = Rx<UserModel?>(null);
@@ -395,38 +400,57 @@ class AuthController extends GetxController {
   }
 
   /// Login
-  Future<void> login() async {
+  Future<String> login() async {
+    print('🟢 AUTH CONTROLLER: login() method called');
     // Clear previous errors
     clearLoginErrors();
 
     // Validate fields
     if (loginEmailController.text.trim().isEmpty) {
       loginEmailError.value = 'Please enter your email';
-      return;
+      return 'ERROR';
     }
 
     // Email validation regex
     final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
     if (!emailRegex.hasMatch(loginEmailController.text.trim())) {
       loginEmailError.value = 'Please enter a valid email';
-      return;
+      return 'ERROR';
     }
 
     if (loginPasswordController.text.isEmpty) {
       loginPasswordError.value = 'Please enter your password';
-      return;
+      return 'ERROR';
     }
 
     // Show loading
     isLoading.value = true;
 
+    // Get device info
+    Map<String, dynamic>? deviceInfo;
+    try {
+      deviceInfo = await _deviceInfoService.getDeviceInfo();
+    } catch (e) {
+      print('Error getting device info: $e');
+      // Continue login even if device info fails
+    }
+
     // Call login API
-    final result = await _authApiService.login(email: loginEmailController.text.trim(), password: loginPasswordController.text);
+    final result = await _authApiService.login(
+      email: loginEmailController.text.trim(), 
+      password: loginPasswordController.text,
+      deviceInfo: deviceInfo,
+    );
 
     // Hide loading
     isLoading.value = false;
 
-    if (result == "OK") {
+    final status = result['status'] ?? 'ERROR';
+    
+    if (status == '2FA_REQUIRED') {
+      // 2FA is required, return status to show 2FA field
+      return '2FA_REQUIRED';
+    } else if (status == 'OK') {
       // Show success message
       Get.snackbar(
         'Success',
@@ -452,6 +476,21 @@ class AuthController extends GetxController {
         // Profile incomplete, go to complete profile
         Get.offAll(() => const CompleteProfile());
       }
+      
+      return 'OK';
+    } else {
+      // Login failed
+      Get.snackbar(
+        'Error',
+        result['message'] ?? 'Login failed',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+      
+      return 'ERROR';
     }
   }
 
@@ -791,5 +830,621 @@ class AuthController extends GetxController {
   /// Check if current user profile is complete
   bool get isCurrentUserProfileComplete {
     return currentUser.value?.isProfileComplete ?? false;
+  }
+
+  // ============ BIOMETRIC AUTHENTICATION ============
+
+  /// Check if biometric authentication is available on device
+  Future<bool> isBiometricAvailable() async {
+    return await _biometricService.isBiometricAvailable();
+  }
+
+  /// Check if biometrics are enrolled on device
+  Future<bool> areBiometricsEnrolled() async {
+    return await _biometricService.areBiometricsEnrolled();
+  }
+
+  /// Get available biometric types
+  Future<List<BiometricType>> getAvailableBiometrics() async {
+    return await _biometricService.getAvailableBiometrics();
+  }
+
+  /// Get biometric description (e.g., "Face ID", "Fingerprint")
+  Future<String> getBiometricDescription() async {
+    return await _biometricService.getBiometricDescription();
+  }
+
+  /// Authenticate using biometrics (device-level)
+  Future<bool> authenticateWithBiometric({String? reason}) async {
+    final localizedReason = reason ?? 'Please authenticate to continue';
+    return await _biometricService.authenticate(localizedReason: localizedReason);
+  }
+
+  /// Enable biometric authentication (both device and backend)
+  Future<bool> enableBiometric() async {
+    try {
+      // Step 1: Check if biometrics are available
+      final isAvailable = await isBiometricAvailable();
+      if (!isAvailable) {
+        Get.snackbar(
+          'Not Available',
+          'Biometric authentication is not available on this device',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return false;
+      }
+
+      // Step 2: Check if biometrics are enrolled
+      final isEnrolled = await areBiometricsEnrolled();
+      if (!isEnrolled) {
+        Get.snackbar(
+          'Not Enrolled',
+          'Please set up biometric authentication in your device settings first',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 3),
+        );
+        return false;
+      }
+
+      // Step 3: Authenticate to confirm
+      final biometricType = await getBiometricDescription();
+      final authenticated = await authenticateWithBiometric(reason: 'Authenticate to enable $biometricType');
+
+      if (!authenticated) {
+        Get.snackbar(
+          'Authentication Failed',
+          'Could not verify your identity',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return false;
+      }
+
+      // Step 4: Update backend
+      final result = await _authApiService.updateBiometricStatus(isBiometric: true);
+
+      if (result == "OK") {
+        // Update local user data
+        await _loadUserData();
+
+        Get.snackbar(
+          'Success',
+          'Biometric authentication enabled successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      print('Error enabling biometric: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to enable biometric authentication',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+  }
+
+  /// Disable biometric authentication (backend only)
+  Future<bool> disableBiometric() async {
+    try {
+      // Update backend
+      final result = await _authApiService.updateBiometricStatus(isBiometric: false);
+
+      if (result == "OK") {
+        // Update local user data
+        await _loadUserData();
+
+        Get.snackbar(
+          'Success',
+          'Biometric authentication disabled',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      print('Error disabling biometric: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to disable biometric authentication',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+  }
+
+  /// Login with biometric authentication
+  /// This checks backend setting and authenticates locally
+  Future<bool> loginWithBiometric() async {
+    try {
+      // Step 1: Check if user has biometric enabled on backend
+      final isBiometricEnabled = currentUser.value?.isBiometric ?? false;
+      if (!isBiometricEnabled) {
+        Get.snackbar(
+          'Not Enabled',
+          'Please enable biometric authentication in Security Settings first',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.orange.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return false;
+      }
+
+      // Step 2: Authenticate with biometric
+      final biometricType = await getBiometricDescription();
+      final authenticated = await authenticateWithBiometric(reason: 'Login with $biometricType');
+
+      if (authenticated) {
+        Get.snackbar(
+          'Success',
+          'Welcome back!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      return false;
+    } catch (e) {
+      print('Error during biometric login: $e');
+      return false;
+    }
+  }
+
+  /// Get biometric status from current user
+  bool get isBiometricEnabled {
+    return currentUser.value?.isBiometric ?? false;
+  }
+
+  // ============ TWO-FACTOR AUTHENTICATION (2FA) ============
+
+  /// Enable 2FA - Returns QR code data for setup
+  Future<Map<String, dynamic>?> enable2FA() async {
+    try {
+      isLoading.value = true;
+
+      final result = await _authApiService.enable2FA();
+
+      isLoading.value = false;
+
+      if (result != null) {
+        return result;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Failed to initiate 2FA setup',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return null;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error enabling 2FA: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to enable 2FA',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return null;
+    }
+  }
+
+  /// Verify 2FA token to complete setup
+  Future<bool> verify2FA({required String token}) async {
+    try {
+      isLoading.value = true;
+
+      final result = await _authApiService.verify2FA(token: token);
+
+      isLoading.value = false;
+
+      if (result == "OK") {
+        // Reload user data to get updated 2FA status
+        await _loadUserData();
+
+        Get.snackbar(
+          'Success',
+          '2FA enabled successfully!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Invalid 2FA token. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error verifying 2FA: $e');
+      return false;
+    }
+  }
+
+  /// Disable 2FA
+  Future<bool> disable2FA() async {
+    try {
+      isLoading.value = true;
+
+      final result = await _authApiService.disable2FA();
+
+      isLoading.value = false;
+
+      if (result == "OK") {
+        // Reload user data
+        await _loadUserData();
+
+        Get.snackbar(
+          'Success',
+          '2FA disabled successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Failed to disable 2FA',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error disabling 2FA: $e');
+      return false;
+    }
+  }
+
+  /// Login with 2FA
+  Future<String> loginWith2FA({String? twoFactorToken}) async {
+    print('🟢 AUTH CONTROLLER: loginWith2FA() method called');
+    print('2FA token provided: ${twoFactorToken != null ? "YES" : "NO"}');
+    // Clear previous errors
+    clearLoginErrors();
+
+    // Validate fields
+    if (loginEmailController.text.trim().isEmpty) {
+      loginEmailError.value = 'Please enter your email';
+      return 'ERROR';
+    }
+
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(loginEmailController.text.trim())) {
+      loginEmailError.value = 'Please enter a valid email';
+      return 'ERROR';
+    }
+
+    if (loginPasswordController.text.isEmpty) {
+      loginPasswordError.value = 'Please enter your password';
+      return 'ERROR';
+    }
+
+    // Show loading
+    isLoading.value = true;
+
+    // Get device info
+    Map<String, dynamic>? deviceInfo;
+    try {
+      deviceInfo = await _deviceInfoService.getDeviceInfo();
+    } catch (e) {
+      print('Error getting device info: $e');
+      // Continue login even if device info fails
+    }
+
+    // Call login with 2FA API
+    final result = await _authApiService.loginWith2FA(
+      email: loginEmailController.text.trim(),
+      password: loginPasswordController.text,
+      token: twoFactorToken,
+      deviceInfo: deviceInfo,
+    );
+
+    // Hide loading
+    isLoading.value = false;
+
+    final status = result['status'] ?? 'ERROR';
+    
+    if (status == '2FA_REQUIRED') {
+      // 2FA is required, return status to show 2FA field
+      return '2FA_REQUIRED';
+    } else if (status == 'OK') {
+      // Show success message
+      Get.snackbar(
+        'Success',
+        'Welcome back!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+
+      // Load user data
+      await _loadUserData();
+
+      // Navigate based on profile completion
+      await Future.delayed(const Duration(milliseconds: 500));
+
+      // Check if profile is complete
+      if (currentUser.value?.isProfileComplete ?? false) {
+        // Profile complete, go to home
+        Get.offAll(() => const BottomNavBar());
+      } else {
+        // Profile incomplete, go to complete profile
+        Get.offAll(() => const CompleteProfile());
+      }
+      
+      return 'OK';
+    } else {
+      // Login failed
+      Get.snackbar(
+        'Error',
+        result['message'] ?? 'Login failed',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 3),
+      );
+      
+      return 'ERROR';
+    }
+  }
+
+  /// Get 2FA status from current user
+  bool get is2FAEnabled {
+    return currentUser.value?.isTwoFactorEnabled ?? false;
+  }
+
+  // ============ CHANGE PASSWORD ============
+
+  /// Change password
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    try {
+      isLoading.value = true;
+
+      final result = await _authApiService.changePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+
+      isLoading.value = false;
+
+      if (result == "OK") {
+        Get.snackbar(
+          'Success',
+          'Password changed successfully!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Failed to change password',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error changing password: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to change password',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    }
+  }
+
+  // ============ DEVICE MANAGEMENT ============
+
+  /// Get all user devices
+  Future<List<Map<String, dynamic>>> getUserDevices() async {
+    try {
+      final currentDeviceId = await _deviceInfoService.getDeviceId();
+      final devices = await _authApiService.getUserDevices(
+        currentDeviceId: currentDeviceId,
+      );
+      return devices;
+    } catch (e) {
+      print('Error getting user devices: $e');
+      return [];
+    }
+  }
+
+  /// Logout from a specific device
+  Future<bool> logoutDevice(String deviceId) async {
+    try {
+      isLoading.value = true;
+
+      final result = await _authApiService.logoutDevice(deviceId);
+
+      isLoading.value = false;
+
+      if (result == "OK") {
+        Get.snackbar(
+          'Success',
+          'Device logged out successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Failed to logout device',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error logging out device: $e');
+      return false;
+    }
+  }
+
+  /// Logout from all devices except current
+  Future<bool> logoutAllDevices() async {
+    try {
+      isLoading.value = true;
+
+      final currentDeviceId = await _deviceInfoService.getDeviceId();
+      final result = await _authApiService.logoutAllDevices(
+        currentDeviceId: currentDeviceId,
+      );
+
+      isLoading.value = false;
+
+      if (result == "OK") {
+        Get.snackbar(
+          'Success',
+          'All other devices logged out',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        return true;
+      }
+
+      Get.snackbar(
+        'Error',
+        'Failed to logout all devices',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+      );
+      return false;
+    } catch (e) {
+      isLoading.value = false;
+      print('Error logging out all devices: $e');
+      return false;
+    }
+  }
+
+  // ==================== Login History ====================
+
+  /// Get login history
+  Future<List<Map<String, dynamic>>> getLoginHistory({
+    int? limit,
+    String? status,
+    String? startDate,
+    String? endDate,
+  }) async {
+    try {
+      print('📜 Getting login history...');
+      final history = await _authApiService.getLoginHistory(
+        limit: limit,
+        status: status,
+        startDate: startDate,
+        endDate: endDate,
+      );
+      print('✅ Login history retrieved: ${history.length} entries');
+      return history;
+    } catch (e) {
+      print('❌ Error getting login history: $e');
+      return [];
+    }
+  }
+
+  /// Get login statistics
+  Future<Map<String, dynamic>?> getLoginStatistics() async {
+    try {
+      print('📊 Getting login statistics...');
+      final statistics = await _authApiService.getLoginStatistics();
+      print('✅ Login statistics retrieved');
+      return statistics;
+    } catch (e) {
+      print('❌ Error getting login statistics: $e');
+      return null;
+    }
   }
 }

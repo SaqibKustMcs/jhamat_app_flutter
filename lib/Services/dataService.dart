@@ -15,17 +15,24 @@ class DataService {
   String authToken = '';
   var response;
 
-  Future<Response?> genericDioGetCall(String api) async {
-    print(baseURL + '$api');
+  Future<Response?> genericDioGetCall(String api, {Map<String, dynamic>? queryParameters}) async {
+    // Build URL with query parameters
+    String fullUrl = api;
+    if (queryParameters != null && queryParameters.isNotEmpty) {
+      final queryString = queryParameters.entries
+          .where((e) => e.value != null)
+          .map((e) => '${Uri.encodeComponent(e.key)}=${Uri.encodeComponent(e.value.toString())}')
+          .join('&');
+      fullUrl = queryString.isNotEmpty ? '$api?$queryString' : api;
+    }
+    
+    print(baseURL + fullUrl);
     await getToken().then((String? token) async {
       var _dio = Dio(BaseOptions(baseUrl: baseURL, headers: {"Authorization": "$token", "Content-Type": "accept: */*"}));
 
       try {
-        // print("111111111111111111111111111111111111111111111111111111111111111111111");
-        response = await _dio.get(baseURL + '$api');
+        response = await _dio.get(baseURL + fullUrl);
         print(response);
-
-        // print("111111111111111111111111111111111111111111111111111111111111111111111");
       } on DioError catch (e) {
         if (e.response != null) {
           showToast(e.response?.data['message']);
@@ -36,7 +43,7 @@ class DataService {
         response = e.response;
       }
     });
-    print(baseURL + '$api' + ' Status_Code: ${response?.statusCode}');
+    print(baseURL + fullUrl + ' Status_Code: ${response?.statusCode}');
     return response;
   }
 
