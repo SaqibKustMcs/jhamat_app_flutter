@@ -75,6 +75,10 @@ class CommunityController extends GetxController {
   /// Load posts from API
   Future<void> loadPosts({bool refresh = false}) async {
     try {
+      print('\n🔄 ========== LOADING POSTS ==========');
+      print('📄 Page: ${currentPage.value}');
+      print('🔃 Refresh: $refresh');
+      
       if (refresh) {
         currentPage.value = 1;
         hasMorePosts.value = true;
@@ -86,6 +90,7 @@ class CommunityController extends GetxController {
       }
 
       final result = await _dataService.genericDioGetCall('/posts?page=${currentPage.value}&limit=10');
+      print('✅ Posts API response received');
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         List<dynamic> postsData = [];
@@ -420,16 +425,40 @@ class CommunityController extends GetxController {
   /// Vote on a poll
   Future<void> voteOnPoll(String postId, String optionId) async {
     try {
+      print('🗳️ Voting on poll: postId=$postId, optionId=$optionId');
+      
       final result = await _dataService.genericDioPostCall('/posts/$postId/vote', data: {
         'optionId': optionId,
       });
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
-        final updatedPost = PostModel.fromJson(result.data);
+        print('✅ Vote recorded successfully');
+        print('📦 Backend response: ${result.data}');
+        
+        // Parse the response - backend returns { success, message, data: PostResponseDTO }
+        final responseData = result.data is Map && result.data['data'] != null 
+            ? result.data['data'] 
+            : result.data;
+            
+        final updatedPost = PostModel.fromJson(responseData);
+        
+        print('🔍 Updated post hasVoted: ${updatedPost.hasVoted}');
+        print('🔍 Updated post pollOptions: ${updatedPost.pollOptions?.length}');
+        
         final postIndex = posts.indexWhere((post) => post.id == postId);
         if (postIndex != -1) {
           posts[postIndex] = updatedPost;
+          print('✅ Post updated in list at index $postIndex');
         }
+        
+        Get.snackbar(
+          'Success',
+          'Vote recorded successfully!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          duration: Duration(seconds: 2),
+        );
       } else {
         Get.snackbar(
           'Error',
@@ -441,6 +470,13 @@ class CommunityController extends GetxController {
       }
     } catch (e) {
       print('❌ Error voting on poll: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to vote. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+      );
     }
   }
 

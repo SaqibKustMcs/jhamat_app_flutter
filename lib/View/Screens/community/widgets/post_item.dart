@@ -115,14 +115,22 @@ class _PostItemState extends State<PostItem> {
   }
 
   Widget _buildPollSection() {
-    // Debug logging
-    print('🔍 Building poll section for post ${widget.post.id}:');
-    print('  - Post type: ${widget.post.type}');
-    print('  - Is poll: ${widget.post.isPoll}');
-    print('  - Has poll: ${widget.post.hasPoll}');
-    print('  - Question: ${widget.post.question}');
-    print('  - Poll options: ${widget.post.pollOptions?.length ?? 0}');
-    print('  - Poll options content: ${widget.post.pollOptions}');
+    // Enhanced debug logging
+    print('\n🗳️ ========== POLL RENDERING ==========');
+    print('📝 Post ID: ${widget.post.id}');
+    print('📊 Type: ${widget.post.type}');
+    print('❓ Question: ${widget.post.question}');
+    print('🎯 hasVoted: ${widget.post.hasVoted}');
+    print('📋 Options count: ${widget.post.pollOptions?.length ?? 0}');
+    
+    if (widget.post.pollOptions != null && widget.post.pollOptions!.isNotEmpty) {
+      for (var i = 0; i < widget.post.pollOptions!.length; i++) {
+        final opt = widget.post.pollOptions![i];
+        print('   ${i + 1}. "${opt.text}" - ${opt.votes} votes (${opt.percentage}%) ${opt.hasUserVoted ? "✓" : ""}');
+      }
+    }
+    print('🔹 Showing: ${widget.post.hasVoted ? "RESULTS" : "VOTING UI"}');
+    print('=====================================\n');
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -140,9 +148,12 @@ class _PostItemState extends State<PostItem> {
             const SizedBox(height: 12),
             PollPostWidget(
               pollOptions: widget.post.pollOptions!,
+              showResults: widget.post.hasVoted,
               onVote: (optionId) {
-                // Handle vote - this would be managed by the controller
-                print('🔍 Vote cast for option: $optionId');
+                // Handle vote through controller
+                print('🗳️ Vote cast for option: $optionId on post: ${widget.post.id}');
+                final controller = Get.find<CommunityController>();
+                controller.voteOnPoll(widget.post.id!, optionId);
               },
             ),
           ],

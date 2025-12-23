@@ -54,6 +54,7 @@ class PostModel {
   final int sharesCount;
   final bool isLiked;
   final bool isShared;
+  final bool hasVoted; // For poll posts
   final String? createdAt;
   final String? updatedAt;
   final List<String>? likedBy;
@@ -74,6 +75,7 @@ class PostModel {
     this.sharesCount = 0,
     this.isLiked = false,
     this.isShared = false,
+    this.hasVoted = false,
     this.createdAt,
     this.updatedAt,
     this.likedBy,
@@ -135,8 +137,9 @@ class PostModel {
       likesCount: json['likesCount'] ?? json['totalVotes'] ?? 0, // Backend might use totalVotes
       commentsCount: json['commentsCount'] ?? 0, // ✅ Total comments including replies
       sharesCount: json['sharesCount'] ?? 0,
-      isLiked: json['isLiked'] ?? json['hasVoted'] ?? false, // Backend uses hasVoted for polls
+      isLiked: json['isLiked'] ?? false,
       isShared: json['isShared'] ?? false,
+      hasVoted: json['hasVoted'] ?? false, // ✅ Track if user has voted on poll
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
       likedBy: json['likedBy'] != null 
@@ -147,7 +150,21 @@ class PostModel {
 
     // Debug logging for poll posts
     if (postModel.type == PostType.poll || postModel.hasPoll || (json['question'] != null && json['question'].toString().isNotEmpty)) {
-      print('🔍 Poll post created:');
+      print('\n🔍 ========== POLL POST PARSED ==========');
+      print('📝 Post ID: ${postModel.id}');
+      print('❓ Question: ${postModel.question}');
+      print('🎯 hasVoted (frontend): ${postModel.hasVoted}');
+      print('🎯 hasVoted (backend raw): ${json['hasVoted']}');
+      print('📋 Options: ${postModel.pollOptions?.length ?? 0}');
+      
+      if (postModel.pollOptions != null) {
+        for (var i = 0; i < postModel.pollOptions!.length; i++) {
+          final opt = postModel.pollOptions![i];
+          print('   ${i + 1}. "${opt.text}"');
+          print('      votes: ${opt.votes}, percentage: ${opt.percentage}%, hasUserVoted: ${opt.hasUserVoted}');
+        }
+      }
+      print('=======================================\n');
       print('  - ID: ${postModel.id}');
       print('  - Type: ${postModel.type}');
       print('  - Is poll: ${postModel.isPoll}');
@@ -176,6 +193,7 @@ class PostModel {
       'sharesCount': sharesCount,
       'isLiked': isLiked,
       'isShared': isShared,
+      'hasVoted': hasVoted,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'likedBy': likedBy,
@@ -198,6 +216,7 @@ class PostModel {
     int? sharesCount,
     bool? isLiked,
     bool? isShared,
+    bool? hasVoted,
     String? createdAt,
     String? updatedAt,
     List<String>? likedBy,
@@ -218,6 +237,7 @@ class PostModel {
       sharesCount: sharesCount ?? this.sharesCount,
       isLiked: isLiked ?? this.isLiked,
       isShared: isShared ?? this.isShared,
+      hasVoted: hasVoted ?? this.hasVoted,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       likedBy: likedBy ?? this.likedBy,

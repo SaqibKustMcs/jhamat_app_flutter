@@ -17,10 +17,22 @@ class PollOptionModel {
 
   factory PollOptionModel.fromJson(Map<String, dynamic> json) {
     // Handle backend response structure where voteCount is used instead of votes
-    int voteCount = json['votes'] ?? json['voteCount'] ?? 0;
+    int voteCount = json['voteCount'] ?? json['votes'] ?? 0;
     
     // Handle backend response structure where isVotedByCurrentUser is used
-    bool hasVoted = json['hasUserVoted'] ?? json['isVotedByCurrentUser'] ?? false;
+    bool hasVoted = json['isVotedByCurrentUser'] ?? json['hasUserVoted'] ?? false;
+    
+    // Parse percentage - ensure it's a valid number
+    double percentage = 0.0;
+    if (json['percentage'] != null) {
+      if (json['percentage'] is int) {
+        percentage = (json['percentage'] as int).toDouble();
+      } else if (json['percentage'] is double) {
+        percentage = json['percentage'];
+      } else {
+        percentage = double.tryParse(json['percentage'].toString()) ?? 0.0;
+      }
+    }
     
     // Handle votedBy - backend might store votes as array of user IDs
     List<String>? votedByList;
@@ -31,11 +43,13 @@ class PollOptionModel {
       votedByList = List<String>.from(json['votes']);
     }
 
+    print('🔍 Parsing poll option: ${json['text']} - votes: $voteCount, percentage: $percentage%, hasVoted: $hasVoted');
+
     return PollOptionModel(
       id: json['_id'] ?? json['id'],
       text: json['text'] ?? json['option'],
       votes: voteCount,
-      percentage: (json['percentage'] ?? 0.0).toDouble(),
+      percentage: percentage,
       votedBy: votedByList,
       hasUserVoted: hasVoted,
     );
