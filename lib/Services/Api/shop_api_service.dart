@@ -197,17 +197,24 @@ class ShopApiService {
   }
 
   /// Get shop by ID
-  Future<ShopModel?> getShopById(String shopId) async {
+  Future<ShopModel?> getShopById(String shopId, {String? userId}) async {
     ShopModel? shop;
 
+    // Build URL with optional userId query parameter for follow status
+    String url = '/shop/$shopId';
+    Map<String, dynamic>? queryParams;
+    if (userId != null && userId.isNotEmpty) {
+      queryParams = {'userId': userId};
+    }
+
     await DataService()
-        .genericDioGetCall('/shop/$shopId')
+        .genericDioGetCall(url, queryParameters: queryParams)
         .then((value) {
           if (value != null && value.statusCode != null && value.statusCode! <= 201) {
             print('✅ Shop fetched successfully');
             if (value.data != null) {
               shop = ShopModel.fromJson(value.data);
-              print('✅ Shop: ${shop?.toString()}');
+              print('✅ Shop fetched: ${shop?.shopName}, isFollowing: ${shop?.isFollowing}');
             }
           }
         })
@@ -274,5 +281,47 @@ class ShopApiService {
         });
 
     return res;
+  }
+
+  /// Follow or unfollow a shop
+  Future<Map<String, dynamic>?> toggleFollowShop(String shopId) async {
+    Map<String, dynamic>? result;
+
+    await DataService()
+        .genericDioPostCall('/shop/$shopId/follow', data: {})
+        .then((value) {
+          if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+            print('✅ Shop follow toggled successfully');
+            if (value.data != null) {
+              result = value.data is Map<String, dynamic> ? value.data : {'shop': value.data, 'isFollowing': true};
+            }
+          }
+        })
+        .catchError((err) {
+          print('Toggle Follow Shop Service Error: $err');
+        });
+
+    return result;
+  }
+
+  /// Get shop followers (shop owner only)
+  Future<Map<String, dynamic>?> getShopFollowers(String shopId) async {
+    Map<String, dynamic>? result;
+
+    await DataService()
+        .genericDioGetCall('/shop/$shopId/followers')
+        .then((value) {
+          if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+            print('✅ Shop followers fetched successfully');
+            if (value.data != null) {
+              result = value.data is Map<String, dynamic> ? value.data : {'followers': value.data, 'count': 0};
+            }
+          }
+        })
+        .catchError((err) {
+          print('Get Shop Followers Service Error: $err');
+        });
+
+    return result;
   }
 }

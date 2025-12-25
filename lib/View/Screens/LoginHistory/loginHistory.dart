@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../Controllers/Auth/auth_controller.dart';
+import '../../../Controllers/theme_controller.dart';
+import '../../../Constants/colors.dart';
 
 class LoginHistoryScreen extends StatefulWidget {
   const LoginHistoryScreen({super.key});
@@ -12,6 +14,7 @@ class LoginHistoryScreen extends StatefulWidget {
 
 class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
   final AuthController _authController = Get.find<AuthController>();
+  final ThemeController _themeController = Get.find<ThemeController>();
   
   List<Map<String, dynamic>> _loginHistory = [];
   Map<String, dynamic>? _statistics;
@@ -49,34 +52,36 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.grey[50],
+    return Obx(() => Scaffold(
+      backgroundColor: background.value,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: background.value,
         elevation: 0.5,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: darkGrey.value),
           onPressed: () => Get.back(),
         ),
-        title: const Text(
+        title: Text(
           'Login History',
           style: TextStyle(
-            color: Colors.black,
+            color: darkGrey.value,
             fontSize: 18,
             fontWeight: FontWeight.w600,
+            fontFamily: 'Nunito Sans',
           ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: Colors.black),
+            icon: Icon(Icons.refresh, color: darkGrey.value),
             onPressed: _loadData,
           ),
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator(color: primaryColor.value))
           : RefreshIndicator(
               onRefresh: _loadData,
+              color: primaryColor.value,
               child: CustomScrollView(
                 slivers: [
                   // Statistics Card
@@ -100,14 +105,15 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
                                 Icon(
                                   Icons.history,
                                   size: 80,
-                                  color: Colors.grey[300],
+                                  color: grey2.value,
                                 ),
                                 const SizedBox(height: 16),
                                 Text(
                                   'No login history found',
                                   style: TextStyle(
                                     fontSize: 16,
-                                    color: Colors.grey[600],
+                                    color: grey2.value,
+                                    fontFamily: 'Nunito Sans',
                                   ),
                                 ),
                               ],
@@ -125,7 +131,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
                 ],
               ),
             ),
-    );
+    ));
   }
 
   Widget _buildStatisticsCard() {
@@ -136,14 +142,14 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.blue.shade600, Colors.blue.shade400],
+          colors: [primaryColor.value, primaryColor.value.withOpacity(0.8)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.blue.withOpacity(0.3),
+            color: primaryColor.value.withOpacity(0.3),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -263,17 +269,23 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
     final isSelected = _filterStatus == status;
     
     return FilterChip(
-      label: Text(label),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontFamily: 'Nunito Sans',
+        ),
+      ),
       selected: isSelected,
       onSelected: (selected) {
         _onFilterChanged(selected ? status : null);
       },
-      backgroundColor: Colors.white,
-      selectedColor: Colors.blue.shade100,
-      checkmarkColor: Colors.blue.shade700,
+      backgroundColor: cardColor.value,
+      selectedColor: primaryColor.value.withOpacity(0.2),
+      checkmarkColor: primaryColor.value,
       labelStyle: TextStyle(
-        color: isSelected ? Colors.blue.shade700 : Colors.grey[700],
+        color: isSelected ? primaryColor.value : grey2.value,
         fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+        fontFamily: 'Nunito Sans',
       ),
     );
   }
@@ -284,10 +296,10 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
     final isFailed = status == 'failed';
     
     Color statusColor = isSuccess 
-        ? Colors.green 
+        ? greenCardColor.value 
         : isFailed 
-            ? Colors.red 
-            : Colors.orange;
+            ? redCardColor.value 
+            : yellowColor.value;
     
     IconData statusIcon = isSuccess
         ? Icons.check_circle
@@ -298,16 +310,10 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: borderColor.value),
+        boxShadow: appShadow.value,
       ),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -323,9 +329,11 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
           ),
           title: Text(
             item['deviceName'] ?? 'Unknown Device',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w600,
+              color: darkGrey.value,
+              fontFamily: 'Nunito Sans',
             ),
           ),
           subtitle: Column(
@@ -336,7 +344,8 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
                 _formatDateTime(item['loginAt']),
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.grey[600],
+                  color: grey2.value,
+                  fontFamily: 'Nunito Sans',
                 ),
               ),
               if (isFailed && item['failureReason'] != null) ...[
@@ -345,8 +354,9 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
                   item['failureReason'],
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.red[700],
+                    color: redCardColor.value,
                     fontStyle: FontStyle.italic,
+                    fontFamily: 'Nunito Sans',
                   ),
                 ),
               ],
@@ -386,15 +396,15 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
     switch (method.toLowerCase()) {
       case '2fa':
         icon = Icons.security;
-        color = Colors.purple;
+        color = primaryColor.value;
         break;
       case 'biometric':
         icon = Icons.fingerprint;
-        color = Colors.blue;
+        color = primaryColorDull.value;
         break;
       default:
         icon = Icons.password;
-        color = Colors.grey;
+        color = grey2.value;
     }
     
     return Container(
@@ -426,7 +436,7 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: Colors.grey[600]),
+          Icon(icon, size: 18, color: grey2.value),
           const SizedBox(width: 12),
           Expanded(
             flex: 2,
@@ -434,7 +444,8 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
               label,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey[600],
+                color: grey2.value,
+                fontFamily: 'Nunito Sans',
               ),
             ),
           ),
@@ -442,9 +453,11 @@ class _LoginHistoryScreenState extends State<LoginHistoryScreen> {
             flex: 3,
             child: Text(
               value,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
+                color: darkGrey.value,
+                fontFamily: 'Nunito Sans',
               ),
               textAlign: TextAlign.right,
             ),

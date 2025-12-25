@@ -5,6 +5,7 @@ import 'package:readmore/readmore.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 import '../../../Constants/colors.dart';
 import '../../../Models/Shop/shop_model.dart';
@@ -36,14 +37,74 @@ class _ShopDetailState extends State<ShopDetail> {
   final authController = Get.find<AuthController>();
   final cartController = Get.find<CartController>();
   final GlobalKey cartIconKey = GlobalKey(); // For animation target
+ 
+  // Observable for current shop's follow status
+  final RxBool _isFollowing = false.obs;
+ 
+  // Custom tab index for owner
+  final RxInt _selectedTabIndex = 0.obs;
+  
+  // Current shop data (can be updated)
+  late ShopModel _currentShop;
 
   @override
   void initState() {
     super.initState();
+    // Initialize with widget shop data
+    _currentShop = widget.shop;
+    
+    // Initialize follow status from widget
+    _isFollowing.value = widget.shop.isFollowing ?? false;
+ 
+    // Initialize tab index
+    _selectedTabIndex.value = 0;
+
+    // Fetch fresh shop data to get updated follow status
+    _refreshShopData();
+
     // Fetch shop products when screen loads
     if (widget.shop.id != null) {
       shopController.fetchShopProducts(widget.shop.id!);
+
+      // Fetch followers if owner
+      if (_isOwnerShop()) {
+        shopController.fetchShopFollowers(widget.shop.id!);
+      }
     }
+
+    // Fetch shop categories to get category name
+    if (shopController.shopCategories.isEmpty) {
+      shopController.fetchShopCategories();
+    }
+
+    // Fetch villages to get village name
+    if (shopController.villages.isEmpty) {
+      shopController.fetchVillages();
+    }
+  }
+  
+  /// Refresh shop data to get updated follow status
+  Future<void> _refreshShopData() async {
+    if (widget.shop.id == null) return;
+    
+    try {
+      final freshShop = await shopController.getShopById(widget.shop.id!);
+      if (freshShop != null) {
+        setState(() {
+          _currentShop = freshShop;
+          _isFollowing.value = freshShop.isFollowing ?? false;
+        });
+      }
+    } catch (e) {
+      print('❌ Error refreshing shop data: $e');
+      // If refresh fails, use widget data
+      _isFollowing.value = widget.shop.isFollowing ?? false;
+    }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
   }
 
   Future<void> _openChat() async {
@@ -270,17 +331,51 @@ class _ShopDetailState extends State<ShopDetail> {
                       Positioned(
                         right: 18,
                         bottom: -18,
-                        child: Container(
-                          height: 36,
-                          width: 101,
-                          decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(8)),
-                          child: Center(
-                            child: Text(
-                              "Follow Shop",
-                              style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
-                            ),
-                          ),
-                        ),
+                        child: Obx(() {
+                          // Try to get updated shop from controller lists first, then use current shop
+                          final currentShop =
+                              shopController.allShops.firstWhereOrNull((s) => s.id == widget.shop.id) ??
+                              shopController.myShops.firstWhereOrNull((s) => s.id == widget.shop.id);
+
+                          // Determine isFollowing: prioritize shop's isFollowing if shop exists, otherwise use observable
+                          bool isFollowing;
+                          if (currentShop != null && currentShop.isFollowing != null) {
+                            isFollowing = currentShop.isFollowing!;
+                            // Sync observable with shop's value
+                            if (_isFollowing.value != isFollowing) {
+                              _isFollowing.value = isFollowing;
+                            }
+                          } else {
+                            isFollowing = _isFollowing.value;
+                          }
+
+                          return _AnimatedFollowButton(
+                            isFollowing: isFollowing,
+                            onTap: () async {
+                              if (widget.shop.id != null) {
+                                // Update local observable optimistically
+                                _isFollowing.value = !_isFollowing.value;
+
+                                // Call API
+                                final success = await shopController.toggleFollowShop(widget.shop.id!);
+
+                                // If API call failed, revert the optimistic update
+                                if (!success) {
+                                  _isFollowing.value = !_isFollowing.value;
+                                } else {
+                                  // Refresh shop data to get updated follow status
+                                  await _refreshShopData();
+                                  // Ensure the observable is synced with the refreshed data
+                                  final refreshedShop = shopController.allShops.firstWhereOrNull((s) => s.id == widget.shop.id) ??
+                                      shopController.myShops.firstWhereOrNull((s) => s.id == widget.shop.id);
+                                  if (refreshedShop != null && refreshedShop.isFollowing != null) {
+                                    _isFollowing.value = refreshedShop.isFollowing!;
+                                  }
+                                }
+                              }
+                            },
+                          );
+                        }),
                       ),
                     Positioned(
                       left: 18,
@@ -389,133 +484,11 @@ class _ShopDetailState extends State<ShopDetail> {
                         ),
                       ),
                       SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.play_circle_outline, color: btnTxtColor.value),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Center(
-                                child: Text(
-                                  'TT',
-                                  style: TextStyle(color: btnTxtColor.value, fontWeight: FontWeight.bold, fontSize: 14),
-                                ),
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.camera_alt, color: btnTxtColor.value),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.facebook, color: btnTxtColor.value),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                            child: Container(
-                              height: 44,
-                              width: 44,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                              child: Icon(Icons.chat_bubble_outline, color: btnTxtColor.value, size: 20),
-                            ),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 16),
-                      Container(
-                        height: 70,
-                        width: Get.width,
-                        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 15),
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                children: [
-                                  Text(
-                                    "Total Sales",
-                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                  ),
-                                  Text(
-                                    "637k",
-                                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 5.0),
-                              child: VerticalDivider(width: 2, color: grey1.value),
-                            ),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                children: [
-                                  Text(
-                                    "Reviews",
-                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                  ),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.star, color: yellowColor.value, size: 14),
-                                      SizedBox(width: 5),
-                                      Text(
-                                        "4.7 - 200k",
-                                        style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 5.0),
-                              child: VerticalDivider(width: 2, color: grey1.value),
-                            ),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                children: [
-                                  Text(
-                                    "Created By",
-                                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                  ),
-                                  Text(
-                                    "Jonathon Clark",
-                                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Shop Details Section
+                      // _buildShopDetailsSection(),
+                      // SizedBox(height: 16),
+                      // Shop Sales/Reviews/Created By Section
+                      _buildShopInfoSection(),
                       SizedBox(height: 16),
                       // if (widget.shop.description != null && widget.shop.description!.length > 100) ...[
                       //   SizedBox(height: 16),
@@ -532,140 +505,8 @@ class _ShopDetailState extends State<ShopDetail> {
                       //   ),
                       //   SizedBox(height: 16),
                       // ],
-                      Container(
-                        height: 136,
-                        width: Get.width,
-                        padding: EdgeInsets.all(8),
-                        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                        children: [
-                                          Text(
-                                            "Items",
-                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                          ),
-                                          Text(
-                                            "124",
-                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 15.0),
-                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
-                                  ),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                        children: [
-                                          Text(
-                                            "Last Update",
-                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                          ),
-                                          Text(
-                                            "Aug, 2020",
-                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 15.0),
-                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
-                                  ),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                        children: [
-                                          Text(
-                                            "Creator Earnings",
-                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                          ),
-                                          Text(
-                                            "6%",
-                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Divider(height: 1, color: primaryColorOpacity.value),
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Container(
-                                    width: 80,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                        children: [
-                                          Text(
-                                            "Chain",
-                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                          ),
-                                          Text(
-                                            "Ethereum",
-                                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(vertical: 15.0),
-                                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
-                                  ),
-                                  Expanded(
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                                        children: [
-                                          Text(
-                                            "Categories",
-                                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                                            child: Text(
-                                              "Reading, Downloadable, Audios, Videos",
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                      // Shop Stats Section
+                      _buildShopStatsSection(),
                       if (widget.isOwner) ...[
                         SizedBox(height: 24),
                         GestureDetector(
@@ -708,9 +549,19 @@ class _ShopDetailState extends State<ShopDetail> {
                         ),
                       ],
 
-                      // Products Section
-                      SizedBox(height: 32),
-                      _buildProductsSection(),
+                      SizedBox(height: 24),
+                      // If owner: Show custom tab bar with Products (count) and Followers
+                      // If not owner: Show simple row with Products (count) and products grid
+                      if (_isOwnerShop()) ...[
+                        // Custom Tab Bar for owner
+                        _buildCustomTabBar(),
+                        SizedBox(height: 24),
+                        // Custom Tab Content for owner
+                        _buildCustomTabContent(),
+                      ] else ...[
+                        // Simple row with Products (count) for non-owner - no TabBar
+                        _buildProductsSection(showHeader: true), // Show header text for non-owner
+                      ],
                       SizedBox(height: 24),
                     ],
                   ),
@@ -724,18 +575,20 @@ class _ShopDetailState extends State<ShopDetail> {
   }
 
   /// Build products section
-  Widget _buildProductsSection() {
+  Widget _buildProductsSection({bool showHeader = true}) {
     final isOwner = _isOwnerShop();
     return Obx(() {
       if (shopController.isLoadingProducts.value) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Products',
-              style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-            ),
-            SizedBox(height: 16),
+            if (showHeader) ...[
+              Text(
+                'Products',
+                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+              ),
+              SizedBox(height: 16),
+            ],
             GridView.builder(
               padding: EdgeInsets.symmetric(),
               shrinkWrap: true,
@@ -778,11 +631,13 @@ class _ShopDetailState extends State<ShopDetail> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Products',
-              style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-            ),
-            SizedBox(height: 16),
+            if (showHeader) ...[
+              Text(
+                'Products',
+                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+              ),
+              SizedBox(height: 16),
+            ],
             Container(
               padding: EdgeInsets.all(32),
               decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.3), borderRadius: BorderRadius.circular(12)),
@@ -812,20 +667,22 @@ class _ShopDetailState extends State<ShopDetail> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Products',
-                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-              ),
-              Text(
-                '${shopController.shopProducts.length} items',
-                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
-              ),
-            ],
-          ),
-          SizedBox(height: 16),
+          if (showHeader) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  'Products',
+                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+                ),
+                Text(
+                  '${shopController.shopProducts.length} items',
+                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
+                ),
+              ],
+            ),
+            SizedBox(height: 16),
+          ],
           // Calculate grid height based on number of items
           GridView.builder(
             shrinkWrap: true,
@@ -999,6 +856,674 @@ class _ShopDetailState extends State<ShopDetail> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Build shop details section
+  Widget _buildShopDetailsSection() {
+    return Obx(() {
+      // Get category name
+      String categoryName = 'N/A';
+      if (widget.shop.categoryId != null) {
+        final category = shopController.shopCategories.firstWhereOrNull((cat) => cat.id == widget.shop.categoryId);
+        categoryName = category?.name ?? 'N/A';
+      }
+
+      // Get followers count
+      final followersCount = widget.shop.followers?.length ?? 0;
+
+      // Get shop creation date
+      String createdDate = 'N/A';
+      if (widget.shop.createdAt != null) {
+        final date = widget.shop.createdAt!;
+        createdDate = '${_getMonthName(date.month)} ${date.year}';
+      }
+
+      return Container(
+        padding: EdgeInsets.all(16),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value.withOpacity(0.5)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Category
+            if (categoryName != 'N/A') ...[
+              Row(
+                children: [
+                  Icon(Icons.category_outlined, size: 18, color: grey2.value),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Category',
+                          style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          categoryName,
+                          style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: 16),
+            ],
+            // Followers and Following
+            Row(
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      Icon(Icons.people_outline, size: 18, color: grey2.value),
+                      SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Followers',
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          SizedBox(height: 4),
+                          Text(
+                            followersCount.toString(),
+                            style: TextStyle(fontSize: 16, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.shop.createdAt != null) ...[
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Icon(Icons.calendar_today_outlined, size: 18, color: grey2.value),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Created',
+                                style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                              ),
+                              SizedBox(height: 4),
+                              Text(
+                                createdDate,
+                                style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            // Description if available
+            if (widget.shop.description != null && widget.shop.description!.isNotEmpty) ...[
+              SizedBox(height: 16),
+              Divider(height: 1, color: primaryColorOpacity.value),
+              SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.description_outlined, size: 18, color: grey2.value),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Description',
+                          style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          widget.shop.description!,
+                          style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    });
+  }
+
+  /// Build shop info section (Total Sales, Reviews, Created By)
+  Widget _buildShopInfoSection() {
+    return Obx(() {
+      // Get owner name - try to get from current shop or fetch from auth controller
+      String ownerName = 'N/A';
+
+      // Try to get owner info from shop's user object if populated
+      // For now, we'll use a placeholder or fetch from API if needed
+      // You may need to add user object to ShopModel if backend sends it
+
+      // Get rating and reviews count (if available in shop model)
+      // For now using placeholder values - you can add these fields to ShopModel
+      final rating = 4.7; // widget.shop.rating ?? 0.0;
+      final reviewsCount = 200; // widget.shop.reviews?.length ?? 0;
+      final totalSales = '0'; // Placeholder - calculate from orders if available
+
+      // Try to get owner name from current user if it's their shop
+      if (_isOwnerShop()) {
+        final currentUser = authController.currentUser.value;
+        ownerName = currentUser?.fullName ?? 'N/A';
+      } else {
+        // For non-owner shops, we'd need to fetch owner info from API
+        // For now, using placeholder
+        ownerName = 'Shop Owner';
+      }
+
+      return Container(
+        height: 70,
+        width: Get.width,
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: 15),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Text(
+                    "Total Sales",
+                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                  ),
+                  Text(
+                    totalSales,
+                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5.0),
+              child: VerticalDivider(width: 2, color: grey1.value),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Text(
+                    "Reviews",
+                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                  ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.star, color: yellowColor.value, size: 14),
+                      SizedBox(width: 5),
+                      Text(
+                        rating > 0 ? "$rating - ${reviewsCount}k" : "No reviews",
+                        style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5.0),
+              child: VerticalDivider(width: 2, color: grey1.value),
+            ),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  Text(
+                    "Created By",
+                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                  ),
+                  Text(
+                    ownerName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// Build custom tab bar
+  Widget _buildCustomTabBar() {
+    return Container(
+      color: background.value,
+      child: Obx(
+        () => Row(
+          children: [
+            Expanded(
+              child: GestureDetector(
+                onTap: () => _selectedTabIndex.value = 0,
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: _selectedTabIndex.value == 0 ? primaryColor.value : Colors.transparent, width: 2)),
+                  ),
+                  child: Center(
+                    child: Text(
+                      "Products (${shopController.shopProducts.length} items)",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: _selectedTabIndex.value == 0 ? FontWeight.w600 : FontWeight.w400,
+                        color: _selectedTabIndex.value == 0 ? primaryColor.value : grey2.value,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Expanded(
+              child: GestureDetector(
+                onTap: () => _selectedTabIndex.value = 1,
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  decoration: BoxDecoration(
+                    border: Border(bottom: BorderSide(color: _selectedTabIndex.value == 1 ? primaryColor.value : Colors.transparent, width: 2)),
+                  ),
+                  child: Center(
+                    child: Text(
+                      "Followers",
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: _selectedTabIndex.value == 1 ? FontWeight.w600 : FontWeight.w400,
+                        color: _selectedTabIndex.value == 1 ? primaryColor.value : grey2.value,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Build custom tab content
+  Widget _buildCustomTabContent() {
+    return Obx(() {
+      return SizedBox(
+        // height: Get.height * 0.5,
+        child: _selectedTabIndex.value == 0
+            ? _buildProductsSection(showHeader: false) // Hide header text for owner
+            : _buildFollowersSection(),
+      );
+    });
+  }
+
+  /// Build shop stats section
+  Widget _buildShopStatsSection() {
+    return Obx(() {
+      // Get actual items count
+      final itemsCount = shopController.shopProducts.length;
+
+      // Get last update date
+      String lastUpdate = 'N/A';
+      if (widget.shop.updatedAt != null) {
+        final date = widget.shop.updatedAt!;
+        lastUpdate = '${_getMonthName(date.month)} ${date.year}';
+      }
+
+      // Get category name
+      String categoryName = 'N/A';
+      if (widget.shop.categoryId != null) {
+        final category = shopController.shopCategories.firstWhereOrNull((cat) => cat.id == widget.shop.categoryId);
+        categoryName = category?.name ?? 'N/A';
+      }
+
+      // Get village name
+      String villageName = 'N/A';
+      if (widget.shop.villageId != null) {
+        final village = shopController.villages.firstWhereOrNull((v) => v.id == widget.shop.villageId);
+        villageName = village?.name ?? 'N/A';
+      }
+
+      // Get followers count
+      final followersCount = widget.shop.followers?.length ?? 0;
+
+      return Container(
+        height: 130,
+        width: Get.width,
+        padding: EdgeInsets.all(8),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: borderColor.value),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            "Items",
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          Text(
+                            itemsCount.toString(),
+                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            "Followers",
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          Text(
+                            followersCount.toString(),
+                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            "Last Update",
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          Text(
+                            lastUpdate,
+                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: primaryColorOpacity.value),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            "Category",
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Text(
+                              categoryName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 15.0),
+                    child: VerticalDivider(width: 1, color: primaryColorOpacity.value),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          Text(
+                            "Place",
+                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                            child: Text(
+                              villageName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  /// Get month name from month number
+  String _getMonthName(int month) {
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return months[month - 1];
+  }
+
+  /// Build followers section (shop owner only)
+  Widget _buildFollowersSection() {
+    return Obx(() {
+      if (shopController.isLoadingFollowers.value) {
+        return Center(child: CircularProgressIndicator(color: primaryColor.value));
+      }
+
+      if (shopController.shopFollowers.isEmpty) {
+        return Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.people_outline, size: 64, color: grey2.value),
+              SizedBox(height: 16),
+              Text(
+                'No Followers Yet',
+                style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+              ),
+              SizedBox(height: 8),
+              Text(
+                'Your shop doesn\'t have any followers yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+              ),
+            ],
+          ),
+        );
+      }
+
+      return ListView.builder(
+        shrinkWrap: true,
+        padding: EdgeInsets.symmetric(horizontal: 0),
+        itemCount: shopController.shopFollowers.length,
+        itemBuilder: (context, index) {
+          final follower = shopController.shopFollowers[index];
+          final followerId = follower['_id'] ?? follower['id'] ?? '';
+          final followerName = follower['fullName'] ?? 'Unknown User';
+          final followerEmail = follower['email'] ?? '';
+          final followerPic = follower['profilePic'] ?? '';
+
+          return Container(
+            margin: EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.all(12),
+            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 24,
+                  backgroundImage: followerPic.isNotEmpty ? NetworkImage(followerPic) : null,
+                  child: followerPic.isEmpty ? Icon(Icons.person, color: grey2.value) : null,
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        followerName,
+                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      ),
+                      if (followerEmail.isNotEmpty)
+                        Text(
+                          followerEmail,
+                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    });
+  }
+}
+
+/// Animated Follow Button Widget
+class _AnimatedFollowButton extends StatefulWidget {
+  final bool isFollowing;
+  final VoidCallback onTap;
+
+  const _AnimatedFollowButton({super.key, required this.isFollowing, required this.onTap});
+
+  @override
+  State<_AnimatedFollowButton> createState() => _AnimatedFollowButtonState();
+}
+
+class _AnimatedFollowButtonState extends State<_AnimatedFollowButton> with SingleTickerProviderStateMixin {
+  late AnimationController _scaleController;
+  late Animation<double> _scaleAnimation;
+  bool _wasFollowing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wasFollowing = widget.isFollowing;
+    _scaleController = AnimationController(duration: const Duration(milliseconds: 150), vsync: this);
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut));
+  }
+
+  @override
+  void didUpdateWidget(_AnimatedFollowButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isFollowing != widget.isFollowing) {
+      _wasFollowing = oldWidget.isFollowing;
+      // Force rebuild when follow status changes
+      setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _scaleController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Use widget.isFollowing directly - it's the source of truth
+    final isFollowing = widget.isFollowing;
+    final showCheckIcon = isFollowing;
+    final justChanged = _wasFollowing != isFollowing;
+
+    return GestureDetector(
+      onTapDown: (_) => _scaleController.forward(),
+      onTapUp: (_) {
+        _scaleController.reverse();
+        widget.onTap();
+      },
+      onTapCancel: () => _scaleController.reverse(),
+      child: ScaleTransition(
+        scale: _scaleAnimation,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+          height: 36,
+          width: 101,
+          decoration: BoxDecoration(
+            color: isFollowing ? Colors.grey.shade600 : primaryColor.value,
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: isFollowing ? [] : [BoxShadow(color: primaryColor.value.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Center(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) {
+                    return ScaleTransition(
+                      scale: animation,
+                      child: FadeTransition(opacity: animation, child: child),
+                    );
+                  },
+                  child: showCheckIcon ? Icon(Icons.check, key: const ValueKey('check'), size: 16, color: btnTxtColor.value) : const SizedBox.shrink(key: ValueKey('empty')),
+                ),
+                if (showCheckIcon) const SizedBox(width: 4),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) {
+                    return FadeTransition(opacity: animation, child: child);
+                  },
+                  child: Text(
+                    isFollowing ? "Following" : "Follow Shop",
+                    key: ValueKey(isFollowing),
+                    style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ).animate().shimmer(duration: justChanged ? 500.ms : 0.ms, delay: 0.ms, color: Colors.white.withOpacity(0.3)),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../Models/Shop/shop_model.dart';
@@ -463,6 +464,146 @@ class ShopController extends GetxController {
       );
     } finally {
       isLoadingProducts.value = false;
+    }
+  }
+
+  /// Toggle follow/unfollow shop
+  Future<bool> toggleFollowShop(String shopId) async {
+    try {
+      print('🔄 Toggling follow for shop: $shopId');
+
+      final result = await _shopApiService.toggleFollowShop(shopId);
+
+      if (result != null) {
+        // Get isFollowing from result (at top level)
+        final isFollowing = result['isFollowing'] ?? false;
+
+        // Get shop data - may be in result['shop'] or result itself
+        Map<String, dynamic>? shopData;
+        if (result['shop'] != null) {
+          shopData = result['shop'] is Map<String, dynamic> ? Map<String, dynamic>.from(result['shop'] as Map<String, dynamic>) : null;
+        } else {
+          shopData = Map<String, dynamic>.from(result);
+        }
+
+        if (shopData != null) {
+          // Ensure isFollowing is in the shop data before parsing
+          shopData['isFollowing'] = isFollowing;
+
+          print('📦 Shop data before parsing: ${shopData.keys.toList()}');
+          print('📦 isFollowing value: $isFollowing');
+
+          final updatedShop = ShopModel.fromJson(shopData);
+
+          // Double-check isFollowing is set
+          updatedShop.isFollowing = isFollowing;
+
+          print('✅ Parsed shop isFollowing: ${updatedShop.isFollowing}');
+
+          // Update shop in allShops list
+          final index = allShops.indexWhere((s) => s.id == shopId);
+          if (index != -1) {
+            allShops[index] = updatedShop;
+            print('✅ Updated shop in allShops list at index $index');
+          } else {
+            // Shop not in allShops, add it if needed
+            print('⚠️ Shop not found in allShops, adding it');
+            allShops.add(updatedShop);
+          }
+
+          // Update shop in myShops list if it exists there
+          final myShopIndex = myShops.indexWhere((s) => s.id == shopId);
+          if (myShopIndex != -1) {
+            myShops[myShopIndex] = updatedShop;
+            print('✅ Updated shop in myShops list at index $myShopIndex');
+          }
+
+          // Force update by reassigning the list (triggers Obx)
+          allShops.refresh();
+          myShops.refresh();
+
+          print('✅ Shop follow toggled: isFollowing=$isFollowing');
+          return true;
+        }
+      }
+
+      return false;
+    } catch (e) {
+      print('❌ Error toggling follow shop: $e');
+      Get.snackbar(
+        'Error',
+        'Failed to follow/unfollow shop. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+      return false;
+    }
+  }
+
+  /// Get shop by ID (with updated follow status)
+  Future<ShopModel?> getShopById(String shopId) async {
+    try {
+      // Get current user ID for follow status
+      final authController = Get.find<AuthController>();
+      final userId = authController.currentUser.value?.id;
+
+      final shop = await _shopApiService.getShopById(shopId, userId: userId);
+      if (shop != null) {
+        // Update shop in allShops list if it exists
+        final index = allShops.indexWhere((s) => s.id == shopId);
+        if (index != -1) {
+          allShops[index] = shop;
+        } else {
+          allShops.add(shop);
+        }
+
+        // Update shop in myShops list if it exists
+        final myShopIndex = myShops.indexWhere((s) => s.id == shopId);
+        if (myShopIndex != -1) {
+          myShops[myShopIndex] = shop;
+        }
+      }
+      return shop;
+    } catch (e) {
+      print('❌ Error fetching shop by ID: $e');
+      return null;
+    }
+  }
+
+  /// Get shop followers (shop owner only)
+  final RxList<Map<String, dynamic>> shopFollowers = <Map<String, dynamic>>[].obs;
+  final RxBool isLoadingFollowers = false.obs;
+
+  Future<void> fetchShopFollowers(String shopId) async {
+    try {
+      isLoadingFollowers.value = true;
+      print('👥 Fetching followers for shop: $shopId');
+
+      final result = await _shopApiService.getShopFollowers(shopId);
+
+      if (result != null && result['followers'] != null) {
+        final followers = result['followers'] as List;
+        shopFollowers.value = followers.map((f) => f is Map<String, dynamic> ? f : {'id': f.toString()}).toList();
+        print('✅ Loaded ${shopFollowers.length} followers');
+      } else {
+        shopFollowers.value = [];
+        print('ℹ️ No followers found');
+      }
+    } catch (e) {
+      print('❌ Error fetching shop followers: $e');
+      shopFollowers.value = [];
+      Get.snackbar(
+        'Error',
+        'Failed to load followers. Please try again.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
+    } finally {
+      isLoadingFollowers.value = false;
     }
   }
 

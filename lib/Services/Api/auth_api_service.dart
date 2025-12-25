@@ -141,23 +141,49 @@ class AuthApiService {
     Map<String, dynamic>? deviceInfo,
   }) async {
     print('🔵 SIMPLE LOGIN API CALLED');
-    print('Email: $email');
-    print('Device info received: ${deviceInfo != null ? "YES" : "NO"}');
+    print('📧 Email parameter: $email');
+    print('🔑 Password parameter: ${password.isNotEmpty ? "***" : "EMPTY"}');
+    print('📱 Device info received: ${deviceInfo != null ? "YES" : "NO"}');
     
+    // Validate email and password are provided
+    if (email.isEmpty) {
+      print('❌ ERROR: Email is empty!');
+      return {
+        'status': 'ERROR',
+        'message': 'Email is required',
+      };
+    }
+    
+    if (password.isEmpty) {
+      print('❌ ERROR: Password is empty!');
+      return {
+        'status': 'ERROR',
+        'message': 'Password is required',
+      };
+    }
+    
+    // Create data map with email and password first
     Map<String, dynamic> data = {
-      "email": email, 
+      "email": email.trim(), 
       "password": password,
     };
 
-    // Add device info if provided
+    // Add device info if provided (but don't overwrite email/password)
     if (deviceInfo != null) {
       print('📱 Device info being sent: $deviceInfo');
-      data.addAll(deviceInfo);
+      // Remove any conflicting keys from deviceInfo before merging
+      final safeDeviceInfo = Map<String, dynamic>.from(deviceInfo);
+      safeDeviceInfo.remove('email');
+      safeDeviceInfo.remove('password');
+      data.addAll(safeDeviceInfo);
     } else {
       print('⚠️ No device info to send');
     }
 
-    print("Login data keys: ${data.keys.toList()}");
+    print("📦 Login data keys: ${data.keys.toList()}");
+    print("📦 Login data email value: ${data['email']}");
+    print("📦 Login data password present: ${data['password'] != null}");
+    print("📦 Full login data: $data");
 
     try {
       final value = await DataService()

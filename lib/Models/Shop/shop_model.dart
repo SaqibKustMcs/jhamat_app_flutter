@@ -10,6 +10,8 @@ class ShopModel {
   String? ownerId;
   bool? isVerified;
   String? status;
+  List<String>? followers;
+  bool? isFollowing;
   DateTime? createdAt;
   DateTime? updatedAt;
 
@@ -24,12 +26,30 @@ class ShopModel {
     this.ownerId,
     this.isVerified,
     this.status,
+    this.followers,
+    this.isFollowing,
     this.createdAt,
     this.updatedAt,
   });
 
   /// Convert JSON to ShopModel
   factory ShopModel.fromJson(Map<String, dynamic> json) {
+    // Handle followers - can be array of strings (IDs) or array of objects (populated users)
+    List<String>? followersList;
+    if (json['followers'] != null && json['followers'] is List) {
+      final followers = json['followers'] as List;
+      followersList = followers.map((follower) {
+        if (follower is String) {
+          // Already an ID string
+          return follower;
+        } else if (follower is Map<String, dynamic>) {
+          // Populated user object - extract the ID
+          return follower['_id'] ?? follower['id'] ?? '';
+        }
+        return '';
+      }).where((id) => id.isNotEmpty).cast<String>().toList();
+    }
+
     return ShopModel(
       id: json['_id'] ?? json['id'],
       shopName: json['shopName'],
@@ -43,6 +63,8 @@ class ShopModel {
       ownerId: json['ownerId'],
       isVerified: json['isVerified'],
       status: json['status'],
+      followers: followersList?.isNotEmpty == true ? followersList : null,
+      isFollowing: json['isFollowing'] ?? false,
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,
     );
@@ -71,6 +93,8 @@ class ShopModel {
       'ownerId': ownerId,
       'isVerified': isVerified,
       'status': status,
+      'followers': followers,
+      'isFollowing': isFollowing,
       'createdAt': createdAt?.toIso8601String(),
       'updatedAt': updatedAt?.toIso8601String(),
     };
