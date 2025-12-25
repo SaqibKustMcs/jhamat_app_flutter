@@ -826,7 +826,7 @@ class _ShopDetailState extends State<ShopDetail> {
             padding: EdgeInsets.zero,
             shrinkWrap: true,
             physics: NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.68),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisExtent: 200, crossAxisSpacing: 9, mainAxisSpacing: 9),
             itemCount: shopController.shopProducts.length,
             itemBuilder: (context, index) {
               final product = shopController.shopProducts[index];
@@ -836,6 +836,20 @@ class _ShopDetailState extends State<ShopDetail> {
         ],
       );
     });
+  }
+
+  /// Check if current user is the shop owner
+  bool _isOwnerShop() {
+    // Check using isOwner parameter
+    if (widget.isOwner) return true;
+
+    // Also check by comparing user IDs
+    final currentUser = authController.currentUser.value;
+    if (currentUser?.id != null && widget.shop.ownerId != null) {
+      return currentUser!.id == widget.shop.ownerId;
+    }
+
+    return false;
   }
 
   /// Build product card (same style as home page)
@@ -858,6 +872,7 @@ class _ShopDetailState extends State<ShopDetail> {
                 height: 112.5,
                 width: double.infinity,
                 decoration: BoxDecoration(
+                  color: primaryColor.value,
                   borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
                 ),
                 child: ClipRRect(
@@ -944,9 +959,9 @@ class _ShopDetailState extends State<ShopDetail> {
                     ],
                   ],
                 ),
-                SizedBox(height: 11),
-                // Animated Add to Cart Button
-                AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
+                _isOwnerShop() ? SizedBox() : SizedBox(height: 11),
+                // Animated Add to Cart Button (only show if not owner's shop)
+                _isOwnerShop() ? SizedBox() : AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
               ],
             ),
           ),
