@@ -2,10 +2,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
 import '../../../Models/Shop/shop_model.dart';
 import '../../../Models/Category/category_model.dart';
+import '../../../Models/Product/product_model.dart';
 import '../../../Services/Api/category_api_service.dart';
 import '../../Widgets/customButton/custombutton.dart';
 import '../../Widgets/inputFields.dart';
@@ -13,8 +15,9 @@ import '../../Widgets/imagePickerActionSheet.dart';
 
 class AddProduct extends StatefulWidget {
   final ShopModel shop;
+  final ProductModel? product; // Optional product for edit mode
 
-  const AddProduct({super.key, required this.shop});
+  const AddProduct({super.key, required this.shop, this.product});
 
   @override
   State<AddProduct> createState() => _AddProductState();
@@ -36,15 +39,17 @@ class _AddProductState extends State<AddProduct> {
   final sizeController = TextEditingController();
   final materialController = TextEditingController();
 
-  // Image files
+  // Image files (for new images)
   final List<File> productImages = [];
+  // Existing image URLs (for edit mode)
+  final List<String> existingImageUrls = [];
 
   // Categories
   List<CategoryModel> shopCategories = [];
   List<CategoryModel> productCategories = [];
   CategoryModel? selectedShopCategory;
   CategoryModel? selectedProductCategory;
-  
+
   bool isLoadingCategories = true;
 
   // Dropdown values
@@ -56,6 +61,44 @@ class _AddProductState extends State<AddProduct> {
   void initState() {
     super.initState();
     _loadCategories();
+    // Auto-fill fields if editing a product
+    if (widget.product != null) {
+      _fillProductData();
+    }
+  }
+
+  void _fillProductData() {
+    final product = widget.product!;
+
+    // Fill text controllers
+    nameController.text = product.name ?? '';
+    descriptionController.text = product.description ?? '';
+    priceController.text = product.price?.toString() ?? '';
+    discountPriceController.text = product.discountPrice?.toString() ?? '';
+    stockController.text = product.stock?.toString() ?? '';
+    skuController.text = product.sku ?? '';
+    brandController.text = product.brand ?? '';
+    colorController.text = product.color ?? '';
+    sizeController.text = product.size ?? '';
+    materialController.text = product.material ?? '';
+
+    // Set dropdown values
+    setState(() {
+      selectedCondition = product.condition ?? 'NEW';
+      selectedStatus = product.status ?? 'ACTIVE';
+      isFeatured = product.isFeatured ?? false;
+
+      // Store existing image URLs for display
+      if (product.images != null && product.images!.isNotEmpty) {
+        existingImageUrls.addAll(product.images!);
+      }
+    });
+  }
+
+  void _removeExistingImage(int index) {
+    setState(() {
+      existingImageUrls.removeAt(index);
+    });
   }
 
   Future<void> _loadCategories() async {
@@ -69,17 +112,22 @@ class _AddProductState extends State<AddProduct> {
 
       setState(() {
         shopCategories = shopCats;
-        
-        // Pre-select the shop's category if available
-        if (widget.shop.categoryId != null && shopCategories.isNotEmpty) {
+
+        // Pre-select categories based on product or shop
+        if (widget.product != null && widget.product!.shopCategoryId != null) {
+          // If editing, use product's shop category
+          selectedShopCategory = shopCategories.firstWhereOrNull((cat) => cat.id == widget.product!.shopCategoryId);
+          if (selectedShopCategory != null) {
+            _loadProductCategories(selectedShopCategory!.id!);
+          }
+        } else if (widget.shop.categoryId != null && shopCategories.isNotEmpty) {
+          // Otherwise, use shop's category
           selectedShopCategory = shopCategories.firstWhereOrNull((cat) => cat.id == widget.shop.categoryId);
-          
-          // Load product categories for pre-selected shop category
           if (selectedShopCategory != null) {
             _loadProductCategories(selectedShopCategory!.id!);
           }
         }
-        
+
         isLoadingCategories = false;
       });
 
@@ -95,16 +143,19 @@ class _AddProductState extends State<AddProduct> {
   Future<void> _loadProductCategories(String shopCategoryId) async {
     try {
       print('📦 Loading product categories for shop category: $shopCategoryId');
-      
+
       // Fetch product categories for the selected shop category
-      final prodCats = await categoryApiService.getAllCategories(
-        type: 'PRODUCT_CATEGORY',
-        shopCategoryId: shopCategoryId,
-      );
+      final prodCats = await categoryApiService.getAllCategories(type: 'PRODUCT_CATEGORY', shopCategoryId: shopCategoryId);
 
       setState(() {
         productCategories = prodCats;
-        selectedProductCategory = null; // Reset selection when shop category changes
+
+        // Pre-select product category if editing and shop category matches
+        if (widget.product != null && widget.product!.productCategoryId != null && widget.product!.shopCategoryId == shopCategoryId) {
+          selectedProductCategory = productCategories.firstWhereOrNull((cat) => cat.id == widget.product!.productCategoryId);
+        } else {
+          selectedProductCategory = null; // Reset selection when shop category changes
+        }
       });
 
       print('✅ Loaded ${productCategories.length} product categories');
@@ -133,7 +184,7 @@ class _AddProductState extends State<AddProduct> {
   }
 
   void _pickImage() {
-    if (productImages.length >= 5) {
+    if (existingImageUrls.length + productImages.length >= 5) {
       Get.snackbar('Limit Reached', 'You can only add up to 5 images', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.orange.shade400, colorText: Colors.white);
       return;
     }
@@ -176,7 +227,9 @@ class _AddProductState extends State<AddProduct> {
       return;
     }
 
-    if (productImages.isEmpty) {
+    // Only require images when creating new product, not when editing
+    final bool isEditMode = widget.product != null;
+    if (!isEditMode && productImages.isEmpty) {
       Get.snackbar('Validation Error', 'Please add at least one product image', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
@@ -206,34 +259,26 @@ class _AddProductState extends State<AddProduct> {
     // Parse optional fields
     final discountPrice = discountPriceController.text.trim().isNotEmpty ? double.tryParse(discountPriceController.text.trim()) : null;
 
-    // Call create product
-    final success = await shopController.createProduct(
-      context: context,
-      shopId: widget.shop.id!,
-      shopCategoryId: selectedShopCategory!.id!,
-      productCategoryId: selectedProductCategory!.id!,
-      name: nameController.text.trim(),
-      price: price,
-      stock: stock,
-      description: descriptionController.text.trim().isNotEmpty ? descriptionController.text.trim() : null,
-      discountPrice: discountPrice,
-      sku: skuController.text.trim().isNotEmpty ? skuController.text.trim() : null,
-      brand: brandController.text.trim().isNotEmpty ? brandController.text.trim() : null,
-      color: colorController.text.trim().isNotEmpty ? colorController.text.trim() : null,
-      size: sizeController.text.trim().isNotEmpty ? sizeController.text.trim() : null,
-      material: materialController.text.trim().isNotEmpty ? materialController.text.trim() : null,
-      condition: selectedCondition,
-      status: selectedStatus,
-      isFeatured: isFeatured,
-      imageFiles: productImages,
-    );
+    // final bool isEditMode = widget.product != null;
 
-    // If product created successfully, navigate back and show success toast
-    if (success) {
+    if (isEditMode) {
+      // Update existing product
+      await shopController.updateProduct(
+        productId: widget.product!.id!,
+        name: nameController.text.trim(),
+        description: descriptionController.text.trim().isNotEmpty ? descriptionController.text.trim() : null,
+        price: price,
+        discountPrice: discountPrice,
+        stock: stock,
+        status: selectedStatus,
+        isFeatured: isFeatured,
+      );
+
+      // If product updated successfully, navigate back and show success toast
       Get.back(); // Navigate back one screen
       Get.snackbar(
         'Success',
-        'Product created successfully!',
+        'Product updated successfully!',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.green.shade400,
         colorText: Colors.white,
@@ -241,11 +286,50 @@ class _AddProductState extends State<AddProduct> {
         duration: const Duration(seconds: 2),
         icon: Icon(Icons.check_circle, color: Colors.white),
       );
+    } else {
+      // Create new product
+      final success = await shopController.createProduct(
+        context: context,
+        shopId: widget.shop.id!,
+        shopCategoryId: selectedShopCategory!.id!,
+        productCategoryId: selectedProductCategory!.id!,
+        name: nameController.text.trim(),
+        price: price,
+        stock: stock,
+        description: descriptionController.text.trim().isNotEmpty ? descriptionController.text.trim() : null,
+        discountPrice: discountPrice,
+        sku: skuController.text.trim().isNotEmpty ? skuController.text.trim() : null,
+        brand: brandController.text.trim().isNotEmpty ? brandController.text.trim() : null,
+        color: colorController.text.trim().isNotEmpty ? colorController.text.trim() : null,
+        size: sizeController.text.trim().isNotEmpty ? sizeController.text.trim() : null,
+        material: materialController.text.trim().isNotEmpty ? materialController.text.trim() : null,
+        condition: selectedCondition,
+        status: selectedStatus,
+        isFeatured: isFeatured,
+        imageFiles: productImages,
+      );
+
+      // If product created successfully, navigate back and show success toast
+      if (success) {
+        Get.back(); // Navigate back one screen
+        Get.snackbar(
+          'Success',
+          'Product created successfully!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+          icon: Icon(Icons.check_circle, color: Colors.white),
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final bool isEditMode = widget.product != null;
+
     return Scaffold(
       backgroundColor: background.value,
       body: SafeArea(
@@ -267,7 +351,7 @@ class _AddProductState extends State<AddProduct> {
                     ),
                   ),
                   Text(
-                    "Add New Product",
+                    isEditMode ? "Update Product" : "Add New Product",
                     style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                   ),
                   SizedBox(width: 40),
@@ -298,7 +382,7 @@ class _AddProductState extends State<AddProduct> {
                                 padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
                                 child: Text(
-                                  "${productImages.length}/5",
+                                  "${existingImageUrls.length + productImages.length}/5",
                                   style: TextStyle(color: primaryColor.value, fontSize: 11, fontWeight: FontWeight.w600, fontFamily: 'sfpro'),
                                 ),
                               ),
@@ -311,7 +395,43 @@ class _AddProductState extends State<AddProduct> {
                             spacing: 10,
                             runSpacing: 10,
                             children: [
-                              // Existing images
+                              // Existing image URLs (from product being edited)
+                              ...existingImageUrls.asMap().entries.map((entry) {
+                                final index = entry.key;
+                                final imageUrl = entry.value;
+                                return Stack(
+                                  children: [
+                                    Container(
+                                      height: 100,
+                                      width: 100,
+                                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value),
+                                      child: ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: CachedNetworkImage(
+                                          imageUrl: imageUrl,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) => Center(child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value)),
+                                          errorWidget: (context, url, error) => Icon(Icons.error, color: Colors.red),
+                                        ),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 4,
+                                      right: 4,
+                                      child: InkWell(
+                                        onTap: () => _removeExistingImage(index),
+                                        child: Container(
+                                          height: 24,
+                                          width: 24,
+                                          decoration: BoxDecoration(color: Colors.red.shade400, shape: BoxShape.circle),
+                                          child: Icon(Icons.close, color: Colors.white, size: 16),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              }),
+                              // New image files (from file picker)
                               ...productImages.asMap().entries.map((entry) {
                                 final index = entry.key;
                                 final image = entry.value;
@@ -320,7 +440,11 @@ class _AddProductState extends State<AddProduct> {
                                     Container(
                                       height: 100,
                                       width: 100,
-                                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value, image: DecorationImage(image: FileImage(image), fit: BoxFit.cover)),
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(12),
+                                        color: lightGrey.value,
+                                        image: DecorationImage(image: FileImage(image), fit: BoxFit.cover),
+                                      ),
                                     ),
                                     Positioned(
                                       top: 4,
@@ -340,19 +464,26 @@ class _AddProductState extends State<AddProduct> {
                               }),
 
                               // Add image button
-                              if (productImages.length < 5)
+                              if (existingImageUrls.length + productImages.length < 5)
                                 InkWell(
                                   onTap: _pickImage,
                                   child: Container(
                                     height: 100,
                                     width: 100,
-                                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value, border: Border.all(color: primaryColor.value, width: 2)),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12),
+                                      color: lightGrey.value,
+                                      border: Border.all(color: primaryColor.value, width: 2),
+                                    ),
                                     child: Column(
                                       mainAxisAlignment: MainAxisAlignment.center,
                                       children: [
                                         Icon(Icons.add_photo_alternate, color: primaryColor.value, size: 32),
                                         SizedBox(height: 4),
-                                        Text('Add Image', style: TextStyle(color: primaryColor.value, fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w500)),
+                                        Text(
+                                          'Add Image',
+                                          style: TextStyle(color: primaryColor.value, fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w500),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -363,13 +494,19 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 24),
 
                           // Product Name
-                          Text("Product Name *", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Product Name *",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: nameController, hintText: "Enter product name"),
                           SizedBox(height: 20),
 
                           // Shop Category Dropdown
-                          Text("Shop Category *", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Shop Category *",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
@@ -378,18 +515,24 @@ class _AddProductState extends State<AddProduct> {
                               value: selectedShopCategory,
                               isExpanded: true,
                               underline: SizedBox(),
-                              hint: Text('Select shop category', style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: grey2.value)),
+                              hint: Text(
+                                'Select shop category',
+                                style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: grey2.value),
+                              ),
                               items: shopCategories.map((category) {
                                 return DropdownMenuItem<CategoryModel>(
                                   value: category,
-                                  child: Text(category.name ?? 'Unknown', style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value)),
+                                  child: Text(
+                                    category.name ?? 'Unknown',
+                                    style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value),
+                                  ),
                                 );
                               }).toList(),
                               onChanged: (value) {
                                 setState(() {
                                   selectedShopCategory = value;
                                 });
-                                
+
                                 // Load product categories for selected shop category
                                 if (value != null && value.id != null) {
                                   _loadProductCategories(value.id!);
@@ -400,7 +543,10 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 20),
 
                           // Product Category Dropdown
-                          Text("Product Category *", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Product Category *",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
@@ -410,38 +556,40 @@ class _AddProductState extends State<AddProduct> {
                               isExpanded: true,
                               underline: SizedBox(),
                               hint: Text(
-                                selectedShopCategory == null 
-                                  ? 'Select shop category first' 
-                                  : productCategories.isEmpty 
+                                selectedShopCategory == null
+                                    ? 'Select shop category first'
+                                    : productCategories.isEmpty
                                     ? 'No categories available'
                                     : 'Select product category',
-                                style: TextStyle(
-                                  fontFamily: 'Nunito Sans', 
-                                  fontSize: 14, 
-                                  color: selectedShopCategory == null ? Colors.orange : grey2.value,
-                                ),
+                                style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: selectedShopCategory == null ? Colors.orange : grey2.value),
                               ),
-                              items: productCategories.isEmpty 
-                                ? null 
-                                : productCategories.map((category) {
-                                    return DropdownMenuItem<CategoryModel>(
-                                      value: category,
-                                      child: Text(category.name ?? 'Unknown', style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value)),
-                                    );
-                                  }).toList(),
-                              onChanged: selectedShopCategory == null || productCategories.isEmpty 
-                                ? null 
-                                : (value) {
-                                    setState(() {
-                                      selectedProductCategory = value;
-                                    });
-                                  },
+                              items: productCategories.isEmpty
+                                  ? null
+                                  : productCategories.map((category) {
+                                      return DropdownMenuItem<CategoryModel>(
+                                        value: category,
+                                        child: Text(
+                                          category.name ?? 'Unknown',
+                                          style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value),
+                                        ),
+                                      );
+                                    }).toList(),
+                              onChanged: selectedShopCategory == null || productCategories.isEmpty
+                                  ? null
+                                  : (value) {
+                                      setState(() {
+                                        selectedProductCategory = value;
+                                      });
+                                    },
                             ),
                           ),
                           SizedBox(height: 20),
 
                           // Description
-                          Text("Description", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Description",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: descriptionController, hintText: "Enter product description"),
                           SizedBox(height: 20),
@@ -453,9 +601,19 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Price (PKR) *", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "Price (PKR) *",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
-                                    InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: priceController, hintText: "0.00", inputType: TextInputType.number),
+                                    InputFields(
+                                      headerText: '',
+                                      hasHeader: false,
+                                      onChange: (v) {},
+                                      textController: priceController,
+                                      hintText: "0.00",
+                                      inputType: TextInputType.number,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -464,9 +622,19 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Discount Price", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "Discount Price",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
-                                    InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: discountPriceController, hintText: "0.00", inputType: TextInputType.number),
+                                    InputFields(
+                                      headerText: '',
+                                      hasHeader: false,
+                                      onChange: (v) {},
+                                      textController: discountPriceController,
+                                      hintText: "0.00",
+                                      inputType: TextInputType.number,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -481,9 +649,19 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Stock Quantity *", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "Stock Quantity *",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
-                                    InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: stockController, hintText: "0", inputType: TextInputType.number),
+                                    InputFields(
+                                      headerText: '',
+                                      hasHeader: false,
+                                      onChange: (v) {},
+                                      textController: stockController,
+                                      hintText: "0",
+                                      inputType: TextInputType.number,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -492,7 +670,10 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("SKU", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "SKU",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
                                     InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: skuController, hintText: "SKU-001"),
                                   ],
@@ -503,7 +684,10 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 20),
 
                           // Brand
-                          Text("Brand", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Brand",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: brandController, hintText: "Enter brand name"),
                           SizedBox(height: 20),
@@ -515,7 +699,10 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Color", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "Color",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
                                     InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: colorController, hintText: "Red"),
                                   ],
@@ -526,7 +713,10 @@ class _AddProductState extends State<AddProduct> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("Size", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                                    Text(
+                                      "Size",
+                                      style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                                    ),
                                     SizedBox(height: 10),
                                     InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: sizeController, hintText: "M"),
                                   ],
@@ -537,13 +727,19 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 20),
 
                           // Material
-                          Text("Material", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Material",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           InputFields(headerText: '', hasHeader: false, onChange: (v) {}, textController: materialController, hintText: "Cotton"),
                           SizedBox(height: 20),
 
                           // Condition Dropdown
-                          Text("Condition", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Condition",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
@@ -553,7 +749,13 @@ class _AddProductState extends State<AddProduct> {
                               isExpanded: true,
                               underline: SizedBox(),
                               items: ['NEW', 'USED', 'REFURBISHED'].map((condition) {
-                                return DropdownMenuItem<String>(value: condition, child: Text(condition, style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value)));
+                                return DropdownMenuItem<String>(
+                                  value: condition,
+                                  child: Text(
+                                    condition,
+                                    style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value),
+                                  ),
+                                );
                               }).toList(),
                               onChanged: (value) {
                                 setState(() {
@@ -565,7 +767,10 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 20),
 
                           // Status Dropdown
-                          Text("Status", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                          Text(
+                            "Status",
+                            style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                          ),
                           SizedBox(height: 10),
                           Container(
                             decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
@@ -575,7 +780,13 @@ class _AddProductState extends State<AddProduct> {
                               isExpanded: true,
                               underline: SizedBox(),
                               items: ['ACTIVE', 'INACTIVE', 'OUT_OF_STOCK'].map((status) {
-                                return DropdownMenuItem<String>(value: status, child: Text(status.replaceAll('_', ' '), style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value)));
+                                return DropdownMenuItem<String>(
+                                  value: status,
+                                  child: Text(
+                                    status.replaceAll('_', ' '),
+                                    style: TextStyle(fontFamily: 'Nunito Sans', fontSize: 14, color: darkGrey.value),
+                                  ),
+                                );
                               }).toList(),
                               onChanged: (value) {
                                 setState(() {
@@ -590,7 +801,10 @@ class _AddProductState extends State<AddProduct> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text("Featured Product", style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro')),
+                              Text(
+                                "Featured Product",
+                                style: TextStyle(color: placeholderColor, fontSize: 14, fontWeight: FontWeight.w500, fontFamily: 'sfpro'),
+                              ),
                               Switch(
                                 value: isFeatured,
                                 onChanged: (value) {
@@ -605,7 +819,13 @@ class _AddProductState extends State<AddProduct> {
                           SizedBox(height: 32),
 
                           // Save Button
-                          Obx(() => CustomButton(title: shopController.isLoading.value ? "Creating..." : "Add Product", onTap: shopController.isLoading.value ? null : _saveProduct)),
+                          Obx(() {
+                            final bool isEditMode = widget.product != null;
+                            return CustomButton(
+                              title: shopController.isLoading.value ? (isEditMode ? "Updating..." : "Creating...") : (isEditMode ? "Update Product" : "Add Product"),
+                              onTap: shopController.isLoading.value ? null : _saveProduct,
+                            );
+                          }),
                           SizedBox(height: 32),
                         ],
                       ),

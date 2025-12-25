@@ -265,21 +265,23 @@ class _ShopDetailState extends State<ShopDetail> {
                         ],
                       ),
                     ),
-                    Positioned(
-                      right: 18,
-                      bottom: -18,
-                      child: Container(
-                        height: 36,
-                        width: 101,
-                        decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(8)),
-                        child: Center(
-                          child: Text(
-                            "Follow Shop",
-                            style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                    // Only show Follow Shop button if user is not the owner
+                    if (!_isOwnerShop())
+                      Positioned(
+                        right: 18,
+                        bottom: -18,
+                        child: Container(
+                          height: 36,
+                          width: 101,
+                          decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(8)),
+                          child: Center(
+                            child: Text(
+                              "Follow Shop",
+                              style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                            ),
                           ),
                         ),
                       ),
-                    ),
                     Positioned(
                       left: 18,
                       bottom: -40,
@@ -723,6 +725,7 @@ class _ShopDetailState extends State<ShopDetail> {
 
   /// Build products section
   Widget _buildProductsSection() {
+    final isOwner = _isOwnerShop();
     return Obx(() {
       if (shopController.isLoadingProducts.value) {
         return Column(
@@ -828,7 +831,7 @@ class _ShopDetailState extends State<ShopDetail> {
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             physics: NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 200, crossAxisSpacing: 9, mainAxisSpacing: 9),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: isOwner == false ? 225 : 180, crossAxisSpacing: 9, mainAxisSpacing: 9),
             itemCount: shopController.shopProducts.length,
             itemBuilder: (context, index) {
               final product = shopController.shopProducts[index];

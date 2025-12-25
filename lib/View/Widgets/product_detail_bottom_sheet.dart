@@ -404,7 +404,8 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
     final shop = shopController.allShops.firstWhereOrNull((s) => s.id == product.shopId) ?? shopController.myShops.firstWhereOrNull((s) => s.id == product.shopId);
 
     if (shop != null) {
-      Get.to(() => AddProduct(shop: shop));
+      // Navigate to AddProduct with product for edit mode
+      Get.to(() => AddProduct(shop: shop, product: product));
       widget.onProductUpdated?.call();
     } else {
       Get.snackbar('Error', 'Shop not found', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));

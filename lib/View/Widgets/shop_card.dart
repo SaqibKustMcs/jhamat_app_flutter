@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../Constants/colors.dart';
 import '../../Models/Shop/shop_model.dart';
 import '../Screens/ShopDetail/shopDetail.dart';
+import '../../Controllers/Auth/auth_controller.dart';
 
 class ShopCard extends StatelessWidget {
   final ShopModel shop;
@@ -16,12 +17,23 @@ class ShopCard extends StatelessWidget {
     this.height = 200,
   });
 
+  bool _isOwnerShop() {
+    final authController = Get.find<AuthController>();
+    final currentUser = authController.currentUser.value;
+    if (currentUser?.id != null && shop.ownerId != null) {
+      return currentUser!.id == shop.ownerId;
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: () {
-        // Navigate to shop detail page
-        Get.to(() => ShopDetail(shop: shop, isOwner: false));
+        // Check if current user is the shop owner
+        final isOwner = _isOwnerShop();
+        // Navigate to shop detail page with correct owner status
+        Get.to(() => ShopDetail(shop: shop, isOwner: isOwner));
       },
       child: Container(
         width: width,
