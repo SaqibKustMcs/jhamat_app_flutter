@@ -21,6 +21,7 @@ class CommunityController extends GetxController {
 
   // Observable variables
   final RxList<PostModel> posts = <PostModel>[].obs;
+  final RxList<PostModel> savedPosts = <PostModel>[].obs; // Separate list for saved posts
   final RxList<CommentModel> comments = <CommentModel>[].obs;
   final RxBool isLoading = false.obs;
   final RxBool isLoadingMore = false.obs;
@@ -30,6 +31,12 @@ class CommunityController extends GetxController {
   final RxInt currentPage = 1.obs;
   final RxBool hasMorePosts = true.obs;
   final RxString selectedPostId = ''.obs;
+  
+  // Saved posts specific variables
+  final RxBool isLoadingSavedPosts = false.obs;
+  final RxBool isLoadingMoreSavedPosts = false.obs;
+  final RxInt currentSavedPage = 1.obs;
+  final RxBool hasMoreSavedPosts = true.obs;
 
   // Post creation variables
   final Rx<PostType> selectedPostType = PostType.text.obs;
@@ -89,7 +96,13 @@ class CommunityController extends GetxController {
         isLoadingMore.value = true;
       }
 
-      final result = await _dataService.genericDioGetCall('/posts?page=${currentPage.value}&limit=10');
+      // Convert page to offset: page 1 = offset 0, page 2 = offset 10, etc.
+      final limit = 10;
+      final offset = (currentPage.value - 1) * limit;
+
+      print('📊 Request params: offset=$offset, limit=$limit');
+
+      final result = await _dataService.genericDioGetCall('/posts?offset=$offset&limit=$limit');
       print('✅ Posts API response received');
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
@@ -144,17 +157,34 @@ class CommunityController extends GetxController {
             .toList();
 
         if (refresh || currentPage.value == 1) {
+          // Replace all posts on refresh or first load
           posts.assignAll(newPosts);
+          print('✅ Replaced all posts. Total: ${posts.length}');
         } else {
-          posts.addAll(newPosts);
+          // Filter out duplicates before adding new posts
+          final existingPostIds = posts.map((p) => p.id).toSet();
+          final uniqueNewPosts = newPosts.where((post) => !existingPostIds.contains(post.id)).toList();
+
+          if (uniqueNewPosts.isNotEmpty) {
+            posts.addAll(uniqueNewPosts);
+            print('✅ Added ${uniqueNewPosts.length} new posts (filtered ${newPosts.length - uniqueNewPosts.length} duplicates). Total: ${posts.length}');
+          } else {
+            print('⚠️ All ${newPosts.length} posts were duplicates, skipping add');
+          }
         }
 
-        hasMorePosts.value = newPosts.length >= 10;
+        // Check if there are more posts to load
+        hasMorePosts.value = newPosts.length >= limit;
+
+        // Increment page only if we got posts
         if (newPosts.isNotEmpty) {
           currentPage.value++;
+        } else {
+          // No more posts, stop pagination
+          hasMorePosts.value = false;
         }
 
-        print('✅ Loaded ${newPosts.length} posts. Total: ${posts.length}');
+        print('✅ Loaded ${newPosts.length} posts. Total: ${posts.length}, Has more: ${hasMorePosts.value}');
       } else {
         print('⚠️ Failed to load posts: ${result?.statusCode}');
         Get.snackbar('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
@@ -813,6 +843,394 @@ class CommunityController extends GetxController {
       print('❌ Error sharing post: $e');
       // Only show error snackbar if there's an actual error
       Get.snackbar('Error', 'Failed to share post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+    }
+  }
+
+  /// Delete a post (only owner can delete)
+  Future<bool> deletePost(String postId) async {
+    try {
+      print('🗑️ Deleting post: $postId');
+
+      final result = await _dataService.genericDioDeleteCall('/posts/$postId');
+
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        print('✅ Post deleted successfully');
+
+        // Remove post from local list
+        posts.removeWhere((post) => post.id == postId);
+
+        Get.snackbar(
+          'Success',
+          'Post deleted successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: greenCardColor.value,
+          colorText: btnTxtColor.value,
+          duration: Duration(seconds: 2),
+        );
+
+        return true;
+      } else {
+        final errorMessage = result?.data?['message'] ?? 'Failed to delete post';
+        Get.snackbar('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        return false;
+      }
+    } catch (e) {
+      print('❌ Error deleting post: $e');
+      Get.snackbar('Error', 'Failed to delete post. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      return false;
+    }
+  }
+
+  /// Check if current user is the owner of a post
+  bool isPostOwner(PostModel post) {
+    return post.authorId == currentUserId.value;
+  }
+
+  /// Toggle save/unsave a post
+  Future<bool> toggleSavePost(String postId) async {
+    try {
+      print('💾 Toggling save for post: $postId');
+
+      final postIndex = posts.indexWhere((post) => post.id == postId);
+      if (postIndex == -1) {
+        print('⚠️ Post not found in local list');
+        return false;
+      }
+
+      final post = posts[postIndex];
+      final isCurrentlySaved = post.isSaved;
+
+      // Optimistic update
+      posts[postIndex] = post.copyWith(isSaved: !isCurrentlySaved);
+
+      final result = await _dataService.genericDioPostCall('/posts/$postId/save', data: {});
+
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        print('✅ Save toggled successfully on server');
+
+        // Update with actual data from server response
+        if (result.data != null) {
+          try {
+            final responseData = result.data is Map && result.data['data'] != null ? result.data['data'] : result.data;
+            final updatedPost = PostModel.fromJson(responseData);
+            posts[postIndex] = updatedPost;
+            print('✅ Post updated with server data: isSaved=${updatedPost.isSaved}');
+          } catch (e) {
+            print('⚠️ Error parsing server response: $e');
+            // Keep optimistic update
+          }
+        }
+
+        Get.snackbar(
+          'Success',
+          isCurrentlySaved ? 'Post unsaved' : 'Post saved',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: greenCardColor.value,
+          colorText: btnTxtColor.value,
+          duration: Duration(seconds: 2),
+        );
+
+        return true;
+      } else {
+        print('❌ Failed to toggle save on server: ${result?.statusCode}');
+        // Revert optimistic update
+        posts[postIndex] = post;
+        Get.snackbar(
+          'Error',
+          'Failed to save post. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
+          duration: Duration(seconds: 2),
+        );
+        return false;
+      }
+    } catch (e) {
+      print('❌ Error toggling save: $e');
+      // Try to revert if possible
+      final postIndex = posts.indexWhere((post) => post.id == postId);
+      if (postIndex != -1) {
+        final post = posts[postIndex];
+        posts[postIndex] = post.copyWith(isSaved: !post.isSaved); // Revert
+      }
+      Get.snackbar(
+        'Error',
+        'Network error. Please check your connection.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: errorTxtColor.value,
+        colorText: btnTxtColor.value,
+        duration: Duration(seconds: 2),
+      );
+      return false;
+    }
+  }
+
+  /// Load saved posts
+  Future<void> loadSavedPosts({bool refresh = false}) async {
+    try {
+      print('\n🔄 ========== LOADING SAVED POSTS ==========');
+
+      if (refresh) {
+        currentSavedPage.value = 1;
+        hasMoreSavedPosts.value = true;
+        isLoadingSavedPosts.value = true;
+      } else {
+        isLoadingMoreSavedPosts.value = true;
+      }
+
+      final limit = 10;
+      final offset = (currentSavedPage.value - 1) * limit;
+
+      print('📊 Saved posts request params: offset=$offset, limit=$limit');
+
+      final result = await _dataService.genericDioGetCall('/posts/saved?offset=$offset&limit=$limit');
+
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        List<dynamic> postsData = [];
+
+        if (result.data is Map<String, dynamic>) {
+          final responseModel = PostsResponseModel.fromJson(result.data as Map<String, dynamic>);
+          postsData = responseModel.data.posts;
+        } else if (result.data is Map<String, dynamic>) {
+          final responseData = result.data as Map<String, dynamic>;
+          if (responseData.containsKey('data') && responseData['data'] is Map<String, dynamic>) {
+            final data = responseData['data'] as Map<String, dynamic>;
+            postsData = data['posts'] ?? [];
+          } else if (responseData.containsKey('posts')) {
+            postsData = responseData['posts'] ?? [];
+          }
+        }
+
+        final List<PostModel> newPosts = postsData
+            .map((json) {
+              try {
+                return PostModel.fromJson(json as Map<String, dynamic>);
+              } catch (e) {
+                print('❌ Error parsing saved post: $e');
+                return null;
+              }
+            })
+            .where((post) => post != null && post.id != null)
+            .cast<PostModel>()
+            .toList();
+
+        if (refresh || currentSavedPage.value == 1) {
+          savedPosts.assignAll(newPosts);
+          print('✅ Replaced all saved posts. Total: ${savedPosts.length}');
+        } else {
+          final existingPostIds = savedPosts.map((p) => p.id).toSet();
+          final uniqueNewPosts = newPosts.where((post) => !existingPostIds.contains(post.id)).toList();
+          if (uniqueNewPosts.isNotEmpty) {
+            savedPosts.addAll(uniqueNewPosts);
+            print('✅ Added ${uniqueNewPosts.length} new saved posts (filtered ${newPosts.length - uniqueNewPosts.length} duplicates). Total: ${savedPosts.length}');
+          } else {
+            print('⚠️ All ${newPosts.length} saved posts were duplicates, skipping add');
+          }
+        }
+
+        hasMoreSavedPosts.value = newPosts.length >= limit;
+        if (newPosts.isNotEmpty) {
+          currentSavedPage.value++;
+        } else {
+          hasMoreSavedPosts.value = false;
+        }
+
+        print('✅ Loaded ${newPosts.length} saved posts. Total: ${savedPosts.length}');
+      } else {
+        print('⚠️ Failed to load saved posts: ${result?.statusCode}');
+        Get.snackbar('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      }
+    } catch (e) {
+      print('❌ Error loading saved posts: $e');
+      Get.snackbar('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+    } finally {
+      isLoadingSavedPosts.value = false;
+      isLoadingMoreSavedPosts.value = false;
+    }
+  }
+
+  /// Update a post (only owner can update)
+  Future<bool> updatePost({
+    required String postId,
+    required String content,
+    required PostType type,
+    List<String>? mediaUrls,
+    String? question,
+    List<String>? pollOptionsList,
+    BuildContext? context,
+  }) async {
+    try {
+      isCreatingPost.value = true;
+
+      // Upload new media files if we have locally stored files
+      String? uploadedMediaUrl;
+      if ((type == PostType.image || type == PostType.video) && selectedMediaFiles.isNotEmpty) {
+        if (context != null) {
+          print('📤 Uploading new media file for post update...');
+          try {
+            final file = selectedMediaFiles.first;
+            uploadedMediaUrl = await UploadMediaService().callUploadMedia(context, 'images', file);
+            print('✅ New media uploaded successfully: $uploadedMediaUrl');
+          } catch (e) {
+            print('❌ Error uploading new media: $e');
+            Get.snackbar(
+              'Error',
+              'Failed to upload new media. Please try again.',
+              snackPosition: SnackPosition.BOTTOM,
+              backgroundColor: errorTxtColor.value,
+              colorText: btnTxtColor.value,
+            );
+            return false;
+          }
+        }
+      }
+
+      // Ensure postId is valid
+      if (postId.isEmpty) {
+        Get.snackbar('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        return false;
+      }
+
+      final Map<String, dynamic> updateData = {
+        'id': postId, // Backend DTO requires id in request body (even though it's also in URL)
+      };
+
+      print('📝 Post ID being sent: $postId');
+
+      // Add text/content
+      if (content.isNotEmpty) {
+        updateData['text'] = content;
+      }
+
+      // Add media fields if we have new uploaded media or existing media URLs
+      // Priority: new uploaded media > passed mediaUrls > existing post media
+      String? finalMediaUrl = uploadedMediaUrl;
+
+      if (finalMediaUrl == null && mediaUrls != null && mediaUrls.isNotEmpty) {
+        finalMediaUrl = mediaUrls.first;
+      }
+
+      // Only include mediaUrl in update if we have a value (keeps existing if not provided)
+      if ((type == PostType.image || type == PostType.video) && finalMediaUrl != null) {
+        updateData['mediaUrl'] = finalMediaUrl;
+
+        // Set mediaType based on file extension or existing type
+        final urlLower = finalMediaUrl.toLowerCase();
+        if (urlLower.contains('.jpg') || urlLower.contains('.jpeg') || urlLower.contains('.png') || urlLower.contains('.gif') || urlLower.contains('image')) {
+          updateData['mediaType'] = 'image';
+        } else if (urlLower.contains('.mp4') || urlLower.contains('.mov') || urlLower.contains('.avi') || urlLower.contains('video')) {
+          updateData['mediaType'] = 'video';
+        }
+      }
+
+      // Update poll/question data
+      if (type == PostType.poll) {
+        if (question != null && question.isNotEmpty) {
+          updateData['question'] = question;
+        }
+        if (pollOptionsList != null && pollOptionsList.isNotEmpty) {
+          // Ensure at least 2 options
+          if (pollOptionsList.length < 2) {
+            Get.snackbar('Error', 'Poll must have at least 2 options', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            return false;
+          }
+          updateData['options'] = pollOptionsList.map((option) => {'text': option.toString()}).toList();
+        }
+      }
+
+      print('📝 Sending update data: $updateData');
+      print('📝 Post ID: $postId');
+
+      // Ensure postId is not empty
+      if (postId.isEmpty) {
+        Get.snackbar('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        return false;
+      }
+
+      final result = await _dataService.genericDioPutCall('/posts/$postId', data: updateData);
+
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        try {
+          // Parse updated post from response
+          dynamic responseData;
+          if (result.data is Map<String, dynamic>) {
+            if (result.data['data'] != null) {
+              responseData = result.data['data'];
+            } else {
+              responseData = result.data;
+            }
+          } else {
+            responseData = result.data;
+          }
+
+          print('📦 Response data type: ${responseData.runtimeType}');
+          print('📦 Response data: $responseData');
+
+          if (responseData is Map<String, dynamic>) {
+            final updatedPost = PostModel.fromJson(responseData);
+
+            // Update post in local list
+            final postIndex = posts.indexWhere((post) => post.id == postId);
+            if (postIndex != -1) {
+              posts[postIndex] = updatedPost;
+              print('✅ Post updated in local list');
+            }
+
+            // Reset form
+            _resetPostForm();
+
+            // Show success snackbar
+            // Get.snackbar(
+            //   'Success',
+            //   'Post updated successfully!',
+            //   snackPosition: SnackPosition.BOTTOM,
+            //   backgroundColor: greenCardColor.value,
+            //   colorText: btnTxtColor.value,
+            //   duration: Duration(seconds: 2),
+            // );
+
+            // Navigate back after successful update
+            Get.back();
+
+            return true;
+          } else {
+            print('❌ Invalid response data format: ${responseData.runtimeType}');
+            Get.snackbar('Error', 'Invalid response format', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            return false;
+          }
+        } catch (parseError) {
+          print('❌ Error parsing response: $parseError');
+          print('❌ Response data: ${result.data}');
+          Get.snackbar('Error', 'Failed to parse updated post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+          return false;
+        }
+      } else {
+        // Handle error response
+        String errorMessage = 'Failed to update post';
+        if (result?.data != null) {
+          if (result!.data is Map) {
+            final message = result.data['message'];
+            if (message is String) {
+              errorMessage = message;
+            } else if (message is List) {
+              errorMessage = message.join(', ');
+            }
+          } else if (result.data is String) {
+            errorMessage = result.data;
+          }
+        }
+
+        print('❌ Update failed: ${result?.statusCode}, Message: $errorMessage');
+        Get.snackbar('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        return false;
+      }
+    } catch (e) {
+      print('❌ Error updating post: $e');
+      print('❌ Error type: ${e.runtimeType}');
+      Get.snackbar('Error', 'Failed to update post: ${e.toString()}', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      return false;
+    } finally {
+      isCreatingPost.value = false;
     }
   }
 

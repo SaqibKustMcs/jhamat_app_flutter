@@ -55,6 +55,7 @@ class PostModel {
   final bool isLiked;
   final bool isShared;
   final bool hasVoted; // For poll posts
+  final bool isSaved; // Whether the current user has saved this post
   final String? createdAt;
   final String? updatedAt;
   final List<String>? likedBy;
@@ -76,6 +77,7 @@ class PostModel {
     this.isLiked = false,
     this.isShared = false,
     this.hasVoted = false,
+    this.isSaved = false,
     this.createdAt,
     this.updatedAt,
     this.likedBy,
@@ -103,9 +105,14 @@ class PostModel {
     // Handle mediaUrls - backend returns single mediaUrl, frontend expects array
     List<String>? mediaUrls;
     if (json['mediaUrls'] != null && json['mediaUrls'] is List) {
-      mediaUrls = List<String>.from(json['mediaUrls']);
-    } else if (json['mediaUrl'] != null && json['mediaUrl'].toString().isNotEmpty) {
-      mediaUrls = [json['mediaUrl']];
+      mediaUrls = (json['mediaUrls'] as List).map((e) => e.toString()).toList();
+    } else if (json['mediaUrl'] != null) {
+      final mediaUrlValue = json['mediaUrl'];
+      if (mediaUrlValue is String && mediaUrlValue.isNotEmpty) {
+        mediaUrls = [mediaUrlValue];
+      } else if (mediaUrlValue is List && mediaUrlValue.isNotEmpty) {
+        mediaUrls = mediaUrlValue.map((e) => e.toString()).toList();
+      }
     }
 
     // Handle poll options - backend uses 'options', frontend expects 'pollOptions'
@@ -129,17 +136,18 @@ class PostModel {
       authorId: authorId,
       authorName: authorName,
       authorProfilePic: authorProfilePic,
-      content: json['text'] ?? json['content'], // Backend uses 'text', support both
+      content: json['text'] is String ? json['text'] : (json['content'] is String ? json['content'] : ''), // Backend uses 'text', support both
       type: PostTypeExtension.fromString(json['type'] ?? 'text'),
       mediaUrls: mediaUrls,
       pollOptions: pollOptions,
-      question: json['question'],
+      question: json['question'] is String ? json['question'] : null,
       likesCount: json['likesCount'] ?? json['totalVotes'] ?? 0, // Backend might use totalVotes
       commentsCount: json['commentsCount'] ?? 0, // ✅ Total comments including replies
       sharesCount: json['sharesCount'] ?? 0,
       isLiked: json['isLiked'] ?? false,
       isShared: json['isShared'] ?? false,
       hasVoted: json['hasVoted'] ?? false, // ✅ Track if user has voted on poll
+      isSaved: json['isSaved'] ?? false, // ✅ Track if user has saved this post
       createdAt: json['createdAt']?.toString(),
       updatedAt: json['updatedAt']?.toString(),
       likedBy: json['likedBy'] != null 
@@ -194,6 +202,7 @@ class PostModel {
       'isLiked': isLiked,
       'isShared': isShared,
       'hasVoted': hasVoted,
+      'isSaved': isSaved,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
       'likedBy': likedBy,
@@ -217,6 +226,7 @@ class PostModel {
     bool? isLiked,
     bool? isShared,
     bool? hasVoted,
+    bool? isSaved,
     String? createdAt,
     String? updatedAt,
     List<String>? likedBy,
@@ -238,6 +248,7 @@ class PostModel {
       isLiked: isLiked ?? this.isLiked,
       isShared: isShared ?? this.isShared,
       hasVoted: hasVoted ?? this.hasVoted,
+      isSaved: isSaved ?? this.isSaved,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       likedBy: likedBy ?? this.likedBy,

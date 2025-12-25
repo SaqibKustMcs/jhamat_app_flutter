@@ -19,6 +19,7 @@ import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
 import '../community/community_list_screen.dart';
 import '../community/community_controller.dart';
+import '../community/saved_posts_screen.dart';
 import '../SecuritySettings/securitySettings.dart';
 import '../AllCategories/allCategories.dart';
 import '../ImageViewer/image_viewer.dart';
@@ -73,6 +74,7 @@ class _MyProfileState extends State<MyProfile> {
     return [
       {"image": "assets/images/s1.png", "title": "My Messages", "screenRoute": "My Messages", "icon": Icons.chat_bubble_outline},
       {"image": "assets/images/s1.png", "title": "Community", "screenRoute": "community", "icon": Icons.people_outline},
+      {"image": "assets/images/s2.png", "title": "Saved Posts", "screenRoute": "saved-posts", "icon": Icons.bookmark_outlined},
       {"image": "assets/images/s2.png", "title": "My Orders", "screenRoute": "My Orders", "icon": Icons.shopping_bag_outlined},
       {"image": "assets/images/s3.png", "title": "Payments Options", "screenRoute": "image", "icon": Icons.payment_outlined},
       {"image": "assets/images/s4.png", "title": "Notification Settings", "screenRoute": "notification", "icon": Icons.notifications_outlined},
@@ -381,6 +383,8 @@ class _MyProfileState extends State<MyProfile> {
                               // Get.to(() => AllChats());
                             } else if (profileList[index]["screenRoute"] == "community") {
                               Get.to(() => const CommunityListScreen());
+                            } else if (profileList[index]["screenRoute"] == "saved-posts") {
+                              Get.to(() => const SavedPostsScreen());
                             } else if (profileList[index]["screenRoute"] == "categories") {
                               Get.to(() => AllCategories());
                             } else if (profileList[index]["screenRoute"] == "chat_test") {
@@ -800,6 +804,19 @@ class _MyProfileState extends State<MyProfile> {
 
       // Refresh the UI
       setState(() {});
+
+      // Refresh community posts to show updated profile picture
+      try {
+        if (Get.isRegistered<CommunityController>()) {
+          final communityController = Get.find<CommunityController>();
+          // Refresh posts in background to update user profile pictures
+          Future.delayed(Duration(milliseconds: 500), () {
+            communityController.refreshPosts();
+          });
+        }
+      } catch (e) {
+        print('⚠️ Could not refresh community posts: $e');
+      }
     } else {
       // Show error message
       Get.snackbar(
