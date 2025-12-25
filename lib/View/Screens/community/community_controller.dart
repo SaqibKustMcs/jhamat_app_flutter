@@ -31,7 +31,7 @@ class CommunityController extends GetxController {
   final RxInt currentPage = 1.obs;
   final RxBool hasMorePosts = true.obs;
   final RxString selectedPostId = ''.obs;
-  
+
   // Saved posts specific variables
   final RxBool isLoadingSavedPosts = false.obs;
   final RxBool isLoadingMoreSavedPosts = false.obs;
@@ -1046,6 +1046,57 @@ class CommunityController extends GetxController {
     } finally {
       isLoadingSavedPosts.value = false;
       isLoadingMoreSavedPosts.value = false;
+    }
+  }
+
+  /// Report a post
+  Future<bool> reportPost(String postId, String reason, {String? description}) async {
+    try {
+      print('🚨 Reporting post: $postId, reason: $reason');
+
+      final reportData = {'reason': reason, if (description != null && description.isNotEmpty) 'description': description};
+
+      final result = await _dataService.genericDioPostCall('/posts/$postId/report', data: reportData);
+
+      if (result != null && result.statusCode != null && result.statusCode! <= 201) {
+        print('✅ Post reported successfully');
+        Get.snackbar(
+          'Report Submitted',
+          'Thank you for your report. Our team will review it shortly.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: greenCardColor.value,
+          colorText: btnTxtColor.value,
+          duration: Duration(seconds: 3),
+        );
+        return true;
+      } else {
+        print('❌ Failed to report post: ${result?.statusCode}');
+        String errorMessage = 'Failed to report post. Please try again.';
+        if (result?.data != null && result?.data is Map) {
+          final errorData = result?.data as Map<String, dynamic>;
+          errorMessage = errorData['message'] ?? errorMessage;
+        }
+        Get.snackbar(
+          'Error',
+          errorMessage,
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
+          duration: Duration(seconds: 2),
+        );
+        return false;
+      }
+    } catch (e) {
+      print('❌ Error reporting post: $e');
+      Get.snackbar(
+        'Error',
+        'Network error. Please check your connection.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: errorTxtColor.value,
+        colorText: btnTxtColor.value,
+        duration: Duration(seconds: 2),
+      );
+      return false;
     }
   }
 

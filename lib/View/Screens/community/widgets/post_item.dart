@@ -10,6 +10,7 @@ import '../community_controller.dart';
 import '../edit_post_screen.dart';
 import 'poll_post_widget.dart';
 import 'comment_section_widget.dart';
+import 'report_post_dialog.dart';
 
 class PostItem extends StatefulWidget {
   final PostModel post;
@@ -696,7 +697,14 @@ class _PostItemState extends State<PostItem> {
                   controller.toggleSavePost(widget.post.id!);
                 },
               ),
-              _buildOptionTile(Icons.report_outlined, 'Report Post'),
+              _buildOptionTile(
+                Icons.report_outlined,
+                'Report Post',
+                onTap: () {
+                  Get.back(); // Close bottom sheet
+                  _showReportDialog();
+                },
+              ),
             ],
             // Show Edit and Delete only for post owners
             if (widget.post.authorId == Get.find<CommunityController>().currentUserId.value) ...[
@@ -782,5 +790,16 @@ class _PostItemState extends State<PostItem> {
   void _showEditPostDialog() {
     // Navigate to edit post screen
     Get.to(EditPostScreen(post: widget.post));
+  }
+
+  void _showReportDialog() {
+    Get.dialog(
+      ReportPostDialog(
+        onReport: (reason, description) {
+          final controller = Get.find<CommunityController>();
+          controller.reportPost(widget.post.id!, reason, description: description);
+        },
+      ),
+    );
   }
 }
