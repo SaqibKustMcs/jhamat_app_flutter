@@ -14,7 +14,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   final TextEditingController currentPasswordController = TextEditingController();
   final TextEditingController newPasswordController = TextEditingController();
   final TextEditingController confirmPasswordController = TextEditingController();
-  
+
   final AuthController authController = Get.find<AuthController>();
 
   bool isCurrentPasswordVisible = false;
@@ -121,17 +121,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       return;
     }
 
-    final success = await authController.changePassword(
-      currentPassword: currentPasswordController.text,
-      newPassword: newPasswordController.text,
-    );
+    final success = await authController.changePassword(currentPassword: currentPasswordController.text, newPassword: newPasswordController.text);
 
     if (success) {
       // Clear fields
       currentPasswordController.clear();
       newPasswordController.clear();
       confirmPasswordController.clear();
-      
+
       // Navigate back
       Get.back();
     }
@@ -150,12 +147,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         ),
         title: Text(
           'Change Password',
-          style: TextStyle(
-            fontSize: 20,
-            fontFamily: "Nunito Sans",
-            fontWeight: FontWeight.w700,
-            color: darkGrey.value,
-          ),
+          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
         ),
       ),
       body: SingleChildScrollView(
@@ -164,43 +156,38 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Info Card
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Colors.blue.shade50,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.blue.shade200),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, color: Colors.blue.shade700, size: 24),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Your password must be at least 8 characters with uppercase, lowercase, number, and special character.',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontFamily: "Nunito Sans",
-                        fontWeight: FontWeight.w400,
-                        color: Colors.blue.shade900,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 30),
+            // Container(
+            //   padding: const EdgeInsets.all(16),
+            //   decoration: BoxDecoration(
+            //     color: Colors.blue.shade50,
+            //     borderRadius: BorderRadius.circular(12),
+            //     border: Border.all(color: Colors.blue.shade200),
+            //   ),
+            //   child: Row(
+            //     children: [
+            //       Icon(Icons.info_outline, color: Colors.blue.shade700, size: 24),
+            //       const SizedBox(width: 12),
+            //       Expanded(
+            //         child: Text(
+            //           'Your password must be at least 8 characters with uppercase, lowercase, number, and special character.',
+            //           style: TextStyle(
+            //             fontSize: 13,
+            //             fontFamily: "Nunito Sans",
+            //             fontWeight: FontWeight.w400,
+            //             color: Colors.blue.shade900,
+            //           ),
+            //         ),
+            //       ),
+            //     ],
+            //   ),
+            // ),
+            //
+            // const SizedBox(height: 30),
 
             // Current Password Field
             Text(
               'Current Password',
-              style: TextStyle(
-                fontSize: 16,
-                fontFamily: "Nunito Sans",
-                fontWeight: FontWeight.w600,
-                color: darkGrey.value,
-              ),
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -210,16 +197,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hintText: 'Enter current password',
                 filled: true,
                 fillColor: lightGrey.value,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 prefixIcon: Icon(Icons.lock_outline, color: primaryColor.value),
                 suffixIcon: IconButton(
-                  icon: Icon(
-                    isCurrentPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                    color: grey2.value,
-                  ),
+                  icon: Icon(isCurrentPasswordVisible ? Icons.visibility_off : Icons.visibility, color: grey2.value),
                   onPressed: () {
                     setState(() {
                       isCurrentPasswordVisible = !isCurrentPasswordVisible;
@@ -236,12 +217,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             // New Password Field
             Text(
               'New Password',
-              style: TextStyle(
-                fontSize: 16,
-                fontFamily: "Nunito Sans",
-                fontWeight: FontWeight.w600,
-                color: darkGrey.value,
-              ),
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -251,16 +227,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hintText: 'Enter new password',
                 filled: true,
                 fillColor: lightGrey.value,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 prefixIcon: Icon(Icons.lock, color: primaryColor.value),
                 suffixIcon: IconButton(
-                  icon: Icon(
-                    isNewPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                    color: grey2.value,
-                  ),
+                  icon: Icon(isNewPasswordVisible ? Icons.visibility_off : Icons.visibility, color: grey2.value),
                   onPressed: () {
                     setState(() {
                       isNewPasswordVisible = !isNewPasswordVisible;
@@ -277,12 +247,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             // Confirm Password Field
             Text(
               'Confirm New Password',
-              style: TextStyle(
-                fontSize: 16,
-                fontFamily: "Nunito Sans",
-                fontWeight: FontWeight.w600,
-                color: darkGrey.value,
-              ),
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -292,16 +257,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 hintText: 'Confirm new password',
                 filled: true,
                 fillColor: lightGrey.value,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                 prefixIcon: Icon(Icons.lock_outline, color: primaryColor.value),
                 suffixIcon: IconButton(
-                  icon: Icon(
-                    isConfirmPasswordVisible ? Icons.visibility_off : Icons.visibility,
-                    color: grey2.value,
-                  ),
+                  icon: Icon(isConfirmPasswordVisible ? Icons.visibility_off : Icons.visibility, color: grey2.value),
                   onPressed: () {
                     setState(() {
                       isConfirmPasswordVisible = !isConfirmPasswordVisible;
@@ -318,21 +277,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             // Password Requirements
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: lightGrey.value,
-                borderRadius: BorderRadius.circular(12),
-              ),
+              decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Password Requirements:',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w600,
-                      color: darkGrey.value,
-                    ),
+                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                   ),
                   const SizedBox(height: 12),
                   _buildRequirement('At least 8 characters', newPasswordController.text.length >= 8),
@@ -355,27 +306,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   style: ElevatedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: primaryColor.value,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   child: authController.isLoading.value
-                      ? const SizedBox(
-                          height: 20,
-                          width: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
                       : const Text(
                           'Change Password',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontFamily: "Nunito Sans",
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
+                          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
                         ),
                 ),
               ),
@@ -391,24 +328,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         children: [
-          Icon(
-            isMet ? Icons.check_circle : Icons.circle_outlined,
-            size: 18,
-            color: isMet ? Colors.green : grey2.value,
-          ),
+          Icon(isMet ? Icons.check_circle : Icons.circle_outlined, size: 18, color: isMet ? Colors.green : grey2.value),
           const SizedBox(width: 8),
           Text(
             text,
-            style: TextStyle(
-              fontSize: 13,
-              fontFamily: "Nunito Sans",
-              fontWeight: FontWeight.w400,
-              color: isMet ? Colors.green : grey2.value,
-            ),
+            style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isMet ? Colors.green : grey2.value),
           ),
         ],
       ),
     );
   }
 }
-

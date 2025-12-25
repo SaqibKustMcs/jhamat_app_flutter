@@ -60,12 +60,12 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     try {
       final isAvailable = await authController.isBiometricAvailable();
       final biometricDesc = await authController.getBiometricDescription();
-      
+
       setState(() {
         isBiometricAvailable = isAvailable;
         biometricType = biometricDesc;
       });
-      
+
       print('📱 Biometric available: $isAvailable, Type: $biometricDesc');
     } catch (e) {
       print('Error checking biometric availability: $e');
@@ -74,10 +74,10 @@ class _SecuritySettingsState extends State<SecuritySettings> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
-    
+
     // Get biometric status from backend (via user model)
     final backendBiometricStatus = authController.isBiometricEnabled;
-    
+
     setState(() {
       isBiometricEnabled = backendBiometricStatus;
       is2FAEnabled = authController.currentUser.value?.isTwoFactorEnabled ?? false;
@@ -100,39 +100,34 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (BuildContext context) {
-        return Obx(() => Container(
-          decoration: BoxDecoration(
-            color: background.value,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          padding: EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Select Theme',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: FontWeight.w700,
-                  color: darkGrey.value,
+        return Obx(
+          () => Container(
+            decoration: BoxDecoration(
+              color: background.value,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            padding: EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Select Theme',
+                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                 ),
-              ),
-              SizedBox(height: 20),
-              _buildThemeOption('Light Mode', Icons.light_mode, 'Light'),
-              SizedBox(height: 10),
-              _buildThemeOption('Dark Mode', Icons.dark_mode, 'Dark'),
-              SizedBox(height: 10),
-              _buildThemeOption('System Default', Icons.brightness_auto, 'System'),
-              SizedBox(height: 20),
-            ],
+                SizedBox(height: 20),
+                _buildThemeOption('Light Mode', Icons.light_mode, 'Light'),
+                SizedBox(height: 10),
+                _buildThemeOption('Dark Mode', Icons.dark_mode, 'Dark'),
+                SizedBox(height: 10),
+                _buildThemeOption('System Default', Icons.brightness_auto, 'System'),
+                SizedBox(height: 20),
+              ],
+            ),
           ),
-        ));
+        );
       },
     );
   }
@@ -153,43 +148,23 @@ class _SecuritySettingsState extends State<SecuritySettings> {
         decoration: BoxDecoration(
           color: isSelected ? primaryColor.value.withOpacity(0.1) : Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? primaryColor.value : lightGrey.value,
-            width: 1.5,
-          ),
+          border: Border.all(color: isSelected ? primaryColor.value : lightGrey.value, width: 1.5),
         ),
         child: Row(
           children: [
             Container(
               padding: EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isSelected ? primaryColor.value : lightGrey.value,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Icon(
-                icon,
-                color: isSelected ? btnTxtColor.value : darkGrey.value,
-                size: 20,
-              ),
+              decoration: BoxDecoration(color: isSelected ? primaryColor.value : lightGrey.value, borderRadius: BorderRadius.circular(8)),
+              child: Icon(icon, color: isSelected ? btnTxtColor.value : darkGrey.value, size: 20),
             ),
             SizedBox(width: 16),
             Expanded(
               child: Text(
                 title,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                  color: darkGrey.value,
-                ),
+                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500, color: darkGrey.value),
               ),
             ),
-            if (isSelected)
-              Icon(
-                Icons.check_circle,
-                color: primaryColor.value,
-                size: 24,
-              ),
+            if (isSelected) Icon(Icons.check_circle, color: primaryColor.value, size: 24),
           ],
         ),
       ),
@@ -223,24 +198,14 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               Expanded(
                 child: Text(
                   'Enable $biometricType',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontFamily: "Nunito Sans",
-                    fontWeight: FontWeight.w700,
-                    color: darkGrey.value,
-                  ),
+                  style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                 ),
               ),
             ],
           ),
           content: Text(
             'Enable $biometricType authentication to secure your account and make login faster.',
-            style: TextStyle(
-              fontSize: 15,
-              fontFamily: "Nunito Sans",
-              fontWeight: FontWeight.w400,
-              color: grey3.value,
-            ),
+            style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
           ),
           actions: [
             TextButton(
@@ -249,30 +214,22 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               },
               child: Text(
                 'Cancel',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: FontWeight.w600,
-                  color: grey3.value,
-                ),
+                style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
               ),
             ),
             ElevatedButton(
               onPressed: () async {
                 Get.back();
-                
+
                 // Show loading
-                Get.dialog(
-                  Center(child: CircularProgressIndicator(color: primaryColor.value)),
-                  barrierDismissible: false,
-                );
-                
+                Get.dialog(Center(child: CircularProgressIndicator(color: primaryColor.value)), barrierDismissible: false);
+
                 // Enable biometric
                 final success = await authController.enableBiometric();
-                
+
                 // Hide loading
                 Get.back();
-                
+
                 if (success) {
                   setState(() {
                     isBiometricEnabled = true;
@@ -285,12 +242,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               ),
               child: Text(
                 'Enable',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+                style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
           ],
@@ -301,10 +253,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
 
   Future<void> _enable2FASetup() async {
     // Show loading
-    Get.dialog(
-      Center(child: CircularProgressIndicator(color: primaryColor.value)),
-      barrierDismissible: false,
-    );
+    Get.dialog(Center(child: CircularProgressIndicator(color: primaryColor.value)), barrierDismissible: false);
 
     // Call backend to get QR code
     final qrData = await authController.enable2FA();
@@ -336,24 +285,14 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               Expanded(
                 child: Text(
                   'Disable 2FA',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontFamily: "Nunito Sans",
-                    fontWeight: FontWeight.w700,
-                    color: darkGrey.value,
-                  ),
+                  style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                 ),
               ),
             ],
           ),
           content: Text(
             'Are you sure you want to disable two-factor authentication? This will reduce the security of your account.',
-            style: TextStyle(
-              fontSize: 15,
-              fontFamily: "Nunito Sans",
-              fontWeight: FontWeight.w400,
-              color: grey3.value,
-            ),
+            style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
           ),
           actions: [
             TextButton(
@@ -362,12 +301,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               },
               child: Text(
                 'Cancel',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: FontWeight.w600,
-                  color: grey3.value,
-                ),
+                style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
               ),
             ),
             ElevatedButton(
@@ -375,10 +309,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                 Get.back();
 
                 // Show loading
-                Get.dialog(
-                  Center(child: CircularProgressIndicator(color: primaryColor.value)),
-                  barrierDismissible: false,
-                );
+                Get.dialog(Center(child: CircularProgressIndicator(color: primaryColor.value)), barrierDismissible: false);
 
                 // Disable 2FA
                 final success = await authController.disable2FA();
@@ -398,12 +329,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               ),
               child: Text(
                 'Disable',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontFamily: "Nunito Sans",
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
+                style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
               ),
             ),
           ],
@@ -424,13 +350,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
               decoration: BoxDecoration(
                 color: background.value,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, 4))],
               ),
               child: Row(
                 children: [
@@ -439,34 +359,18 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                     child: Container(
                       height: 40,
                       width: 40,
-                      decoration: BoxDecoration(
-                        color: lightGrey.value,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.arrow_back_ios_new,
-                        color: darkGrey.value,
-                        size: 18,
-                      ),
+                      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
+                      child: Icon(Icons.arrow_back_ios_new, color: darkGrey.value, size: 18),
                     ),
                   ),
                   SizedBox(width: 16),
                   Expanded(
                     child: Text(
                       "Security Settings",
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontFamily: "Nunito Sans",
-                        fontWeight: FontWeight.w700,
-                        color: darkGrey.value,
-                      ),
+                      style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                     ),
                   ),
-                  Icon(
-                    Icons.shield_outlined,
-                    color: primaryColor.value,
-                    size: 28,
-                  ),
+                  Icon(Icons.shield_outlined, color: primaryColor.value, size: 28),
                 ],
               ),
             ),
@@ -482,23 +386,18 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                   _buildSettingCard(
                     icon: Icons.fingerprint,
                     title: 'Biometric Authentication',
-                    subtitle: isBiometricAvailable 
-                        ? 'Use $biometricType to login'
-                        : 'Not available on this device',
+                    subtitle: isBiometricAvailable ? 'Use $biometricType to login' : 'Not available on this device',
                     value: isBiometricEnabled,
-                    onChanged: isBiometricAvailable 
+                    onChanged: isBiometricAvailable
                         ? (value) async {
                             if (!value) {
                               // Disable biometric
-                              Get.dialog(
-                                Center(child: CircularProgressIndicator(color: primaryColor.value)),
-                                barrierDismissible: false,
-                              );
-                              
+                              Get.dialog(Center(child: CircularProgressIndicator(color: primaryColor.value)), barrierDismissible: false);
+
                               final success = await authController.disableBiometric();
-                              
+
                               Get.back(); // Close loading
-                              
+
                               if (success) {
                                 setState(() {
                                   isBiometricEnabled = false;
@@ -531,9 +430,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                   _buildSettingCard(
                     icon: Icons.lock_clock,
                     title: 'Auto-Lock',
-                    subtitle: isAutoLockEnabled 
-                        ? 'Lock after ${autoLockService.getTimeoutLabel().toLowerCase()}'
-                        : 'Disabled',
+                    subtitle: isAutoLockEnabled ? 'Lock after ${autoLockService.getTimeoutLabel().toLowerCase()}' : 'Disabled',
                     value: isAutoLockEnabled,
                     onChanged: (value) async {
                       await autoLockService.setAutoLockEnabled(value);
@@ -542,89 +439,63 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                       });
                     },
                   ),
-                  if (isAutoLockEnabled) ...[
-                    SizedBox(height: 12),
-                    _buildAutoLockTimeoutCard(),
-                  ],
+                  if (isAutoLockEnabled) ...[SizedBox(height: 12), _buildAutoLockTimeoutCard()],
 
                   SizedBox(height: 24),
 
                   // Appearance Section
                   _buildSectionTitle('Appearance'),
                   SizedBox(height: 12),
-                  Obx(() => InkWell(
-                    onTap: _showThemeBottomSheet,
-                    child: Container(
-                      padding: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: background.value,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: lightGrey.value.withOpacity(0.5),
+                  Obx(
+                    () => InkWell(
+                      onTap: _showThemeBottomSheet,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(vertical: 7),
+                        // decoration: BoxDecoration(
+                        //   color: background.value,
+                        //   borderRadius: BorderRadius.circular(16),
+                        //   border: Border.all(color: lightGrey.value.withOpacity(0.5)),
+                        //   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: Offset(0, 2))],
+                        // ),
+                        child: Row(
+                          children: [
+                            Container(
+                              height: 38,
+                              width: 38,
+                              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+                              child: Icon(
+                                themeController.selectedTheme.value == 'Light'
+                                    ? Icons.light_mode
+                                    : themeController.selectedTheme.value == 'Dark'
+                                    ? Icons.dark_mode
+                                    : Icons.brightness_auto,
+                                color: primaryColor.value,
+                                size: 18,
+                              ),
+                            ),
+                            SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Theme Mode',
+                                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    themeController.selectedTheme.value,
+                                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: grey2.value),
+                          ],
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.03),
-                            blurRadius: 8,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            height: 48,
-                            width: 48,
-                            decoration: BoxDecoration(
-                              color: primaryColor.value.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              themeController.selectedTheme.value == 'Light'
-                                  ? Icons.light_mode
-                                  : themeController.selectedTheme.value == 'Dark'
-                                      ? Icons.dark_mode
-                                      : Icons.brightness_auto,
-                              color: primaryColor.value,
-                              size: 24,
-                            ),
-                          ),
-                          SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Theme Mode',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontFamily: "Nunito Sans",
-                                    fontWeight: FontWeight.w600,
-                                    color: grey3.value,
-                                  ),
-                                ),
-                                SizedBox(height: 4),
-                                Text(
-                                  themeController.selectedTheme.value,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    fontFamily: "Nunito Sans",
-                                    fontWeight: FontWeight.w400,
-                                    color: grey2.value,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.arrow_forward_ios_rounded,
-                            size: 16,
-                            color: grey2.value,
-                          ),
-                        ],
                       ),
                     ),
-                  )),
+                  ),
 
                   SizedBox(height: 24),
 
@@ -702,48 +573,34 @@ class _SecuritySettingsState extends State<SecuritySettings> {
   Widget _buildSectionTitle(String title) {
     return Text(
       title,
-      style: TextStyle(
-        fontSize: 18,
-        fontFamily: "Nunito Sans",
-        fontWeight: FontWeight.w700,
-        color: darkGrey.value,
-      ),
+      style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
     );
   }
 
-  Widget _buildSettingCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool value,
-    required Function(bool)? onChanged,
-  }) {
+  Widget _buildSettingCard({required IconData icon, required String title, required String subtitle, required bool value, required Function(bool)? onChanged}) {
     return Container(
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: background.value,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: lightGrey.value.withOpacity(0.5),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 8,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.symmetric(vertical: 7),
+      // decoration: BoxDecoration(
+      //   color: background.value,
+      //   borderRadius: BorderRadius.circular(16),
+      //   border: Border.all(
+      //     color: lightGrey.value.withOpacity(0.5),
+      //   ),
+      //   boxShadow: [
+      //     BoxShadow(
+      //       color: Colors.black.withOpacity(0.03),
+      //       blurRadius: 8,
+      //       offset: Offset(0, 2),
+      //     ),
+      //   ],
+      // ),
       child: Row(
         children: [
           Container(
-            height: 48,
-            width: 48,
-            decoration: BoxDecoration(
-              color: primaryColor.value.withOpacity(0.1),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, color: primaryColor.value, size: 24),
+            height: 38,
+            width: 38,
+            decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: primaryColor.value, size: 18),
           ),
           SizedBox(width: 16),
           Expanded(
@@ -752,32 +609,22 @@ class _SecuritySettingsState extends State<SecuritySettings> {
               children: [
                 Text(
                   title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontFamily: "Nunito Sans",
-                    fontWeight: FontWeight.w600,
-                    color: grey3.value,
-                  ),
+                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
                 ),
                 SizedBox(height: 4),
                 Text(
                   subtitle,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontFamily: "Nunito Sans",
-                    fontWeight: FontWeight.w400,
-                    color: grey2.value,
-                  ),
+                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
                 ),
               ],
             ),
           ),
           FlutterSwitch(
-            width: 50.0,
-            height: 28.0,
-            toggleSize: 22.0,
+            width: 40.0,
+            height: 23.0,
+            toggleSize: 18.0,
             value: value,
-            borderRadius: 30.0,
+            borderRadius: 25.0,
             padding: 3.0,
             activeColor: onChanged == null ? grey2.value : primaryColor.value,
             inactiveColor: lightGrey.value,
@@ -793,31 +640,20 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     return InkWell(
       onTap: _showAutoLockTimeoutDialog,
       child: Container(
-        padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: background.value,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: lightGrey.value.withOpacity(0.5),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
+        padding: EdgeInsets.symmetric(vertical: 7),
+        // decoration: BoxDecoration(
+        //   color: background.value,
+        //   borderRadius: BorderRadius.circular(16),
+        //   border: Border.all(color: lightGrey.value.withOpacity(0.5)),
+        //   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: Offset(0, 2))],
+        // ),
         child: Row(
           children: [
             Container(
-              height: 48,
-              width: 48,
-              decoration: BoxDecoration(
-                color: primaryColor.value.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(Icons.timer, color: primaryColor.value, size: 24),
+              height: 38,
+              width: 38,
+              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.timer, color: primaryColor.value, size: 18),
             ),
             SizedBox(width: 16),
             Expanded(
@@ -826,31 +662,17 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                 children: [
                   Text(
                     'Lock Timeout',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w600,
-                      color: grey3.value,
-                    ),
+                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
                   ),
                   SizedBox(height: 4),
                   Text(
                     autoLockService.getTimeoutLabel(),
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w400,
-                      color: primaryColor.value,
-                    ),
+                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: primaryColor.value),
                   ),
                 ],
               ),
             ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: grey2.value,
-            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: grey2.value),
           ],
         ),
       ),
@@ -865,12 +687,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           title: Text(
             'Auto-Lock Timeout',
-            style: TextStyle(
-              fontSize: 20,
-              fontFamily: "Nunito Sans",
-              fontWeight: FontWeight.w700,
-              color: darkGrey.value,
-            ),
+            style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
           ),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -888,18 +705,11 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                   decoration: BoxDecoration(
                     color: isSelected ? primaryColor.value.withOpacity(0.1) : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: isSelected ? primaryColor.value : lightGrey.value,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: isSelected ? primaryColor.value : lightGrey.value, width: 1.5),
                   ),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.schedule,
-                        color: isSelected ? primaryColor.value : grey2.value,
-                        size: 20,
-                      ),
+                      Icon(Icons.schedule, color: isSelected ? primaryColor.value : grey2.value, size: 20),
                       SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -912,12 +722,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                           ),
                         ),
                       ),
-                      if (isSelected)
-                        Icon(
-                          Icons.check_circle,
-                          color: primaryColor.value,
-                          size: 20,
-                        ),
+                      if (isSelected) Icon(Icons.check_circle, color: primaryColor.value, size: 20),
                     ],
                   ),
                 ),
@@ -929,40 +734,24 @@ class _SecuritySettingsState extends State<SecuritySettings> {
     );
   }
 
-  Widget _buildActionCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildActionCard({required IconData icon, required String title, required String subtitle, required VoidCallback onTap}) {
     return InkWell(
       onTap: onTap,
       child: Container(
-        padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: background.value,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: lightGrey.value.withOpacity(0.5),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.03),
-              blurRadius: 8,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
+        padding: EdgeInsets.symmetric(vertical: 7),
+        // decoration: BoxDecoration(
+        //   color: background.value,
+        //   borderRadius: BorderRadius.circular(16),
+        //   border: Border.all(color: lightGrey.value.withOpacity(0.5)),
+        //   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: Offset(0, 2))],
+        // ),
         child: Row(
           children: [
             Container(
-              height: 48,
-              width: 48,
-              decoration: BoxDecoration(
-                color: primaryColor.value.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: primaryColor.value, size: 24),
+              height: 38,
+              width: 38,
+              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: primaryColor.value, size: 18),
             ),
             SizedBox(width: 16),
             Expanded(
@@ -971,35 +760,20 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                 children: [
                   Text(
                     title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w600,
-                      color: grey3.value,
-                    ),
+                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey3.value),
                   ),
                   SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontFamily: "Nunito Sans",
-                      fontWeight: FontWeight.w400,
-                      color: grey2.value,
-                    ),
+                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
                   ),
                 ],
               ),
             ),
-            Icon(
-              Icons.arrow_forward_ios_rounded,
-              size: 16,
-              color: grey2.value,
-            ),
+            Icon(Icons.arrow_forward_ios_rounded, size: 16, color: grey2.value),
           ],
         ),
       ),
     );
   }
 }
-

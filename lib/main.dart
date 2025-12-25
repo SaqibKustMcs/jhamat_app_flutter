@@ -3,6 +3,7 @@ import 'package:cloth_shop_flutter/View/Screens/LockScreen/lockScreen.dart';
 import 'package:cloth_shop_flutter/Routes/app_routes.dart';
 import 'package:cloth_shop_flutter/Controller/appControllers.dart';
 import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Chat/chat_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/theme_controller.dart';
 import 'package:cloth_shop_flutter/Services/auto_lock_service.dart';
@@ -30,6 +31,9 @@ void _initializeControllers() {
 
   // Initialize ChatController globally for chat functionality
   Get.put(ChatController());
+
+  // Initialize CartController globally for cart management
+  Get.put(CartController());
 
   // Initialize AutoLockService globally for app locking
   Get.put(AutoLockService());

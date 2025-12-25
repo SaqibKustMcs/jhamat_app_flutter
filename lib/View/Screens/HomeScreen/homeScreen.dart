@@ -1,5 +1,6 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:cloth_shop_flutter/View/Screens/AllCategories/allCategories.dart';
+import 'package:cloth_shop_flutter/View/Screens/MyCart/myCart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
@@ -9,12 +10,14 @@ import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../../Controller/appControllers.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
+import '../../../Controllers/Cart/cart_controller.dart';
 import '../../../Models/Shop/shop_model.dart';
 import '../../../Models/Product/product_model.dart';
 import '../../Widgets/commonWidgets.dart';
 import '../../Widgets/searchBar.dart';
 import '../../Widgets/promotional_carousel.dart';
 import '../../Widgets/shop_card.dart';
+import '../../Widgets/animated_add_to_cart.dart';
 
 class HomeScreen extends StatefulWidget {
   HomeScreen({super.key});
@@ -25,6 +28,9 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool isFavourite = false;
+  // GlobalKey for cart icon to use as animation target
+  final GlobalKey cartIconKey = GlobalKey();
+  
   List products = [
     {"pImage": "assets/images/mobile.svg", "name": "Mobiles"},
     {"pImage": "assets/images/watches.svg", "name": "Watches"},
@@ -122,11 +128,56 @@ class _HomeScreenState extends State<HomeScreen> {
                                 child: Center(child: SvgPicture.asset("assets/images/bell.svg", height: 16, width: 14.4)),
                               ),
                               SizedBox(width: 8),
-                              Container(
-                                height: 40,
-                                width: 40,
-                                decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                                child: Center(child: SvgPicture.asset("assets/images/cart.svg", height: 16, width: 14.4)),
+                              InkWell(
+                                onTap: () {
+                                  // Navigate to cart screen
+                                  Get.to(() => const MyCart(), transition: Transition.rightToLeftWithFade);
+                                },
+                                child: Container(
+                                  key: cartIconKey,
+                                  height: 40,
+                                  width: 40,
+                                  decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
+                                  child: Stack(
+                                    children: [
+                                      Center(child: SvgPicture.asset("assets/images/cart.svg", height: 16, width: 14.4)),
+                                      // Cart badge
+                                      Obx(() {
+                                        final cartController = Get.find<CartController>();
+                                        if (cartController.cartItemCount.value > 0) {
+                                          return Positioned(
+                                            right: 6,
+                                            top: 6,
+                                            child: Container(
+                                              padding: EdgeInsets.all(4),
+                                              decoration: BoxDecoration(
+                                                color: primaryColor.value,
+                                                shape: BoxShape.circle,
+                                              ),
+                                              constraints: BoxConstraints(
+                                                minWidth: 16,
+                                                minHeight: 16,
+                                              ),
+                                              child: Center(
+                                                child: Text(
+                                                  cartController.cartItemCount.value > 99
+                                                      ? '99+'
+                                                      : cartController.cartItemCount.value.toString(),
+                                                  style: TextStyle(
+                                                    color: btnTxtColor.value,
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }
+                                        return SizedBox.shrink();
+                                      }),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -572,41 +623,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
                 SizedBox(height: 11),
-                // Add to Cart Button
-                Container(
-                  height: 31,
-                  width: double.infinity,
-                  decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(4)),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(4),
-                      onTap: () {
-                        // TODO: Implement add to cart functionality
-                        print('Add to cart: ${product.name}');
-                        Get.snackbar(
-                          'Added to Cart',
-                          '${product.name} added to cart',
-                          snackPosition: SnackPosition.BOTTOM,
-                          backgroundColor: greenCardColor.value,
-                          colorText: btnTxtColor.value,
-                          margin: const EdgeInsets.all(10),
-                          duration: const Duration(seconds: 2),
-                        );
-                      },
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SvgPicture.asset("assets/images/Group 8.svg", height: 12),
-                          SizedBox(width: 5),
-                          Text(
-                            "Add to cart",
-                            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: btnTxtColor.value),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                // Animated Add to Cart Button
+                AnimatedAddToCartButton(
+                  product: product,
+                  cartIconKey: cartIconKey,
                 ),
               ],
             ),

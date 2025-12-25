@@ -1,5 +1,6 @@
 import 'package:carousel_slider/carousel_slider.dart';
 import 'package:cloth_shop_flutter/View/Screens/MyCart/myCart.dart';
+import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
 import 'package:dots_indicator/dots_indicator.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -8,10 +9,14 @@ import 'package:get/get.dart';
 import 'package:get/get_core/src/get_main.dart';
 
 import '../../../Constants/colors.dart';
+import '../../../Models/Product/product_model.dart';
 import '../../Widgets/searchBar.dart';
+import '../../Widgets/animated_add_to_cart.dart';
 
 class ProductDetail extends StatefulWidget {
-  const ProductDetail({super.key});
+  final ProductModel? product;
+  
+  const ProductDetail({super.key, this.product});
 
   @override
   State<ProductDetail> createState() => _ProductDetailState();
@@ -20,6 +25,10 @@ class ProductDetail extends StatefulWidget {
 class _ProductDetailState extends State<ProductDetail> {
   late double _current = 0.0;
   bool isFav = false;
+  int quantity = 1;
+  final GlobalKey cartIconKey = GlobalKey();
+  final CartController cartController = Get.find<CartController>();
+  
   List images1 = ["assets/images/watch1 1.png", "assets/images/watch1 2.png", "assets/images/watch1 3.png", "assets/images/watch1 4.png"];
 
   List images = ["assets/images/watch1 5.png", "assets/images/watch1 1.png", "assets/images/watch1 2.png", "assets/images/watch1 3.png", "assets/images/watch1 4.png"];
@@ -56,14 +65,52 @@ class _ProductDetailState extends State<ProductDetail> {
                     ),
                     InkWell(
                       onTap: () {
-                        Get.back();
+                        Get.to(() => MyCart(), transition: Transition.rightToLeftWithFade);
                       },
                       child: Container(
+                        key: cartIconKey,
                         height: 40,
                         width: 40,
                         padding: EdgeInsets.all(10),
                         decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                        child: SvgPicture.asset("assets/images/cartblak.svg"),
+                        child: Stack(
+                          children: [
+                            SvgPicture.asset("assets/images/cartblak.svg"),
+                            // Cart badge
+                            Obx(() {
+                              if (cartController.cartItemCount.value > 0) {
+                                return Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: Container(
+                                    padding: EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: primaryColor.value,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: BoxConstraints(
+                                      minWidth: 16,
+                                      minHeight: 16,
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        cartController.cartItemCount.value > 99
+                                            ? '99+'
+                                            : cartController.cartItemCount.value.toString(),
+                                        style: TextStyle(
+                                          color: btnTxtColor.value,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+                              return SizedBox.shrink();
+                            }),
+                          ],
+                        ),
                       ),
                     ),
                   ],
@@ -319,61 +366,78 @@ class _ProductDetailState extends State<ProductDetail> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          Container(
-                            height: 20,
-                            width: 20,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(width: 1, color: primaryColor.value),
-                              color: background.value,
+                          InkWell(
+                            onTap: () {
+                              if (quantity > 1) {
+                                setState(() {
+                                  quantity--;
+                                });
+                              }
+                            },
+                            child: Container(
+                              height: 20,
+                              width: 20,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(width: 1, color: primaryColor.value),
+                                color: background.value,
+                              ),
+                              child: Center(child: Icon(CupertinoIcons.minus, size: 10, color: primaryColor.value)),
                             ),
-                            child: Center(child: Icon(CupertinoIcons.minus, size: 10, color: primaryColor.value)),
                           ),
                           Text(
-                            "01",
+                            quantity.toString().padLeft(2, '0'),
                             textAlign: TextAlign.start,
-
                             style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xff000000)),
                           ),
-                          Container(
-                            height: 20,
-                            width: 20,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(width: 1, color: primaryColor.value),
-                              color: primaryColor.value,
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                quantity++;
+                              });
+                            },
+                            child: Container(
+                              height: 20,
+                              width: 20,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(width: 1, color: primaryColor.value),
+                                color: primaryColor.value,
+                              ),
+                              child: Center(child: Icon(CupertinoIcons.add, size: 10, color: background.value)),
                             ),
-                            child: Center(child: Icon(CupertinoIcons.add, size: 10, color: background.value)),
                           ),
                         ],
                       ),
                     ),
                     SizedBox(width: 32),
                     Expanded(
-                      child: InkWell(
-                        onTap: () {
-                          Get.to(() => MyCart(), transition: Transition.rightToLeftWithFade);
-                        },
-                        child: Container(
-                          height: 48,
-                          width: MediaQuery.of(context).size.width * 0.35,
-                          decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(8)),
-                          child: Center(
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Container(height: 70, width: 20, child: SvgPicture.asset("assets/images/Group 8.svg")),
-                                SizedBox(width: 5),
-                                Text(
-                                  "Add to cart",
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xffFFFFFF)),
-                                ),
-                              ],
+                      child: widget.product != null
+                          ? AnimatedAddToCartButton(
+                              product: widget.product!,
+                              quantity: quantity,
+                              cartIconKey: cartIconKey,
+                              isLarge: true,
+                              onAdded: () {
+                                // Optional: Navigate to cart or show success
+                              },
+                            )
+                          : AnimatedAddToCartButton(
+                              product: ProductModel(
+                                id: 'temp',
+                                name: 'Smart Watch',
+                                price: 37.99,
+                                currency: 'USD',
+                                images: ['assets/images/watch1 1.png'],
+                                stock: 100,
+                              ),
+                              quantity: quantity,
+                              cartIconKey: cartIconKey,
+                              isLarge: true,
+                              onAdded: () {
+                                // Optional: Navigate to cart or show success
+                              },
                             ),
-                          ),
-                        ),
-                      ),
                     ),
                   ],
                 ),

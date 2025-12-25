@@ -69,7 +69,7 @@ class _MyProfileState extends State<MyProfile> {
       {"image": "assets/images/s2.png", "title": "My Orders", "screenRoute": "My Orders", "icon": Icons.shopping_bag_outlined},
       {"image": "assets/images/s3.png", "title": "Payments Options", "screenRoute": "image", "icon": Icons.payment_outlined},
       {"image": "assets/images/s4.png", "title": "Notification Settings", "screenRoute": "notification", "icon": Icons.notifications_outlined},
-      {"image": "assets/images/s4.png", "title": "Security Settings", "screenRoute": "security", "icon": Icons.shield_outlined},
+      // {"image": "assets/images/s4.png", "title": "Security Settings", "screenRoute": "security", "icon": Icons.shield_outlined},
       {"image": "assets/images/s5.png", "title": "Shipping Details", "screenRoute": "image", "icon": Icons.local_shipping_outlined},
       {"image": "assets/images/s2.png", "title": "Manage Categories", "screenRoute": "categories", "icon": Icons.category_outlined},
       {"image": "assets/images/s1.png", "title": "Chat Test", "screenRoute": "chat_test", "icon": Icons.bug_report_outlined},
@@ -117,11 +117,17 @@ class _MyProfileState extends State<MyProfile> {
                             "My Profile",
                             style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: btnTxtColor.value),
                           ),
-                          Container(
-                            height: 40,
-                            width: 40,
-                            decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(12)),
-                            child: Icon(Icons.settings, color: btnTxtColor.value, size: 20),
+                          InkWell(
+                            splashColor: Colors.transparent,
+                            onTap: () {
+                              Get.to(() => const SecuritySettings());
+                            },
+                            child: Container(
+                              height: 40,
+                              width: 40,
+                              decoration: BoxDecoration(color: Colors.white.withOpacity(0.2), borderRadius: BorderRadius.circular(12)),
+                              child: Icon(Icons.settings, color: btnTxtColor.value, size: 20),
+                            ),
                           ),
                         ],
                       ),
@@ -250,7 +256,7 @@ class _MyProfileState extends State<MyProfile> {
                                 child: Container(
                                   height: 36,
                                   decoration: BoxDecoration(
-                                    color: background.value,
+                                    color: background.value.withOpacity(0.3),
                                     borderRadius: BorderRadius.circular(12),
                                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: Offset(0, 4))],
                                   ),
@@ -261,7 +267,7 @@ class _MyProfileState extends State<MyProfile> {
                                       SizedBox(width: 6),
                                       Text(
                                         "Edit Profile",
-                                        style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
+                                        style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
                                       ),
                                     ],
                                   ),
@@ -276,7 +282,7 @@ class _MyProfileState extends State<MyProfile> {
                                   child: Container(
                                     height: 36,
                                     decoration: BoxDecoration(
-                                      color: background.value,
+                                      color: background.value.withOpacity(0.3),
                                       borderRadius: BorderRadius.circular(12),
                                       boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: Offset(0, 4))],
                                     ),
@@ -287,7 +293,7 @@ class _MyProfileState extends State<MyProfile> {
                                         SizedBox(width: 6),
                                         Text(
                                           "My Shop",
-                                          style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
+                                          style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
                                         ),
                                       ],
                                     ),
@@ -332,9 +338,11 @@ class _MyProfileState extends State<MyProfile> {
                               _showLogoutConfirmation(context);
                             } else if (profileList[index]["screenRoute"] == "notification") {
                               Get.to(() => const NotificationScreen());
-                            } else if (profileList[index]["screenRoute"] == "security") {
-                              Get.to(() => const SecuritySettings());
-                            } else if (profileList[index]["screenRoute"] == "My Orders") {
+                            }
+                            // else if (profileList[index]["screenRoute"] == "security") {
+                            //
+                            // }
+                            else if (profileList[index]["screenRoute"] == "My Orders") {
                               Get.to(() => MyOrders(backIcon: true));
                             } else if (profileList[index]["screenRoute"] == "My Messages") {
                               // Get.to(() => AllChats());
@@ -351,30 +359,30 @@ class _MyProfileState extends State<MyProfile> {
                             }
                           },
                           child: Container(
-                            margin: EdgeInsets.only(bottom: 12),
-                            padding: EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: isLogout ? Colors.red.withOpacity(0.05) : background.value,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: isLogout ? Colors.red.withOpacity(0.2) : lightGrey.value.withOpacity(0.5)),
-                              boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: Offset(0, 2))],
-                            ),
+                            // margin: EdgeInsets.only(bottom: 12),
+                            padding: EdgeInsets.symmetric(vertical: 12),
+                            // decoration: BoxDecoration(
+                            //   color: isLogout ? Colors.red.withOpacity(0.05) : background.value,
+                            //   borderRadius: BorderRadius.circular(16),
+                            //   border: Border.all(color: isLogout ? Colors.red.withOpacity(0.2) : lightGrey.value.withOpacity(0.5)),
+                            //   boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: Offset(0, 2))],
+                            // ),
                             child: Row(
                               children: [
                                 Container(
-                                  height: 48,
-                                  width: 48,
+                                  height: 38,
+                                  width: 38,
                                   decoration: BoxDecoration(
                                     color: isLogout ? Colors.red.withOpacity(0.1) : primaryColor.value.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(12),
+                                    borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Center(child: Icon(profileList[index]["icon"] ?? Icons.help_outline, color: isLogout ? Colors.red : primaryColor.value, size: 24)),
+                                  child: Center(child: Icon(profileList[index]["icon"] ?? Icons.help_outline, color: isLogout ? Colors.red : primaryColor.value, size: 18)),
                                 ),
                                 SizedBox(width: 16),
                                 Expanded(
                                   child: Text(
                                     "${profileList[index]["title"]}",
-                                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: isLogout ? Colors.red : grey3.value),
+                                    style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isLogout ? Colors.red : headingColor.value),
                                   ),
                                 ),
                                 Icon(Icons.arrow_forward_ios_rounded, size: 16, color: isLogout ? Colors.red : grey2.value),
@@ -532,14 +540,7 @@ class _MyProfileState extends State<MyProfile> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
                               child: authController.isLoading.value
-                                  ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
-                                      ),
-                                    )
+                                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
                                   : Text(
                                       'Save Changes',
                                       style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
@@ -594,10 +595,7 @@ class _MyProfileState extends State<MyProfile> {
     authController.isLoading.value = true;
 
     // Call update profile API
-    final success = await authController.updateExistingProfile(
-      fullName: nameController.text.trim(),
-      homeAddress: locationController.text.trim(),
-    );
+    final success = await authController.updateExistingProfile(fullName: nameController.text.trim(), homeAddress: locationController.text.trim());
 
     // Hide loading
     authController.isLoading.value = false;
