@@ -239,8 +239,29 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
           isLikeButton: true, // ✅ Flag to ensure liked heart is always primary color
         ),
         const SizedBox(width: 24),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: Colors.transparent),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedSwitcher(
+                duration: Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) {
+                  return ScaleTransition(scale: animation, child: child);
+                },
+                child: Icon(Icons.chat_bubble_outline, key: ValueKey('${Icons.chat_bubble_outline}'), size: 20, color: grey2.value),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                commentsCount.value.toString(),
+                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+              ),
+            ],
+          ),
+        ),
         // ✅ Use Obx to reactively update comments count
-        Obx(() => _buildActionButton(icon: Icons.chat_bubble_outline, label: commentsCount.value.toString())),
+        // Obx(() => _buildActionButton(icon: Icons.chat_bubble_outline, label: commentsCount.value.toString())),
         const SizedBox(width: 24),
         // ✅ Use Obx to reactively update shares count
         Obx(() => _buildActionButton(icon: Icons.share_outlined, label: sharesCount.value.toString(), onTap: _sharePost)),

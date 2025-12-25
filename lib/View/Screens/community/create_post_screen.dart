@@ -2,7 +2,9 @@ import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'dart:io';
+import 'dart:typed_data';
 import '../../../View/Widgets/imagePickerActionSheet.dart';
 import 'community_controller.dart';
 import 'models/post_model.dart';
@@ -20,6 +22,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final TextEditingController questionController = TextEditingController();
   final List<TextEditingController> pollOptionControllers = [];
   final ImagePicker _imagePicker = ImagePicker();
+  final Map<String, Uint8List?> _videoThumbnails = {}; // Cache for video thumbnails
 
   @override
   void initState() {
@@ -155,36 +158,36 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             fillColor: cardColor.value,
           ),
         ),
-        if (controller.selectedPostType.value != PostType.poll) ...[
-          const SizedBox(height: 12),
-          Text(
-            'Add details about your post...',
-            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: contentController,
-            maxLines: 4,
-            decoration: InputDecoration(
-              hintText: 'Tell us more about it...',
-              hintStyle: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: lightGrey.value),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: lightGrey.value),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: primaryColor.value),
-              ),
-              filled: true,
-              fillColor: cardColor.value,
-            ),
-          ),
-        ],
+        // if (controller.selectedPostType.value != PostType.poll) ...[
+        //   const SizedBox(height: 12),
+        //   Text(
+        //     'Add details about your post...',
+        //     style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: darkGrey.value),
+        //   ),
+        //   const SizedBox(height: 8),
+        //   TextField(
+        //     controller: contentController,
+        //     maxLines: 4,
+        //     decoration: InputDecoration(
+        //       hintText: 'Tell us more about it...',
+        //       hintStyle: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+        //       border: OutlineInputBorder(
+        //         borderRadius: BorderRadius.circular(12),
+        //         borderSide: BorderSide(color: lightGrey.value),
+        //       ),
+        //       enabledBorder: OutlineInputBorder(
+        //         borderRadius: BorderRadius.circular(12),
+        //         borderSide: BorderSide(color: lightGrey.value),
+        //       ),
+        //       focusedBorder: OutlineInputBorder(
+        //         borderRadius: BorderRadius.circular(12),
+        //         borderSide: BorderSide(color: primaryColor.value),
+        //       ),
+        //       filled: true,
+        //       fillColor: cardColor.value,
+        //     ),
+        //   ),
+        // ],
       ],
     );
   }
@@ -335,6 +338,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     child: GestureDetector(
                       onTap: () {
                         if (hasFiles) {
+                          final removedFile = controller.selectedMediaFiles[index];
+                          // Remove thumbnail from cache if it's a video
+                          if (controller.selectedPostType.value == PostType.video) {
+                            _videoThumbnails.remove(removedFile.path);
+                          }
                           controller.selectedMediaFiles.removeAt(index);
                         } else {
                           controller.selectedMediaUrls.removeAt(index);
@@ -357,23 +365,58 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   }
 
   Widget _buildMediaFromFile(File file) {
-    return controller.selectedPostType.value == PostType.image
-        ? Image.file(
-            file,
-            width: 120,
-            height: 120,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) {
-              return Container(
-                color: lightGrey.value,
-                child: Icon(Icons.image_not_supported, color: grey2.value),
-              );
-            },
-          )
-        : Container(
-            color: darkGrey.value.withOpacity(0.9),
-            child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 40),
+    if (controller.selectedPostType.value == PostType.image) {
+      return Image.file(
+        file,
+        width: 120,
+        height: 120,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) {
+          return Container(
+            color: lightGrey.value,
+            child: Icon(Icons.image_not_supported, color: grey2.value),
           );
+        },
+      );
+    } else {
+      // Video with thumbnail
+      final thumbnail = _videoThumbnails[file.path];
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (thumbnail != null)
+            Image.memory(
+              thumbnail,
+              width: 120,
+              height: 120,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return _buildVideoPlaceholder();
+              },
+            )
+          else
+            _buildVideoPlaceholder(),
+          // Play icon overlay
+          Center(
+            child: Container(
+              padding: EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.5),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.play_circle_filled, color: Colors.white, size: 32),
+            ),
+          ),
+        ],
+      );
+    }
+  }
+
+  Widget _buildVideoPlaceholder() {
+    return Container(
+      color: darkGrey.value.withOpacity(0.9),
+      child: Icon(Icons.videocam, color: btnTxtColor.value, size: 40),
+    );
   }
 
   Widget _buildMediaFromUrl(String url) {
@@ -489,10 +532,37 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         // Store the file locally (no immediate upload, like createShop.dart)
         final videoFile = File(video.path);
         controller.setSelectedMediaFile(videoFile);
+        
+        // Generate thumbnail for the video
+        _generateVideoThumbnail(videoFile);
       }
     } catch (e) {
       print('❌ Error picking video: $e');
       Get.snackbar('Error', 'Failed to pick video. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+    }
+  }
+
+  Future<void> _generateVideoThumbnail(File videoFile) async {
+    try {
+      print('📸 Generating thumbnail for video: ${videoFile.path}');
+      final thumbnail = await VideoThumbnail.thumbnailData(
+        video: videoFile.path,
+        imageFormat: ImageFormat.JPEG,
+        maxWidth: 300,
+        quality: 75,
+      );
+
+      if (thumbnail != null) {
+        setState(() {
+          _videoThumbnails[videoFile.path] = thumbnail;
+        });
+        print('✅ Thumbnail generated successfully');
+      } else {
+        print('⚠️ Failed to generate thumbnail');
+      }
+    } catch (e) {
+      print('❌ Error generating video thumbnail: $e');
+      // Don't show error to user, just use placeholder
     }
   }
 

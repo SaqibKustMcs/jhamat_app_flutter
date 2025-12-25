@@ -303,7 +303,7 @@ class ShopController extends GetxController {
       final shops = await _shopApiService.getMyShops();
       myShops.value = shops;
       hasShop.value = shops.isNotEmpty;
-      
+
       if (shops.isEmpty) {
         print('ℹ️ User has no shops yet');
       } else {
@@ -325,7 +325,7 @@ class ShopController extends GetxController {
       final shops = await _shopApiService.getMyShops();
       myShops.value = shops;
       hasShop.value = shops.isNotEmpty;
-      
+
       if (shops.isEmpty) {
         print('ℹ️ User has no shops yet');
       } else {
@@ -346,7 +346,7 @@ class ShopController extends GetxController {
       isLoading.value = true;
       final shops = await _shopApiService.getAllShops();
       allShops.value = shops;
-      
+
       if (shops.isEmpty) {
         print('ℹ️ No shops available');
       } else {
@@ -371,14 +371,7 @@ class ShopController extends GetxController {
   }
 
   /// Update shop
-  Future<void> updateShop({
-    required BuildContext context,
-    required String shopId,
-    String? shopName,
-    String? description,
-    File? profileImageFile,
-    File? coverImageFile,
-  }) async {
+  Future<void> updateShop({required BuildContext context, required String shopId, String? shopName, String? description, File? profileImageFile, File? coverImageFile}) async {
     try {
       isCreatingShop.value = true;
 
@@ -388,21 +381,13 @@ class ShopController extends GetxController {
 
       if (profileImageFile != null) {
         print('📤 Uploading profile image...');
-        profileImageUrl = await UploadMediaService().callUploadMedia(
-          context,
-          'images',
-          profileImageFile,
-        );
+        profileImageUrl = await UploadMediaService().callUploadMedia(context, 'images', profileImageFile);
         print('✅ Profile image uploaded: $profileImageUrl');
       }
 
       if (coverImageFile != null) {
         print('📤 Uploading cover image...');
-        coverImageUrl = await UploadMediaService().callUploadMedia(
-          context,
-          'images',
-          coverImageFile,
-        );
+        coverImageUrl = await UploadMediaService().callUploadMedia(context, 'images', coverImageFile);
         print('✅ Cover image uploaded: $coverImageUrl');
       }
 
@@ -414,13 +399,7 @@ class ShopController extends GetxController {
       print('  - Profile Image: $profileImageUrl');
       print('  - Cover Image: $coverImageUrl');
 
-      final result = await _shopApiService.updateShop(
-        shopId: shopId,
-        shopName: shopName,
-        description: description,
-        profileImage: profileImageUrl,
-        coverImage: coverImageUrl,
-      );
+      final result = await _shopApiService.updateShop(shopId: shopId, shopName: shopName, description: description, profileImage: profileImageUrl, coverImage: coverImageUrl);
 
       if (result == "OK") {
         // Show success message
@@ -461,9 +440,9 @@ class ShopController extends GetxController {
     try {
       isLoadingProducts.value = true;
       print('📦 Fetching products for shop: $shopId');
-      
+
       final products = await _productApiService.getShopProducts(shopId);
-      
+
       if (products.isNotEmpty) {
         shopProducts.value = products;
         print('✅ Loaded ${products.length} products');
@@ -492,13 +471,13 @@ class ShopController extends GetxController {
     try {
       isLoading.value = true;
       print('🗑️ Deleting product: $productId');
-      
+
       final success = await _productApiService.deleteProduct(productId);
-      
+
       if (success) {
         // Remove from local list
         shopProducts.removeWhere((product) => product.id == productId);
-        
+
         Get.snackbar(
           'Success',
           'Product deleted successfully',
@@ -531,9 +510,9 @@ class ShopController extends GetxController {
       isLoading.value = false;
     }
   }
-  
+
   /// Create a new product
-  Future<void> createProduct({
+  Future<bool> createProduct({
     required BuildContext context,
     required String shopId,
     required String shopCategoryId,
@@ -565,11 +544,11 @@ class ShopController extends GetxController {
     try {
       isLoading.value = true;
       print('📦 Creating product: $name for shop: $shopId');
-      
+
       // Upload images (REQUIRED)
       print('📸 Uploading ${imageFiles.length} product images...');
       List<String> imageUrls = [];
-      
+
       for (var imageFile in imageFiles) {
         try {
           final uploadResult = await UploadMediaService().callUploadMedia(
@@ -577,14 +556,14 @@ class ShopController extends GetxController {
             'products', // folder name
             imageFile,
           );
-          
+
           imageUrls.add(uploadResult);
           print('✅ Image uploaded: $uploadResult');
         } catch (e) {
           print('⚠️ Failed to upload image: $e');
         }
       }
-      
+
       if (imageUrls.isEmpty) {
         print('❌ No images were uploaded successfully');
         Get.snackbar(
@@ -595,9 +574,10 @@ class ShopController extends GetxController {
           colorText: Colors.white,
           margin: const EdgeInsets.all(10),
         );
-        return;
+        isLoading.value = false;
+        return false;
       }
-      
+
       // Create product via API
       final success = await _productApiService.createProduct(
         shopId: shopId,
@@ -627,25 +607,17 @@ class ShopController extends GetxController {
         material: material,
         condition: condition,
       );
-      
+
       if (success) {
         print('✅ Product created successfully');
-        
-        Get.snackbar(
-          'Success',
-          'Product created successfully!',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade400,
-          colorText: Colors.white,
-          margin: const EdgeInsets.all(10),
-          duration: const Duration(seconds: 2),
-        );
-        
-        // Refresh products list
-        await fetchShopProducts(shopId);
-        
-        // Go back
-        Get.back();
+
+        // Refresh shop products
+        if (shopId.isNotEmpty) {
+          fetchShopProducts(shopId);
+        }
+
+        isLoading.value = false;
+        return true;
       } else {
         print('❌ Product creation failed');
         Get.snackbar(
@@ -656,6 +628,8 @@ class ShopController extends GetxController {
           colorText: Colors.white,
           margin: const EdgeInsets.all(10),
         );
+        isLoading.value = false;
+        return false;
       }
     } catch (e) {
       print('❌ Create Product Exception: $e');
@@ -667,11 +641,11 @@ class ShopController extends GetxController {
         colorText: Colors.white,
         margin: const EdgeInsets.all(10),
       );
-    } finally {
       isLoading.value = false;
+      return false;
     }
   }
-  
+
   /// Update a product
   Future<void> updateProduct({
     required String productId,
@@ -686,7 +660,7 @@ class ShopController extends GetxController {
     try {
       isLoading.value = true;
       print('📝 Updating product: $productId');
-      
+
       final success = await _productApiService.updateProduct(
         productId: productId,
         name: name,
@@ -697,10 +671,10 @@ class ShopController extends GetxController {
         status: status,
         isFeatured: isFeatured,
       );
-      
+
       if (success) {
         print('✅ Product updated successfully');
-        
+
         // Update local product in list
         final index = shopProducts.indexWhere((p) => p.id == productId);
         if (index != -1) {
@@ -710,7 +684,7 @@ class ShopController extends GetxController {
             shopProducts[index] = updatedProduct;
           }
         }
-        
+
         Get.snackbar(
           'Success',
           'Product updated successfully!',
@@ -747,24 +721,13 @@ class ShopController extends GetxController {
   }
 
   /// Fetch featured products for home page
-  Future<void> fetchFeaturedProducts({
-    String sortBy = 'createdAt',
-    String sortOrder = 'desc',
-    int limit = 10,
-    int offset = 0,
-  }) async {
+  Future<void> fetchFeaturedProducts({String sortBy = 'createdAt', String sortOrder = 'desc', int limit = 10, int offset = 0}) async {
     try {
       isLoadingFeaturedProducts.value = true;
       print('🌟 Fetching featured products for home page...');
-      
-      final products = await _productApiService.getFeaturedProducts(
-        sortBy: sortBy,
-        sortOrder: sortOrder,
-        limit: limit,
-        offset: offset,
-        isFeatured: true,
-      );
-      
+
+      final products = await _productApiService.getFeaturedProducts(sortBy: sortBy, sortOrder: sortOrder, limit: limit, offset: offset, isFeatured: true);
+
       if (products.isNotEmpty) {
         featuredProducts.value = products;
         print('✅ Loaded ${products.length} featured products');

@@ -81,6 +81,9 @@ dependencies:
   qr_flutter: ^4.1.0
   device_info_plus: ^11.2.0
   uuid: ^4.5.2
+  video_thumbnail: ^0.5.3
+  video_player: ^2.8.2
+  chewie: ^1.7.4
 
 
 

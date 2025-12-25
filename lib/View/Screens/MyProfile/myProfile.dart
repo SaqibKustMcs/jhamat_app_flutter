@@ -7,8 +7,13 @@ import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
+import '../../../Services/uploadMediaService.dart';
 import '../../Widgets/customButton/custombutton.dart';
 import '../../Widgets/inputFields.dart';
+import '../../Widgets/imagePickerActionSheet.dart';
+import 'dart:io';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:image_picker/image_picker.dart';
 import '../Notification/notification.dart';
 import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
@@ -16,6 +21,7 @@ import '../community/community_list_screen.dart';
 import '../community/community_controller.dart';
 import '../SecuritySettings/securitySettings.dart';
 import '../AllCategories/allCategories.dart';
+import '../ImageViewer/image_viewer.dart';
 
 class MyProfile extends StatefulWidget {
   MyProfile({super.key});
@@ -31,6 +37,7 @@ class _MyProfileState extends State<MyProfile> {
 
   late ShopController shopController;
   late AuthController authController;
+  File? _selectedProfileImage; // Selected profile image file for upload
 
   @override
   void initState() {
@@ -86,8 +93,9 @@ class _MyProfileState extends State<MyProfile> {
   Widget build(BuildContext context) {
     return Obx(
       () => Scaffold(
-        backgroundColor: background.value,
+        backgroundColor: primaryColor.value,
         body: ListView(
+          padding: EdgeInsets.zero,
           children: [
             // Modern Header Section
             Container(
@@ -145,38 +153,60 @@ class _MyProfileState extends State<MyProfile> {
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: [
-                            Container(
-                              height: 100,
-                              width: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: btnTxtColor.value, width: 4),
-                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: Offset(0, 10))],
-                              ),
-                              child: ClipOval(
-                                child: profilePic != null && profilePic.isNotEmpty
-                                    ? Image.network(
-                                        profilePic,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
-                                      )
-                                    : Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                            InkWell(
+                              onTap: () {
+                                // Open image viewer if profile picture exists
+                                if (profilePic != null && profilePic.isNotEmpty) {
+                                  Get.to(
+                                    () => ImageViewer(
+                                      images: [profilePic],
+                                      initialIndex: 0,
+                                    ),
+                                    transition: Transition.fadeIn,
+                                    duration: Duration(milliseconds: 300),
+                                  );
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(50),
+                              child: Container(
+                                height: 100,
+                                width: 100,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: btnTxtColor.value, width: 2),
+                                  boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 20, offset: Offset(0, 10))],
+                                ),
+                                child: ClipOval(
+                                  child: _selectedProfileImage != null
+                                      ? Image.file(
+                                          _selectedProfileImage!,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (context, error, stackTrace) => Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                                        )
+                                      : profilePic != null && profilePic.isNotEmpty
+                                      ? CachedNetworkImage(
+                                          imageUrl: profilePic,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) =>
+                                              Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(btnTxtColor.value))),
+                                          errorWidget: (context, url, error) => Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                                        )
+                                      : Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                                ),
                               ),
                             ),
                             Positioned(
                               bottom: 0,
                               right: 0,
                               child: InkWell(
-                                onTap: () {
-                                  // Handle camera tap
-                                },
+                                onTap: () => _pickProfileImage(),
                                 child: Container(
                                   height: 32,
                                   width: 32,
                                   decoration: BoxDecoration(
                                     color: background.value,
                                     shape: BoxShape.circle,
-                                    border: Border.all(color: btnTxtColor.value, width: 3),
+                                    border: Border.all(color: btnTxtColor.value, width: 2),
                                     boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 8, offset: Offset(0, 4))],
                                   ),
                                   child: Icon(Icons.camera_alt, color: primaryColor.value, size: 16),
@@ -312,13 +342,16 @@ class _MyProfileState extends State<MyProfile> {
                 ),
               ),
             ),
+
             // Menu Section
             Container(
-              color: Colors.transparent,
+              color: background.value,
               padding: EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  SizedBox(height: 6),
+
                   Text(
                     "Account Settings",
                     style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
@@ -418,147 +451,273 @@ class _MyProfileState extends State<MyProfile> {
           emailController.text = user?.email ?? "";
           locationController.text = user?.homeAddress ?? user?.village ?? "";
 
-          return Obx(
-            () => Container(
-              decoration: BoxDecoration(
-                color: background.value,
-                borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
-              ),
-              child: Column(
-                children: [
-                  // Handle bar
-                  Container(
-                    margin: EdgeInsets.only(top: 12, bottom: 8),
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+          return StatefulBuilder(
+            builder: (BuildContext context, StateSetter setModalState) {
+              return Obx(
+                () => Container(
+                  decoration: BoxDecoration(
+                    color: background.value,
+                    borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
                   ),
-
-                  // Header
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Edit Profile',
-                          style: TextStyle(fontSize: 24, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                        ),
-                        IconButton(
-                          onPressed: () => Get.back(),
-                          icon: Icon(Icons.close, color: darkGrey.value),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  Divider(),
-
-                  // Content
-                  Expanded(
-                    child: SingleChildScrollView(
-                      controller: scrollController,
-                      padding: EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(height: 16),
-
-                          // Name Field (Editable)
-                          Text(
-                            'Full Name',
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                          SizedBox(height: 8),
-                          TextField(
-                            controller: nameController,
-                            style: TextStyle(color: darkGrey.value),
-                            decoration: InputDecoration(
-                              hintText: 'Enter your full name',
-                              hintStyle: TextStyle(color: grey2.value),
-                              filled: true,
-                              fillColor: lightGrey.value.withOpacity(0.5),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                              prefixIcon: Icon(Icons.person_outline, color: primaryColor.value, size: 20),
-                            ),
-                          ),
-                          SizedBox(height: 20),
-
-                          // Email Field (Disabled)
-                          Text(
-                            'Email',
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                          SizedBox(height: 8),
-                          TextField(
-                            controller: emailController,
-                            enabled: false,
-                            style: TextStyle(color: grey2.value),
-                            decoration: InputDecoration(
-                              hintText: 'Email cannot be changed',
-                              hintStyle: TextStyle(color: grey2.value),
-                              filled: true,
-                              fillColor: grey2.value.withOpacity(0.1),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                              prefixIcon: Icon(Icons.email_outlined, color: grey2.value, size: 20),
-                              suffixIcon: Icon(Icons.lock_outline, color: grey2.value, size: 18),
-                            ),
-                          ),
-                          SizedBox(height: 20),
-
-                          // Location Field (Editable)
-                          Text(
-                            'Location',
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                          SizedBox(height: 8),
-                          TextField(
-                            controller: locationController,
-                            style: TextStyle(color: darkGrey.value),
-                            decoration: InputDecoration(
-                              hintText: 'Enter your location/address',
-                              hintStyle: TextStyle(color: grey2.value),
-                              filled: true,
-                              fillColor: lightGrey.value.withOpacity(0.5),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-                              prefixIcon: Padding(
-                                padding: const EdgeInsets.only(left: 12.0, right: 8.0),
-                                child: Icon(Icons.location_on, color: primaryColor.value, size: 20),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: 32),
-
-                          // Save Button
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: authController.isLoading.value ? null : () => _saveProfile(),
-                              style: ElevatedButton.styleFrom(
-                                padding: EdgeInsets.symmetric(vertical: 16),
-                                backgroundColor: primaryColor.value,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              ),
-                              child: authController.isLoading.value
-                                  ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)))
-                                  : Text(
-                                      'Save Changes',
-                                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
-                                    ),
-                            ),
-                          ),
-                          SizedBox(height: 32),
-                        ],
+                  child: Column(
+                    children: [
+                      // Handle bar
+                      Container(
+                        margin: EdgeInsets.only(top: 12, bottom: 8),
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
                       ),
-                    ),
+
+                      // Header
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Edit Profile',
+                              style: TextStyle(fontSize: 24, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+                            ),
+                            IconButton(
+                              onPressed: () => Get.back(),
+                              icon: Icon(Icons.close, color: darkGrey.value),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      Divider(),
+
+                      // Content
+                      Expanded(
+                        child: SingleChildScrollView(
+                          controller: scrollController,
+                          padding: EdgeInsets.symmetric(horizontal: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(height: 16),
+
+                              // Profile Image Section
+                              Center(
+                                child: Column(
+                                  children: [
+                                    Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Container(
+                                          height: 100,
+                                          width: 100,
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: primaryColor.value, width: 3),
+                                            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10, offset: Offset(0, 4))],
+                                          ),
+                                          child: ClipOval(
+                                            child: _selectedProfileImage != null
+                                                ? Image.file(
+                                                    _selectedProfileImage!,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder: (context, error, stackTrace) => Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                                                  )
+                                                : Obx(() {
+                                                    final user = authController.currentUser.value;
+                                                    final profilePic = user?.displayPicture;
+                                                    return profilePic != null && profilePic.isNotEmpty
+                                                        ? CachedNetworkImage(
+                                                            imageUrl: profilePic,
+                                                            fit: BoxFit.cover,
+                                                            placeholder: (context, url) => Center(
+                                                              child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value)),
+                                                            ),
+                                                            errorWidget: (context, url, error) => Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover),
+                                                          )
+                                                        : Image.asset("assets/images/Ellipse 255.png", fit: BoxFit.cover);
+                                                  }),
+                                          ),
+                                        ),
+                                        Positioned(
+                                          bottom: 0,
+                                          right: 0,
+                                          child: InkWell(
+                                            onTap: () => _pickProfileImage(setModalState),
+                                            child: Container(
+                                              height: 32,
+                                              width: 32,
+                                              decoration: BoxDecoration(
+                                                color: primaryColor.value,
+                                                shape: BoxShape.circle,
+                                                border: Border.all(color: background.value, width: 3),
+                                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 8, offset: Offset(0, 4))],
+                                              ),
+                                              child: Icon(Icons.camera_alt, color: btnTxtColor.value, size: 16),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'Tap to change profile picture',
+                                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              SizedBox(height: 24),
+
+                              // Name Field (Editable)
+                              Text(
+                                'Full Name',
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                              ),
+                              SizedBox(height: 8),
+                              TextField(
+                                controller: nameController,
+                                style: TextStyle(color: darkGrey.value),
+                                decoration: InputDecoration(
+                                  hintText: 'Enter your full name',
+                                  hintStyle: TextStyle(color: grey2.value),
+                                  filled: true,
+                                  fillColor: lightGrey.value.withOpacity(0.5),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                  prefixIcon: Icon(Icons.person_outline, color: primaryColor.value, size: 20),
+                                ),
+                              ),
+                              SizedBox(height: 20),
+
+                              // Email Field (Disabled)
+                              Text(
+                                'Email',
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                              ),
+                              SizedBox(height: 8),
+                              TextField(
+                                controller: emailController,
+                                enabled: false,
+                                style: TextStyle(color: grey2.value),
+                                decoration: InputDecoration(
+                                  hintText: 'Email cannot be changed',
+                                  hintStyle: TextStyle(color: grey2.value),
+                                  filled: true,
+                                  fillColor: grey2.value.withOpacity(0.1),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                  prefixIcon: Icon(Icons.email_outlined, color: grey2.value, size: 20),
+                                  suffixIcon: Icon(Icons.lock_outline, color: grey2.value, size: 18),
+                                ),
+                              ),
+                              SizedBox(height: 20),
+
+                              // Location Field (Editable)
+                              Text(
+                                'Location',
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                              ),
+                              SizedBox(height: 8),
+                              TextField(
+                                controller: locationController,
+                                style: TextStyle(color: darkGrey.value),
+                                decoration: InputDecoration(
+                                  hintText: 'Enter your location/address',
+                                  hintStyle: TextStyle(color: grey2.value),
+                                  filled: true,
+                                  fillColor: lightGrey.value.withOpacity(0.5),
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                                  prefixIcon: Padding(
+                                    padding: const EdgeInsets.only(left: 12.0, right: 8.0),
+                                    child: Icon(Icons.location_on, color: primaryColor.value, size: 20),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: 32),
+
+                              // Save Button
+                              SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: authController.isLoading.value ? null : () => _saveProfile(),
+                                  style: ElevatedButton.styleFrom(
+                                    padding: EdgeInsets.symmetric(vertical: 16),
+                                    backgroundColor: primaryColor.value,
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  ),
+                                  child: authController.isLoading.value
+                                      ? Row(
+                                          mainAxisAlignment: MainAxisAlignment.center,
+                                          children: [
+                                            SizedBox(
+                                              width: 20,
+                                              height: 20,
+                                              child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(Colors.white)),
+                                            ),
+                                            SizedBox(width: 12),
+                                            Text(
+                                              'Saving...',
+                                              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
+                                            ),
+                                          ],
+                                        )
+                                      : Text(
+                                          'Save Changes',
+                                          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
+                                        ),
+                                ),
+                              ),
+                              SizedBox(height: 32),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+              );
+            },
           );
         },
       ),
     );
+  }
+
+  /// Pick profile image
+  Future<void> _pickProfileImage([StateSetter? setModalState]) async {
+    final imagePicker = ImagePickerActionSheet(
+      onCompletion: (file) async {
+        File? selectedFile;
+
+        // Handle different return types from ImagePickerActionSheet
+        if (file != null) {
+          if (file is File) {
+            selectedFile = file;
+          } else if (file is XFile) {
+            selectedFile = File(file.path);
+          } else if (file is String && file == 'No file selected.') {
+            print('ℹ️ No image selected');
+            return;
+          } else {
+            print('❌ Invalid file type: ${file.runtimeType}');
+            Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            return;
+          }
+
+          if (selectedFile != null) {
+            print('✅ Profile image selected: ${selectedFile.path}');
+            setState(() {
+              _selectedProfileImage = selectedFile;
+            });
+            // Update bottom sheet if it's open
+            if (setModalState != null) {
+              setModalState(() {});
+            }
+          }
+        } else {
+          print('ℹ️ No file selected');
+        }
+      },
+    );
+
+    imagePicker.showImagePickerActionSheet(context);
   }
 
   /// Save profile changes
@@ -594,8 +753,29 @@ class _MyProfileState extends State<MyProfile> {
     // Show loading
     authController.isLoading.value = true;
 
+    // Upload profile image if selected
+    String? profileImageUrl;
+    if (_selectedProfileImage != null) {
+      try {
+        profileImageUrl = await UploadMediaService().callUploadMedia(context, 'profile', _selectedProfileImage!);
+        print('✅ Profile image uploaded: $profileImageUrl');
+      } catch (e) {
+        print('❌ Error uploading profile image: $e');
+        authController.isLoading.value = false;
+        Get.snackbar(
+          'Error',
+          'Failed to upload profile picture. Please try again.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: errorTxtColor.value,
+          colorText: btnTxtColor.value,
+          margin: const EdgeInsets.all(10),
+        );
+        return;
+      }
+    }
+
     // Call update profile API
-    final success = await authController.updateExistingProfile(fullName: nameController.text.trim(), homeAddress: locationController.text.trim());
+    final success = await authController.updateExistingProfile(fullName: nameController.text.trim(), homeAddress: locationController.text.trim(), profilePic: profileImageUrl);
 
     // Hide loading
     authController.isLoading.value = false;
@@ -614,6 +794,9 @@ class _MyProfileState extends State<MyProfile> {
         margin: const EdgeInsets.all(10),
         duration: const Duration(seconds: 2),
       );
+
+      // Clear selected image
+      _selectedProfileImage = null;
 
       // Refresh the UI
       setState(() {});

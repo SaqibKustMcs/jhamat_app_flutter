@@ -836,6 +836,7 @@ class AuthController extends GetxController {
   Future<bool> updateExistingProfile({
     required String fullName,
     required String homeAddress,
+    String? profilePic,
   }) async {
     final user = currentUser.value;
     if (user == null) return false;
@@ -847,7 +848,7 @@ class AuthController extends GetxController {
       village: user.village ?? '',
       country: user.country ?? '',
       homeAddress: homeAddress,
-      profilePic: null, // Keep existing profile pic
+      profilePic: profilePic ?? user.displayPicture, // Use new profile pic or keep existing
       zipcode: user.zipcode ?? '',
     );
 

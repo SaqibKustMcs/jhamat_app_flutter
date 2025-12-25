@@ -18,6 +18,9 @@ import '../../Widgets/searchBar.dart';
 import '../../Widgets/promotional_carousel.dart';
 import '../../Widgets/shop_card.dart';
 import '../../Widgets/animated_add_to_cart.dart';
+import '../../Widgets/product_detail_bottom_sheet.dart';
+import '../../../Controllers/Auth/auth_controller.dart';
+import '../MyProfile/myProfile.dart';
 
 class HomeScreen extends StatefulWidget {
   HomeScreen({super.key});
@@ -30,7 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool isFavourite = false;
   // GlobalKey for cart icon to use as animation target
   final GlobalKey cartIconKey = GlobalKey();
-  
+
   List products = [
     {"pImage": "assets/images/mobile.svg", "name": "Mobiles"},
     {"pImage": "assets/images/watches.svg", "name": "Watches"},
@@ -48,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
   AppController appController = AppController();
   late ShopController shopController;
+  final AuthController authController = Get.find<AuthController>();
 
   @override
   void initState() {
@@ -93,31 +97,70 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                "Delivery address",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                          // Profile Image (Top Left)
+                          Obx(() {
+                            final user = authController.currentUser.value;
+                            final profilePic = user?.displayPicture;
+                            return InkWell(
+                              onTap: () {
+                                // Navigate to profile screen
+                                Get.to(() => MyProfile(), transition: Transition.rightToLeftWithFade);
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                height: 40,
+                                width: 40,
+                                decoration: BoxDecoration(
+                                  color: lightGrey.value,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: primaryColor.value.withOpacity(0.3), width: 1.5),
+                                ),
+                                child: profilePic != null && profilePic.isNotEmpty
+                                    ? ClipOval(
+                                        child: CachedNetworkImage(
+                                          imageUrl: profilePic,
+                                          fit: BoxFit.cover,
+                                          placeholder: (context, url) => Center(
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value),
+                                            ),
+                                          ),
+                                          errorWidget: (context, url, error) => Icon(Icons.person, color: grey2.value, size: 20),
+                                        ),
+                                      )
+                                    : Icon(Icons.person, color: grey2.value, size: 20),
                               ),
-                              Row(
-                                children: [
-                                  SvgPicture.asset("assets/images/Group 19.svg", height: 11, width: 9),
-                                  Container(
-                                    width: 160,
-                                    child: Text(
-                                      "1901 Thornridge Cir. Shiloh, Hawaii 81063",
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                            );
+                          }),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Delivery address",
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                                ),
+                                Row(
+                                  children: [
+                                    SvgPicture.asset("assets/images/Group 19.svg", height: 11, width: 9),
+                                    Container(
+                                      width: 160,
+                                      child: Text(
+                                        "1901 Thornridge Cir. Shiloh, Hawaii 81063",
+                                        textAlign: TextAlign.center,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                                      ),
                                     ),
-                                  ),
-                                  Icon(Icons.keyboard_arrow_down_rounded, color: grey3.value),
-                                ],
-                              ),
-                            ],
+                                    Icon(Icons.keyboard_arrow_down_rounded, color: grey3.value),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                           Row(
                             children: [
@@ -150,24 +193,12 @@ class _HomeScreenState extends State<HomeScreen> {
                                             top: 6,
                                             child: Container(
                                               padding: EdgeInsets.all(4),
-                                              decoration: BoxDecoration(
-                                                color: primaryColor.value,
-                                                shape: BoxShape.circle,
-                                              ),
-                                              constraints: BoxConstraints(
-                                                minWidth: 16,
-                                                minHeight: 16,
-                                              ),
+                                              decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
+                                              constraints: BoxConstraints(minWidth: 16, minHeight: 16),
                                               child: Center(
                                                 child: Text(
-                                                  cartController.cartItemCount.value > 99
-                                                      ? '99+'
-                                                      : cartController.cartItemCount.value.toString(),
-                                                  style: TextStyle(
-                                                    color: btnTxtColor.value,
-                                                    fontSize: 10,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
+                                                  cartController.cartItemCount.value > 99 ? '99+' : cartController.cartItemCount.value.toString(),
+                                                  style: TextStyle(color: btnTxtColor.value, fontSize: 10, fontWeight: FontWeight.bold),
                                                 ),
                                               ),
                                             ),
@@ -217,78 +248,20 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                           SliverList(
                             delegate: SliverChildListDelegate([
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    "Categories",
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                                  ),
-                                  InkWell(
-                                    onTap: () {
-                                      appController.selectedBOttomTabIndex.value = 1;
-                                      print(appController.selectedBOttomTabIndex.value);
-
-                                      Get.to(() => AllCategories(backIcon: true), transition: Transition.rightToLeftWithFade);
-                                    },
-                                    child: Text(
-                                      "View All",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: primaryColor.value),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 10),
                               Column(
                                 children: [
-                                  Container(
-                                    height: 88.76,
-                                    width: MediaQuery.of(context).size.width,
-                                    child: ListView.builder(
-                                      padding: EdgeInsets.zero,
-                                      itemCount: products.length,
-                                      scrollDirection: Axis.horizontal,
-                                      itemBuilder: (BuildContext context, int index) {
-                                        return Padding(
-                                          padding: index == 0 ? EdgeInsets.only(right: 12.0) : EdgeInsets.symmetric(horizontal: 12.0),
-                                          child: Container(
-                                            width: 56,
-                                            child: Column(
-                                              children: [
-                                                Container(
-                                                  height: 56,
-                                                  width: 56,
-                                                  padding: EdgeInsets.all(8),
-                                                  decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
-                                                  child: SvgPicture.asset("${products[index]['pImage']}", height: 26.82, width: 43.54),
-                                                ),
-                                                SizedBox(height: 12),
-                                                Text(
-                                                  "${products[index]["name"]}",
-                                                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  SizedBox(height: 24),
                                   Row(
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       Text(
-                                        "Featured",
+                                        "Featured Products",
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
                                       ),
                                       Text(
                                         "View All",
                                         textAlign: TextAlign.center,
-                                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: primaryColor.value),
+                                        style: TextStyle(fontSize: 13, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: primaryColor.value),
                                       ),
                                     ],
                                   ),
@@ -324,7 +297,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Text(
               "Featured Shops",
-              style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
             ),
             Text(
               "View All",
@@ -523,13 +496,32 @@ class _HomeScreenState extends State<HomeScreen> {
     final effectivePrice = product.effectivePrice;
     final originalPrice = product.price;
 
-    return Container(
-      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
+    // Check if user owns this product's shop
+    final currentUser = authController.currentUser.value;
+    final isOwner = currentUser?.id != null && product.shopId != null
+        ? shopController.allShops.any((shop) => shop.id == product.shopId && shop.ownerId == currentUser!.id)
+        : false;
+
+    return InkWell(
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => ProductDetailBottomSheet(
+            product: product,
+            isOwner: isOwner,
+          ),
+        );
+      },
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
             children: [
               // Product Image
               Container(
@@ -624,14 +616,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 SizedBox(height: 11),
                 // Animated Add to Cart Button
-                AnimatedAddToCartButton(
-                  product: product,
-                  cartIconKey: cartIconKey,
-                ),
+                AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
               ],
             ),
           ),
         ],
+      ),
       ),
     );
   }

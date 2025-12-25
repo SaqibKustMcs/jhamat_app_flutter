@@ -12,6 +12,7 @@ import '../Screens/HomeScreen/homeScreen.dart';
 import '../Screens/MyProfile/myProfile.dart';
 import '../Screens/WishList/wishList.dart';
 import '../Screens/ChatList/chatList.dart';
+import '../Screens/community/community_list_screen.dart';
 
 class BottomNavBar extends StatefulWidget {
   const BottomNavBar({super.key});
@@ -76,7 +77,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
                 _buildTabItem(index: 1, icon: Icons.category_outlined, label: "Categories"),
                 _buildTabItem(index: 2, icon: Icons.chat_bubble_outline, label: "Chat"),
                 _buildTabItem(index: 3, icon: Icons.shopping_bag_outlined, label: "Orders"),
-                _buildTabItem(index: 4, icon: Icons.person_outline, label: "Profile"),
+                _buildTabItem(index: 4, icon: Icons.people_outline, label: "Community"),
               ],
             ),
           ),
@@ -97,7 +98,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
       case 3:
         return KeyedSubtree(key: ValueKey('orders_$index'), child: MyOrders());
       case 4:
-        return KeyedSubtree(key: ValueKey('profile_$index'), child: MyProfile());
+        return KeyedSubtree(key: ValueKey('community_$index'), child: CommunityListScreen());
       default:
         return Container();
     }

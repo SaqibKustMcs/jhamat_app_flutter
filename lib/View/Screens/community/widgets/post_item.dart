@@ -1,6 +1,10 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:video_player/video_player.dart';
+import 'package:chewie/chewie.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
+import 'dart:typed_data';
 import '../models/post_model.dart';
 import '../community_controller.dart';
 import 'poll_post_widget.dart';
@@ -21,6 +25,89 @@ class PostItem extends StatefulWidget {
 
 class _PostItemState extends State<PostItem> {
   bool _showComments = false;
+  VideoPlayerController? _videoController;
+  ChewieController? _chewieController;
+  bool _isVideoInitialized = false;
+  bool _isVideoPlaying = false;
+  Uint8List? _videoThumbnail;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.post.isVideo && widget.post.mediaUrls != null && widget.post.mediaUrls!.isNotEmpty) {
+      _initializeVideo();
+    }
+  }
+
+  Future<void> _initializeVideo() async {
+    try {
+      final videoUrl = widget.post.mediaUrls!.first;
+      print('🎥 Initializing video player for: $videoUrl');
+
+      // Generate thumbnail first
+      _generateThumbnail(videoUrl);
+
+      // Initialize video player
+      _videoController = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      await _videoController!.initialize();
+
+      if (mounted) {
+        setState(() {
+          _isVideoInitialized = true;
+        });
+
+        // Create Chewie controller
+        _chewieController = ChewieController(
+          videoPlayerController: _videoController!,
+          autoPlay: false,
+          looping: false,
+          aspectRatio: _videoController!.value.aspectRatio,
+          showControls: true,
+          materialProgressColors: ChewieProgressColors(
+            playedColor: primaryColor.value,
+            handleColor: primaryColor.value,
+            backgroundColor: grey2.value.withOpacity(0.3),
+            bufferedColor: grey2.value.withOpacity(0.5),
+          ),
+          placeholder: _videoThumbnail != null
+              ? Image.memory(_videoThumbnail!, fit: BoxFit.cover)
+              : Container(
+                  color: darkGrey.value,
+                  child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 60),
+                ),
+          autoInitialize: true,
+        );
+      }
+    } catch (e) {
+      print('❌ Error initializing video: $e');
+      if (mounted) {
+        setState(() {
+          _isVideoInitialized = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _generateThumbnail(String videoUrl) async {
+    try {
+      final thumbnail = await VideoThumbnail.thumbnailData(video: videoUrl, imageFormat: ImageFormat.JPEG, maxWidth: 300, quality: 75);
+
+      if (thumbnail != null && mounted) {
+        setState(() {
+          _videoThumbnail = thumbnail;
+        });
+      }
+    } catch (e) {
+      print('⚠️ Error generating thumbnail: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _videoController?.dispose();
+    _chewieController?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -193,13 +280,13 @@ class _PostItemState extends State<PostItem> {
     return Container(
       margin: const EdgeInsets.only(top: 12),
       width: double.infinity,
-      height: 200,
+      // height: 200,
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: lightGrey.value),
       child: ClipRRect(
         // borderRadius: BorderRadius.circular(8),
         child: Image.network(
           widget.post.mediaUrls!.first,
-          fit: BoxFit.cover,
+          fit: BoxFit.contain,
           errorBuilder: (context, error, stackTrace) {
             return Container(
               color: lightGrey.value,
@@ -241,25 +328,34 @@ class _PostItemState extends State<PostItem> {
   }
 
   Widget _buildVideoPlayer() {
+    if (!widget.post.isVideo || widget.post.mediaUrls == null || widget.post.mediaUrls!.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
     return Container(
       margin: const EdgeInsets.only(top: 12),
       width: double.infinity,
-      height: 200,
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: darkGrey.value),
+      height: 250,
+      decoration: BoxDecoration(color: darkGrey.value),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            // Placeholder for video player
-            Container(
-              color: darkGrey.value.withOpacity(0.9),
-              child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 60),
-            ),
-            // Video thumbnail would go here
-            // VideoPlayer widget would be implemented here
-          ],
-        ),
+        child: _isVideoInitialized && _chewieController != null
+            ? Chewie(controller: _chewieController!)
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  // Show thumbnail while loading
+                  if (_videoThumbnail != null)
+                    Image.memory(_videoThumbnail!, width: double.infinity, height: 250, fit: BoxFit.cover)
+                  else
+                    Container(
+                      color: darkGrey.value.withOpacity(0.9),
+                      child: Icon(Icons.play_circle_outline, color: btnTxtColor.value, size: 60),
+                    ),
+                  // Loading indicator
+                  if (!_isVideoInitialized) CircularProgressIndicator(valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value)),
+                ],
+              ),
       ),
     );
   }
@@ -280,16 +376,37 @@ class _PostItemState extends State<PostItem> {
             isLikeButton: true, // ✅ Flag to ensure liked heart is always primary color
           ),
           const SizedBox(width: 24),
-          _buildActionButton(
-            icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
-            label: '${widget.post.commentsCount}', // ✅ Shows count including replies
-            isActive: _showComments,
-            onTap: () {
-              // setState(() {
-              //   _showComments = !_showComments;
-              // });
-            },
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), color: Colors.transparent),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: Duration(milliseconds: 200),
+                  transitionBuilder: (child, animation) {
+                    return ScaleTransition(scale: animation, child: child);
+                  },
+                  child: Icon(Icons.chat_bubble_outline, key: ValueKey('${Icons.chat_bubble_outline}'), size: 20, color: grey2.value),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  "${widget.post.commentsCount}",
+                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+                ),
+              ],
+            ),
           ),
+          // _buildActionButton(
+          //   icon: _showComments ? Icons.chat_bubble : Icons.chat_bubble_outline,
+          //   label: '${widget.post.commentsCount}', // ✅ Shows count including replies
+          //   isActive: _showComments,
+          //   onTap: () {
+          //     // setState(() {
+          //     //   _showComments = !_showComments;
+          //     // });
+          //   },
+          // ),
           const SizedBox(width: 24),
           _buildActionButton(
             icon: widget.post.isShared ? Icons.share : Icons.share_outlined,

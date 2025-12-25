@@ -25,7 +25,7 @@ class ImagePickerActionSheet {
 
   showImagePickerActionSheet(context) {
     showModalBottomSheet(
-      backgroundColor: primaryBackgroundColor.value,
+      backgroundColor: background.value,
       context: context,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.only(topRight: Radius.circular(15), topLeft: Radius.circular(15)),
@@ -376,7 +376,7 @@ class ImagePickerActionSheet {
       final bytes = await file.readAsBytes();
       final originalSizeKB = bytes.length ~/ 1024;
       print('📏 Original image size: ${originalSizeKB}KB');
-      
+
       img.Image? image = img.decodeImage(bytes);
       if (image == null) {
         print('❌ Failed to decode image');
@@ -388,7 +388,7 @@ class ImagePickerActionSheet {
       // Calculate new dimensions while maintaining aspect ratio
       int newWidth = image.width;
       int newHeight = image.height;
-      
+
       if (image.width > maxWidth || image.height > maxHeight) {
         double aspectRatio = image.width / image.height;
         if (image.width > image.height) {
@@ -410,21 +410,21 @@ class ImagePickerActionSheet {
       int fileSizeKB;
       int attempts = 0;
       const maxAttempts = 10;
-      
+
       do {
         resizedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: quality));
         fileSizeKB = resizedBytes.length ~/ 1024;
         print('💾 Attempt ${attempts + 1}: Quality: $quality, Size: ${fileSizeKB}KB');
-        
+
         if (fileSizeKB <= maxFileSizeKB) {
           break;
         }
-        
+
         attempts++;
-        
+
         // Reduce quality more aggressively
         quality -= 5;
-        
+
         // If quality gets too low or too many attempts, reduce dimensions
         if (quality < 40 || attempts >= maxAttempts) {
           newWidth = (newWidth * 0.75).round(); // Reduce by 25%
@@ -432,11 +432,11 @@ class ImagePickerActionSheet {
           resized = img.copyResize(image, width: newWidth, height: newHeight);
           quality = 60; // Reset quality for new dimensions
           print('📐 Reducing dimensions to: ${newWidth}x${newHeight}');
-          
+
           // If still too large after dimension reduction, use very low quality
           resizedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 50));
           fileSizeKB = resizedBytes.length ~/ 1024;
-          
+
           // Last resort: reduce even more
           if (fileSizeKB > maxFileSizeKB) {
             newWidth = (newWidth * 0.7).round();
@@ -456,7 +456,7 @@ class ImagePickerActionSheet {
       final resizedFile = File(p.join(tempDir.path, 'resized_${timestamp}_${p.basename(file.path)}'));
 
       await resizedFile.writeAsBytes(resizedBytes);
-      
+
       final finalSizeKB = resizedFile.lengthSync() ~/ 1024;
       print('✅ Final resized image size: ${finalSizeKB}KB (reduced from ${originalSizeKB}KB) - Dimensions: ${resized.width}x${resized.height}');
 
@@ -649,7 +649,7 @@ class ImagePickerActionSheet {
       // ✅ Resize image before upload to prevent 413 error (aggressive compression)
       File originalFile = File(pickedFile.path);
       File resizedFile = await resizeImage(originalFile, maxWidth: 800, maxHeight: 800, maxFileSizeKB: 200);
-      
+
       // ✅ Pass resized file to callback
       this.onCompletion?.call(XFile(resizedFile.path));
     } else {

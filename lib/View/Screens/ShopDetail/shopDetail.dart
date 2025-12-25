@@ -12,6 +12,7 @@ import '../../../Models/Product/product_model.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
 import '../../../Controllers/Cart/cart_controller.dart';
 import '../../../View/Widgets/animated_add_to_cart.dart';
+import '../../../View/Widgets/product_detail_bottom_sheet.dart';
 import '../EditShop/editShop.dart';
 import '../ShopHub/shopHub.dart';
 import '../ChatDetail/chatDetail.dart';
@@ -822,11 +823,12 @@ class _ShopDetailState extends State<ShopDetail> {
             ],
           ),
           SizedBox(height: 16),
+          // Calculate grid height based on number of items
           GridView.builder(
-            padding: EdgeInsets.zero,
             shrinkWrap: true,
+            padding: EdgeInsets.zero,
             physics: NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 200, mainAxisExtent: 200, crossAxisSpacing: 9, mainAxisSpacing: 9),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: 200, crossAxisSpacing: 9, mainAxisSpacing: 9),
             itemCount: shopController.shopProducts.length,
             itemBuilder: (context, index) {
               final product = shopController.shopProducts[index];
@@ -858,114 +860,142 @@ class _ShopDetailState extends State<ShopDetail> {
     final hasDiscount = product.hasDiscount;
     final effectivePrice = product.effectivePrice;
     final originalPrice = product.price;
+    final isOwner = _isOwnerShop();
 
-    return Container(
-      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Stack(
-            children: [
-              // Product Image
-              Container(
-                height: 112.5,
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: primaryColor.value,
-                  borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
-                  child: imageUrl != null && imageUrl.isNotEmpty
-                      ? CachedNetworkImage(
-                          imageUrl: imageUrl,
-                          fit: BoxFit.cover,
-                          placeholder: (context, url) => Container(
-                            color: lightGrey.value,
-                            child: Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value))),
-                          ),
-                          errorWidget: (context, url, error) => Container(
-                            color: lightGrey.value,
-                            child: Icon(Icons.image_not_supported, color: grey2.value, size: 40),
-                          ),
-                        )
-                      : Container(
-                          color: lightGrey.value,
-                          child: Icon(Icons.image, color: grey2.value, size: 40),
-                        ),
-                ),
-              ),
-              // Discount Badge
-              if (hasDiscount)
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Container(
-                    padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(color: redCardColor.value, borderRadius: BorderRadius.circular(4)),
-                    child: Text(
-                      '-${product.discountPercentage.toStringAsFixed(0)}%',
-                      style: TextStyle(fontSize: 10, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
-                    ),
-                  ),
-                ),
-              // Favorite Button
-              Positioned(
-                top: 10,
-                right: 10,
-                child: InkWell(
-                  onTap: () {
-                    // TODO: Implement favorite functionality
-                    print('Toggle favorite for product: ${product.id}');
-                  },
-                  child: Container(
-                    width: 24,
-                    height: 24.5,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: cardColor.value),
-                    child: Center(child: SvgPicture.asset("assets/images/Heart.svg")),
-                  ),
-                ),
-              ),
-            ],
+    return InkWell(
+      onTap: () {
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          isDismissible: true,
+          backgroundColor: Colors.transparent,
+          builder: (context) => ProductDetailBottomSheet(
+            product: product,
+            isOwner: isOwner,
+            onProductUpdated: () {
+              // Refresh products after update
+              if (widget.shop.id != null) {
+                shopController.fetchShopProducts(widget.shop.id!);
+              }
+            },
+            onProductDeleted: () {
+              // Refresh products after delete
+              if (widget.shop.id != null) {
+                shopController.fetchShopProducts(widget.shop.id!);
+              }
+            },
           ),
-          // Product Details
-          Padding(
-            padding: const EdgeInsets.all(13.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        );
+      },
+      borderRadius: BorderRadius.circular(6),
+      child: Container(
+        decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
               children: [
-                // Product Name
-                Text(
-                  product.name ?? 'Unnamed Product',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
+                // Product Image
+                Container(
+                  height: 112.5,
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: primaryColor.value,
+                    borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                    child: imageUrl != null && imageUrl.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: imageUrl,
+                            fit: BoxFit.cover,
+                            placeholder: (context, url) => Container(
+                              color: lightGrey.value,
+                              child: Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value))),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              color: lightGrey.value,
+                              child: Icon(Icons.image_not_supported, color: grey2.value, size: 40),
+                            ),
+                          )
+                        : Container(
+                            color: lightGrey.value,
+                            child: Icon(Icons.image, color: grey2.value, size: 40),
+                          ),
+                  ),
                 ),
-                SizedBox(height: 4),
-                // Price
-                Row(
-                  children: [
-                    Text(
-                      '${product.currency ?? 'PKR'} ${effectivePrice.toStringAsFixed(0)}',
-                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                    ),
-                    if (hasDiscount) ...[
-                      SizedBox(width: 6),
-                      Text(
-                        '${product.currency ?? 'PKR'} ${originalPrice?.toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value, decoration: TextDecoration.lineThrough),
+                // Discount Badge
+                if (hasDiscount)
+                  Positioned(
+                    top: 8,
+                    left: 8,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(color: redCardColor.value, borderRadius: BorderRadius.circular(4)),
+                      child: Text(
+                        '-${product.discountPercentage.toStringAsFixed(0)}%',
+                        style: TextStyle(fontSize: 10, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
                       ),
-                    ],
-                  ],
+                    ),
+                  ),
+                // Favorite Button
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: InkWell(
+                    onTap: () {
+                      // TODO: Implement favorite functionality
+                      print('Toggle favorite for product: ${product.id}');
+                    },
+                    child: Container(
+                      width: 24,
+                      height: 24.5,
+                      decoration: BoxDecoration(shape: BoxShape.circle, color: cardColor.value),
+                      child: Center(child: SvgPicture.asset("assets/images/Heart.svg")),
+                    ),
+                  ),
                 ),
-                _isOwnerShop() ? SizedBox() : SizedBox(height: 11),
-                // Animated Add to Cart Button (only show if not owner's shop)
-                _isOwnerShop() ? SizedBox() : AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
               ],
             ),
-          ),
-        ],
+            // Product Details
+            Padding(
+              padding: const EdgeInsets.all(13.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Product Name
+                  Text(
+                    product.name ?? 'Unnamed Product',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
+                  ),
+                  SizedBox(height: 4),
+                  // Price
+                  Row(
+                    children: [
+                      Text(
+                        '${product.currency ?? 'PKR'} ${effectivePrice.toStringAsFixed(0)}',
+                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      ),
+                      if (hasDiscount) ...[
+                        SizedBox(width: 6),
+                        Text(
+                          '${product.currency ?? 'PKR'} ${originalPrice?.toStringAsFixed(0)}',
+                          style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value, decoration: TextDecoration.lineThrough),
+                        ),
+                      ],
+                    ],
+                  ),
+                  _isOwnerShop() ? SizedBox() : SizedBox(height: 11),
+                  // Animated Add to Cart Button (only show if not owner's shop)
+                  _isOwnerShop() ? SizedBox() : AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

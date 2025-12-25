@@ -207,7 +207,7 @@ class _AddProductState extends State<AddProduct> {
     final discountPrice = discountPriceController.text.trim().isNotEmpty ? double.tryParse(discountPriceController.text.trim()) : null;
 
     // Call create product
-    await shopController.createProduct(
+    final success = await shopController.createProduct(
       context: context,
       shopId: widget.shop.id!,
       shopCategoryId: selectedShopCategory!.id!,
@@ -227,6 +227,21 @@ class _AddProductState extends State<AddProduct> {
       isFeatured: isFeatured,
       imageFiles: productImages,
     );
+
+    // If product created successfully, navigate back and show success toast
+    if (success) {
+      Get.back(); // Navigate back one screen
+      Get.snackbar(
+        'Success',
+        'Product created successfully!',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.green.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+        duration: const Duration(seconds: 2),
+        icon: Icon(Icons.check_circle, color: Colors.white),
+      );
+    }
   }
 
   @override
