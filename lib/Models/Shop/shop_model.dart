@@ -1,3 +1,5 @@
+import '../Auth/user_model.dart';
+
 /// Shop Model - Represents a shop from the API
 class ShopModel {
   String? id;
@@ -8,6 +10,7 @@ class ShopModel {
   String? coverImage;
   String? description;
   String? ownerId;
+  UserModel? owner; // Populated owner user object
   bool? isVerified;
   String? status;
   List<String>? followers;
@@ -24,6 +27,7 @@ class ShopModel {
     this.coverImage,
     this.description,
     this.ownerId,
+    this.owner,
     this.isVerified,
     this.status,
     this.followers,
@@ -50,6 +54,19 @@ class ShopModel {
       }).where((id) => id.isNotEmpty).cast<String>().toList();
     }
 
+    // Handle owner/user - can be string ID or populated user object
+    UserModel? ownerUser;
+    String? extractedOwnerId;
+    
+    if (json['user'] != null && json['user'] is Map<String, dynamic>) {
+      // Populated user object
+      ownerUser = UserModel.fromJson(json['user']);
+      extractedOwnerId = ownerUser.id;
+    } else if (json['ownerId'] != null) {
+      // Just the owner ID
+      extractedOwnerId = json['ownerId'] is String ? json['ownerId'] : _extractId(json['ownerId']);
+    }
+
     return ShopModel(
       id: json['_id'] ?? json['id'],
       shopName: json['shopName'],
@@ -60,7 +77,8 @@ class ShopModel {
       profileImage: json['profileImage'],
       coverImage: json['coverImage'],
       description: json['description'],
-      ownerId: json['ownerId'],
+      ownerId: extractedOwnerId,
+      owner: ownerUser,
       isVerified: json['isVerified'],
       status: json['status'],
       followers: followersList?.isNotEmpty == true ? followersList : null,

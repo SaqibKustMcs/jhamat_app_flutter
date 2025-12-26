@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:dots_indicator/dots_indicator.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../Models/Product/product_model.dart';
+import '../../Models/Shop/shop_model.dart';
 import '../../Controllers/Auth/auth_controller.dart';
 import '../../Controllers/Shop/shop_controller.dart';
 import '../../Constants/colors.dart';
 import '../Screens/AddProduct/addProduct.dart';
 import '../Screens/ImageViewer/image_viewer.dart';
+import '../Screens/ShopDetail/shopDetail.dart';
 
 /// Reusable Product Detail Bottom Sheet Widget
 /// Shows product details with edit/delete options if user is the owner
@@ -25,6 +28,10 @@ class ProductDetailBottomSheet extends StatefulWidget {
 class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
   late PageController _pageController;
   late double _currentPage;
+  final ShopController _shopController = Get.find<ShopController>();
+  final AuthController _authController = Get.find<AuthController>();
+  ShopModel? _shop;
+  bool _isLoadingShop = false;
 
   @override
   void initState() {
@@ -36,6 +43,27 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
         _currentPage = _pageController.page ?? 0.0;
       });
     });
+    _loadShopInfo();
+  }
+
+  Future<void> _loadShopInfo() async {
+    if (widget.product.shopId == null) return;
+    
+    setState(() => _isLoadingShop = true);
+    try {
+      // First check if shop is already in the lists
+      _shop = _shopController.allShops.firstWhereOrNull((s) => s.id == widget.product.shopId) 
+          ?? _shopController.myShops.firstWhereOrNull((s) => s.id == widget.product.shopId);
+      
+      // If not found, fetch it
+      if (_shop == null) {
+        _shop = await _shopController.getShopById(widget.product.shopId!);
+      }
+    } catch (e) {
+      print('❌ Error loading shop info: $e');
+    } finally {
+      setState(() => _isLoadingShop = false);
+    }
   }
 
   @override
@@ -278,6 +306,14 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
                           Divider(),
                           SizedBox(height: 16),
 
+                          // Shop Information Section
+                          if (_shop != null) ...[
+                            _buildShopInfoSection(),
+                            SizedBox(height: 24),
+                            Divider(),
+                            SizedBox(height: 16),
+                          ],
+
                           // Description
                           if (widget.product.description != null && widget.product.description!.isNotEmpty) ...[
                             Text(
@@ -381,6 +417,204 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
             style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildShopInfoSection() {
+    if (_shop == null) {
+      return SizedBox.shrink();
+    }
+
+    final shop = _shop!;
+    // Use populated owner from shop, or try to find in loggedInUsers
+    final owner = shop.owner ?? (shop.ownerId != null 
+        ? _authController.loggedInUsers.firstWhereOrNull((u) => u.id == shop.ownerId)
+        : null);
+    
+    return InkWell(
+      onTap: () {
+        Get.back();
+        Get.to(() => ShopDetail(shop: shop, isOwner: widget.isOwner));
+      },
+      child: Container(
+        padding: EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardColor.value,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor.value),
+          boxShadow: appShadow.value,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.store, color: primaryColor.value, size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Shop Information',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w700,
+                    color: darkGrey.value,
+                  ),
+                ),
+              ],
+            ),
+            SizedBox(height: 16),
+            Row(
+              children: [
+                // Shop Image
+                Container(
+                  width: 60,
+                  height: 60,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: borderColor.value),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: shop.profileImage != null && shop.profileImage!.isNotEmpty
+                        ? CachedNetworkImage(
+                            imageUrl: shop.profileImage!,
+                            fit: BoxFit.cover,
+                            errorWidget: (context, url, error) => Container(
+                              color: lightGrey.value,
+                              child: Icon(Icons.store, color: grey2.value, size: 30),
+                            ),
+                            placeholder: (context, url) => Container(
+                              color: lightGrey.value,
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: primaryColor.value,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Container(
+                            color: lightGrey.value,
+                            child: Icon(Icons.store, color: grey2.value, size: 30),
+                          ),
+                  ),
+                ),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Shop Name
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              shop.shopName ?? 'Shop',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontFamily: "Nunito Sans",
+                                fontWeight: FontWeight.w700,
+                                color: darkGrey.value,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (shop.isVerified == true) ...[
+                            SizedBox(width: 6),
+                            Icon(Icons.verified, color: primaryColor.value, size: 18),
+                          ],
+                        ],
+                      ),
+                      SizedBox(height: 4),
+                      // Owner Info
+                      if (owner != null) ...[
+                        Row(
+                          children: [
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(color: borderColor.value, width: 1),
+                              ),
+                              child: ClipOval(
+                                child: owner.profilePic != null && owner.profilePic!.isNotEmpty
+                                    ? CachedNetworkImage(
+                                        imageUrl: owner.profilePic!,
+                                        fit: BoxFit.cover,
+                                        errorWidget: (context, url, error) => Icon(Icons.person, size: 12, color: grey2.value),
+                                        placeholder: (context, url) => Container(
+                                          color: lightGrey.value,
+                                          child: Center(
+                                            child: SizedBox(
+                                              width: 10,
+                                              height: 10,
+                                              child: CircularProgressIndicator(strokeWidth: 1, color: primaryColor.value),
+                                            ),
+                                          ),
+                                        ),
+                                      )
+                                    : Icon(Icons.person, size: 12, color: grey2.value),
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                owner.fullName ?? 'Owner',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontFamily: "Nunito Sans",
+                                  fontWeight: FontWeight.w500,
+                                  color: grey2.value,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: 6),
+                      ],
+                      // Followers Count
+                      Row(
+                        children: [
+                          Icon(Icons.people_outline, size: 14, color: grey2.value),
+                          SizedBox(width: 4),
+                          Text(
+                            '${shop.followers?.length ?? 0} ${(shop.followers?.length ?? 0) == 1 ? 'follower' : 'followers'}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontFamily: "Nunito Sans",
+                              fontWeight: FontWeight.w400,
+                              color: grey2.value,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(Icons.arrow_forward_ios, size: 16, color: grey2.value),
+              ],
+            ),
+            if (shop.description != null && shop.description!.isNotEmpty) ...[
+              SizedBox(height: 12),
+              Text(
+                shop.description!,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w400,
+                  color: grey2.value,
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
