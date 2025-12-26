@@ -18,202 +18,140 @@ class MyOrders extends StatefulWidget {
   State<MyOrders> createState() => _MyOrdersState();
 }
 
-class _MyOrdersState extends State<MyOrders> {
+class _MyOrdersState extends State<MyOrders> with SingleTickerProviderStateMixin {
   AppController appController = AppController();
+  late TabController _tabController;
+
   List processingOrders = [
-    {
-      "orderId": "Order ID: 56281",
-      "image": "assets/images/cart11.png",
-      "name": "Lather Strips WatchMonitor LG 22”inc 4K 120Fps",
-      "price": "\$ 169.99",
-      "itemCount": "1 Item",
-      "status": "Waiting",
-    },
+    {"orderId": "Order ID: 56281", "image": "assets/images/cart11.png", "name": "Lather Strips WatchMon", "price": "\$ 169.99", "itemCount": "1 Item", "status": "Waiting"},
     {"orderId": "Order ID: 16780", "image": "assets/images/cart12.png", "name": "Perfume", "price": "\$ 169.99", "itemCount": "1 Item", "status": "Shipping"},
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 3, vsync: this, initialIndex: appController.ordersIndexTabs.value);
+    _tabController.addListener(() {
+      if (!_tabController.indexIsChanging) {
+        appController.ordersIndexTabs.value = _tabController.index;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(
-      () => Scaffold(
-        backgroundColor: background.value,
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18.0),
-            child: Column(
-              children: [
-                SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    widget.backIcon == true
-                        ? InkWell(
-                            onTap: () {
-                              Get.back();
-                            },
-                            child: Container(
-                              height: 40,
-                              width: 40,
-                              decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                              child: Icon(Icons.arrow_back, color: grey3.value),
-                            ),
-                          )
-                        : SizedBox(height: 40, width: 40),
-                    Text(
-                      "My Orders",
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                    ),
-                    SizedBox(width: 40),
-                  ],
-                ),
-                SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        appController.ordersIndexTabs.value = 0;
-                      },
-                      child: Expanded(
-                        child: Container(
-                          height: 30,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-
-                            children: [
-                              Text(
-                                "Processing",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w400,
-                                  color: appController.ordersIndexTabs.value == 0 ? darkGrey.value : grey2.value,
-                                ),
-                              ),
-                              appController.ordersIndexTabs.value == 0
-                                  ? Container(height: 2, width: 75, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        appController.ordersIndexTabs.value = 1;
-                      },
-                      child: Expanded(
-                        child: Container(
-                          height: 30,
-
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-
-                            children: [
-                              Text(
-                                "Completed",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w400,
-                                  color: appController.ordersIndexTabs.value == 1 ? darkGrey.value : grey2.value,
-                                ),
-                              ),
-                              appController.ordersIndexTabs.value == 1
-                                  ? Container(height: 2, width: 75, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        appController.ordersIndexTabs.value = 2;
-                      },
-                      child: Expanded(
-                        child: Container(
-                          height: 30,
-
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Cancelled",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: "Nunito Sans",
-                                  fontWeight: FontWeight.w400,
-                                  color: appController.ordersIndexTabs.value == 2 ? darkGrey.value : grey2.value,
-                                ),
-                              ),
-                              appController.ordersIndexTabs.value == 2
-                                  ? Container(height: 2, width: 75, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 24),
-
-                Visibility(
-                  visible: appController.ordersIndexTabs.value == 0 ? true : false,
-                  child: Expanded(child: processingOrders.length < 1 ? emptyOrderList() : processingOrder()),
-                ),
-                Visibility(
-                  visible: appController.ordersIndexTabs.value == 1 ? true : false,
-                  child: Expanded(child: processingOrders.length < 1 ? emptyOrderList() : completedOrder()),
-                ),
-                Visibility(
-                  visible: appController.ordersIndexTabs.value == 2 ? true : false,
-                  child: Expanded(child: processingOrders.length < 1 ? emptyOrderList() : cancelOrder()),
-                ),
-
-                processingOrders.length <= 1
-                    ? SizedBox(height: 0, width: 0)
-                    : Column(
-                        children: [
-                          SizedBox(height: 24),
-                          DottedBorder(
-                            // borderType: BorderType.RRect,
-                            //
-                            // color: primaryColor.value,
-                            // strokeWidth: 1,
-                            //
-                            // radius: Radius.circular(8),
-                            child: ClipRect(
-                              // clipBehavior: Clip.hardEdge,
-                              // borderRadius: BorderRadius.all(Radius.circular(12)),
+      () => DefaultTabController(
+        length: 3,
+        child: Scaffold(
+          backgroundColor: background.value,
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18.0),
+              child: Column(
+                children: [
+                  SizedBox(height: 24),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      widget.backIcon == true
+                          ? InkWell(
+                              onTap: () {
+                                Get.back();
+                              },
                               child: Container(
-                                height: 56,
-                                width: MediaQuery.of(context).size.width,
-                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.add, color: primaryColor.value, size: 20),
-                                    Text(
-                                      " Add more items",
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                                    ),
-                                  ],
+                                height: 40,
+                                width: 40,
+                                decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
+                                child: Icon(Icons.arrow_back, color: grey3.value),
+                              ),
+                            )
+                          : SizedBox(height: 40, width: 40),
+                      Text(
+                        "My Orders",
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      ),
+                      SizedBox(width: 40),
+                    ],
+                  ),
+                  SizedBox(height: 12),
+                  // TabBar
+                  TabBar(
+                    controller: _tabController,
+                    indicatorColor: primaryColor.value,
+                    labelColor: darkGrey.value,
+                    unselectedLabelColor: grey2.value,
+                    labelStyle: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600),
+                    unselectedLabelStyle: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    indicator: UnderlineTabIndicator(borderSide: BorderSide(width: 2, color: primaryColor.value)),
+                    tabs: [
+                      Tab(text: "Processing"),
+                      Tab(text: "Completed"),
+                      Tab(text: "Cancelled"),
+                    ],
+                  ),
+                  SizedBox(height: 24),
+
+                  // TabBarView
+                  Expanded(
+                    child: TabBarView(
+                      controller: _tabController,
+                      children: [
+                        processingOrders.length < 1 ? emptyOrderList() : processingOrder(),
+                        processingOrders.length < 1 ? emptyOrderList() : completedOrder(),
+                        processingOrders.length < 1 ? emptyOrderList() : cancelOrder(),
+                      ],
+                    ),
+                  ),
+
+                  processingOrders.length <= 1
+                      ? SizedBox(height: 0, width: 0)
+                      : Column(
+                          children: [
+                            SizedBox(height: 24),
+                            DottedBorder(
+                              // borderType: BorderType.RRect,
+                              //
+                              // color: primaryColor.value,
+                              // strokeWidth: 1,
+                              //
+                              // radius: Radius.circular(8),
+                              child: ClipRect(
+                                // clipBehavior: Clip.hardEdge,
+                                // borderRadius: BorderRadius.all(Radius.circular(12)),
+                                child: Container(
+                                  height: 56,
+                                  width: MediaQuery.of(context).size.width,
+                                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.add, color: primaryColor.value, size: 20),
+                                      Text(
+                                        " Add more items",
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                          SizedBox(height: 34),
-                        ],
-                      ),
-              ],
+                            SizedBox(height: 34),
+                          ],
+                        ),
+                ],
+              ),
             ),
           ),
         ),
