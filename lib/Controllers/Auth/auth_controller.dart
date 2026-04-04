@@ -1,17 +1,19 @@
+import 'package:cloth_shop_flutter/Controllers/Notification/notification_controller.dart';
 import 'package:cloth_shop_flutter/View/Widgets/bottomNavBar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:phone_form_field/phone_form_field.dart';
 import '../../Services/Api/auth_api_service.dart';
 import '../../Services/biometric_service.dart';
 import '../../Services/device_info_service.dart';
 import '../../Models/Auth/user_model.dart';
+import '../../Models/Shop/village_model.dart';
 import '../../View/Screens/authModule/Verification/verification.dart';
 import '../../View/Screens/authModule/LoginScreen/loginScreen.dart';
 import '../../View/Screens/authModule/ResetPassword/resetPassword.dart';
 import '../../View/Screens/authModule/CompleteProfile/completeProfile.dart';
-import '../../View/Screens/HomeScreen/homeScreen.dart';
 
 /// AuthController - Manages all authentication operations (signup, login, verification, etc.)
 class AuthController extends GetxController {
@@ -46,7 +48,6 @@ class AuthController extends GetxController {
   // Complete Profile Text Controllers
   final profileFullNameController = TextEditingController();
   late final PhoneController profilePhoneController; // PhoneController for phone form field
-  final profileVillageController = TextEditingController();
   final profileCountryController = TextEditingController();
   final profileAddressController = TextEditingController();
   final profileZipcodeController = TextEditingController();
@@ -81,6 +82,9 @@ class AuthController extends GetxController {
   final profileAddressError = ''.obs;
   final profileZipcodeError = ''.obs;
 
+  /// Village chosen from API list (complete profile / dropdown).
+  final Rxn<VillageModel> profileSelectedVillage = Rxn<VillageModel>();
+
   // Password validation regex
   final RegExp lowerCase = RegExp(r'[a-z]');
   final RegExp upperCase = RegExp(r'[A-Z]');
@@ -112,7 +116,6 @@ class AuthController extends GetxController {
     confirmPasswordController.dispose();
     profileFullNameController.dispose();
     profilePhoneController.dispose();
-    profileVillageController.dispose();
     profileCountryController.dispose();
     profileAddressController.dispose();
     profileZipcodeController.dispose();
@@ -260,7 +263,7 @@ class AuthController extends GetxController {
 
     // Validate terms acceptance
     if (!isChecked.value) {
-      Get.snackbar(
+      controllerToast(
         'Terms & Conditions',
         'Please agree to the terms & conditions',
         snackPosition: SnackPosition.BOTTOM,
@@ -293,7 +296,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Account created successfully! Please check your email for OTP.',
         snackPosition: SnackPosition.BOTTOM,
@@ -316,12 +319,12 @@ class AuthController extends GetxController {
     final verificationEmail = email ?? savedEmail.value;
 
     if (verificationEmail.isEmpty) {
-      Get.snackbar('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     if (otpController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Please enter the OTP code', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Please enter the OTP code', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -336,7 +339,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Email verified successfully! Welcome aboard!',
         snackPosition: SnackPosition.BOTTOM,
@@ -372,7 +375,7 @@ class AuthController extends GetxController {
     final verificationEmail = email ?? savedEmail.value;
 
     if (verificationEmail.isEmpty) {
-      Get.snackbar('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Email not found. Please signup again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -387,7 +390,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'OTP has been resent to your email!',
         snackPosition: SnackPosition.BOTTOM,
@@ -452,7 +455,7 @@ class AuthController extends GetxController {
       return '2FA_REQUIRED';
     } else if (status == 'OK') {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Welcome back!',
         snackPosition: SnackPosition.BOTTOM,
@@ -480,7 +483,7 @@ class AuthController extends GetxController {
       return 'OK';
     } else {
       // Login failed
-      Get.snackbar(
+      controllerToast(
         'Error',
         result['message'] ?? 'Login failed',
         snackPosition: SnackPosition.BOTTOM,
@@ -500,8 +503,12 @@ class AuthController extends GetxController {
     await _authApiService.clearToken();
     currentUser.value = null;
 
+    if (Get.isRegistered<NotificationController>()) {
+      await Get.find<NotificationController>().refreshUnreadCount();
+    }
+
     // Show success message
-    Get.snackbar(
+    controllerToast(
       'Success',
       'Logged out successfully',
       snackPosition: SnackPosition.BOTTOM,
@@ -568,7 +575,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'OTP has been sent to your email!',
         snackPosition: SnackPosition.BOTTOM,
@@ -599,7 +606,7 @@ class AuthController extends GetxController {
     }
 
     if (savedEmail.value.isEmpty) {
-      Get.snackbar('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -614,7 +621,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'OTP verified successfully!',
         snackPosition: SnackPosition.BOTTOM,
@@ -679,7 +686,7 @@ class AuthController extends GetxController {
     }
 
     if (savedEmail.value.isEmpty || forgotPasswordOtpController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Session expired. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Session expired. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -694,7 +701,7 @@ class AuthController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Password reset successfully! Please login with your new password.',
         snackPosition: SnackPosition.BOTTOM,
@@ -720,7 +727,7 @@ class AuthController extends GetxController {
   /// Resend OTP for forgot password
   Future<void> resendForgotPasswordOtp() async {
     if (savedEmail.value.isEmpty) {
-      Get.snackbar('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Email not found. Please start again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -734,7 +741,7 @@ class AuthController extends GetxController {
     isLoading.value = false;
 
     if (result == "OK") {
-      Get.snackbar(
+      controllerToast(
         'Success',
         'OTP has been resent to your email!',
         snackPosition: SnackPosition.BOTTOM,
@@ -769,8 +776,8 @@ class AuthController extends GetxController {
       return;
     }
 
-    if (profileVillageController.text.trim().isEmpty) {
-      profileVillageError.value = 'Please enter your village/city';
+    if (profileSelectedVillage.value == null) {
+      profileVillageError.value = 'Please select your village';
       return;
     }
 
@@ -793,10 +800,13 @@ class AuthController extends GetxController {
     isLoading.value = true;
 
     // Call update profile API
+    final v = profileSelectedVillage.value!;
+    final villageStr = (v.id != null && v.id!.isNotEmpty) ? v.id! : (v.name ?? '');
+
     final result = await _authApiService.updateProfile(
       fullName: profileFullNameController.text.trim(),
       phoneNumber: profilePhoneController.value!.international, // Get international format (+1234567890)
-      village: profileVillageController.text.trim(),
+      village: villageStr,
       country: profileCountryController.text.trim(),
       homeAddress: profileAddressController.text.trim(),
       profilePic: null, // Optional, can be added later
@@ -811,7 +821,7 @@ class AuthController extends GetxController {
       await _loadUserData();
 
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Profile completed successfully!',
         snackPosition: SnackPosition.BOTTOM,
@@ -895,7 +905,7 @@ class AuthController extends GetxController {
       // Step 1: Check if biometrics are available
       final isAvailable = await isBiometricAvailable();
       if (!isAvailable) {
-        Get.snackbar(
+        controllerToast(
           'Not Available',
           'Biometric authentication is not available on this device',
           snackPosition: SnackPosition.BOTTOM,
@@ -910,7 +920,7 @@ class AuthController extends GetxController {
       // Step 2: Check if biometrics are enrolled
       final isEnrolled = await areBiometricsEnrolled();
       if (!isEnrolled) {
-        Get.snackbar(
+        controllerToast(
           'Not Enrolled',
           'Please set up biometric authentication in your device settings first',
           snackPosition: SnackPosition.BOTTOM,
@@ -927,7 +937,7 @@ class AuthController extends GetxController {
       final authenticated = await authenticateWithBiometric(reason: 'Authenticate to enable $biometricType');
 
       if (!authenticated) {
-        Get.snackbar(
+        controllerToast(
           'Authentication Failed',
           'Could not verify your identity',
           snackPosition: SnackPosition.BOTTOM,
@@ -946,7 +956,7 @@ class AuthController extends GetxController {
         // Update local user data
         await _loadUserData();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Biometric authentication enabled successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -961,7 +971,7 @@ class AuthController extends GetxController {
       return false;
     } catch (e) {
       print('Error enabling biometric: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to enable biometric authentication',
         snackPosition: SnackPosition.BOTTOM,
@@ -984,7 +994,7 @@ class AuthController extends GetxController {
         // Update local user data
         await _loadUserData();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Biometric authentication disabled',
           snackPosition: SnackPosition.BOTTOM,
@@ -999,7 +1009,7 @@ class AuthController extends GetxController {
       return false;
     } catch (e) {
       print('Error disabling biometric: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to disable biometric authentication',
         snackPosition: SnackPosition.BOTTOM,
@@ -1019,7 +1029,7 @@ class AuthController extends GetxController {
       // Step 1: Check if user has biometric enabled on backend
       final isBiometricEnabled = currentUser.value?.isBiometric ?? false;
       if (!isBiometricEnabled) {
-        Get.snackbar(
+        controllerToast(
           'Not Enabled',
           'Please enable biometric authentication in Security Settings first',
           snackPosition: SnackPosition.BOTTOM,
@@ -1036,7 +1046,7 @@ class AuthController extends GetxController {
       final authenticated = await authenticateWithBiometric(reason: 'Login with $biometricType');
 
       if (authenticated) {
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Welcome back!',
           snackPosition: SnackPosition.BOTTOM,
@@ -1075,7 +1085,7 @@ class AuthController extends GetxController {
         return result;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to initiate 2FA setup',
         snackPosition: SnackPosition.BOTTOM,
@@ -1088,7 +1098,7 @@ class AuthController extends GetxController {
     } catch (e) {
       isLoading.value = false;
       print('Error enabling 2FA: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to enable 2FA',
         snackPosition: SnackPosition.BOTTOM,
@@ -1114,7 +1124,7 @@ class AuthController extends GetxController {
         // Reload user data to get updated 2FA status
         await _loadUserData();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           '2FA enabled successfully!',
           snackPosition: SnackPosition.BOTTOM,
@@ -1126,7 +1136,7 @@ class AuthController extends GetxController {
         return true;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Invalid 2FA token. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -1156,7 +1166,7 @@ class AuthController extends GetxController {
         // Reload user data
         await _loadUserData();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           '2FA disabled successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -1168,7 +1178,7 @@ class AuthController extends GetxController {
         return true;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to disable 2FA',
         snackPosition: SnackPosition.BOTTOM,
@@ -1239,7 +1249,7 @@ class AuthController extends GetxController {
       return '2FA_REQUIRED';
     } else if (status == 'OK') {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Welcome back!',
         snackPosition: SnackPosition.BOTTOM,
@@ -1267,7 +1277,7 @@ class AuthController extends GetxController {
       return 'OK';
     } else {
       // Login failed
-      Get.snackbar(
+      controllerToast(
         'Error',
         result['message'] ?? 'Login failed',
         snackPosition: SnackPosition.BOTTOM,
@@ -1304,7 +1314,7 @@ class AuthController extends GetxController {
       isLoading.value = false;
 
       if (result == "OK") {
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Password changed successfully!',
           snackPosition: SnackPosition.BOTTOM,
@@ -1316,7 +1326,7 @@ class AuthController extends GetxController {
         return true;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to change password',
         snackPosition: SnackPosition.BOTTOM,
@@ -1329,7 +1339,7 @@ class AuthController extends GetxController {
     } catch (e) {
       isLoading.value = false;
       print('Error changing password: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to change password',
         snackPosition: SnackPosition.BOTTOM,
@@ -1368,7 +1378,7 @@ class AuthController extends GetxController {
       isLoading.value = false;
 
       if (result == "OK") {
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Device logged out successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -1380,7 +1390,7 @@ class AuthController extends GetxController {
         return true;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to logout device',
         snackPosition: SnackPosition.BOTTOM,
@@ -1410,7 +1420,7 @@ class AuthController extends GetxController {
       isLoading.value = false;
 
       if (result == "OK") {
-        Get.snackbar(
+        controllerToast(
           'Success',
           'All other devices logged out',
           snackPosition: SnackPosition.BOTTOM,
@@ -1422,7 +1432,7 @@ class AuthController extends GetxController {
         return true;
       }
 
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to logout all devices',
         snackPosition: SnackPosition.BOTTOM,

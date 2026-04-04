@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_switch/flutter_switch.dart';
@@ -173,7 +174,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
 
   void _showBiometricSetupDialog() async {
     if (!isBiometricAvailable) {
-      Get.snackbar(
+      controllerToast(
         'Not Available',
         'Biometric authentication is not available on this device',
         snackPosition: SnackPosition.BOTTOM,
@@ -391,14 +392,34 @@ class _SecuritySettingsState extends State<SecuritySettings> {
                     onChanged: isBiometricAvailable
                         ? (value) async {
                             if (!value) {
-                              // Disable biometric
+                              // Require biometric verification before disabling on the server
+                              final bioLabel = await authController.getBiometricDescription();
+                              final verified = await authController.authenticateWithBiometric(
+                                reason: 'Confirm with $bioLabel to turn off biometric login',
+                              );
+                              if (!verified) {
+                                if (!mounted) return;
+                                controllerToast(
+                                  'Not verified',
+                                  'Biometric verification was cancelled or did not succeed',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                  backgroundColor: Colors.orange.shade400,
+                                  colorText: Colors.white,
+                                  duration: const Duration(seconds: 2),
+                                  margin: const EdgeInsets.all(16),
+                                  borderRadius: 12,
+                                );
+                                return;
+                              }
+
+                              if (!mounted) return;
                               Get.dialog(Center(child: CircularProgressIndicator(color: primaryColor.value)), barrierDismissible: false);
 
                               final success = await authController.disableBiometric();
 
-                              Get.back(); // Close loading
+                              if (mounted) Get.back();
 
-                              if (success) {
+                              if (success && mounted) {
                                 setState(() {
                                   isBiometricEnabled = false;
                                 });

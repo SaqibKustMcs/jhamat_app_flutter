@@ -324,4 +324,42 @@ class ShopApiService {
 
     return result;
   }
+
+  /// Get all shops followed by the current user
+  Future<List<ShopModel>> getFollowedShops() async {
+    List<ShopModel> shops = [];
+
+    await DataService()
+        .genericDioGetCall('/shop/following')
+        .then((value) {
+          if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+            print('✅ Followed shops fetched successfully');
+            var data = value.data;
+            List? shopsData;
+            if (data is List) {
+              shopsData = data;
+            } else if (data is Map) {
+              shopsData = (data['shops'] ?? data['data']) as List?;
+            }
+            if (shopsData != null) {
+              shops = shopsData.map((s) {
+                try {
+                  return ShopModel.fromJson(
+                    s is Map<String, dynamic> ? s : Map<String, dynamic>.from(s as Map),
+                  );
+                } catch (e) {
+                  print('❌ Error parsing followed shop: $e');
+                  return null;
+                }
+              }).whereType<ShopModel>().toList();
+              print('✅ Parsed ${shops.length} followed shops');
+            }
+          }
+        })
+        .catchError((err) {
+          print('Get Followed Shops Error: $err');
+        });
+
+    return shops;
+  }
 }

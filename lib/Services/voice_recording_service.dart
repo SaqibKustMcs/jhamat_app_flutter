@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -112,7 +113,7 @@ class VoiceRecordingService extends GetxController {
           return true;
         } else {
           print('❌ Microphone permission denied');
-          Get.snackbar(
+          controllerToast(
             'Permission Required',
             'Microphone permission is required for voice messages.',
             snackPosition: SnackPosition.BOTTOM,
@@ -125,7 +126,7 @@ class VoiceRecordingService extends GetxController {
       } else if (status.isPermanentlyDenied) {
         hasPermission.value = false;
         print('❌ Microphone permission permanently denied');
-        Get.snackbar(
+        controllerToast(
           'Permission Required',
           'Microphone permission is permanently denied. Please enable it in app settings.',
           snackPosition: SnackPosition.BOTTOM,
@@ -138,7 +139,7 @@ class VoiceRecordingService extends GetxController {
       } else if (status.isRestricted) {
         hasPermission.value = false;
         print('❌ Microphone permission restricted');
-        Get.snackbar(
+        controllerToast(
           'Permission Restricted',
           'Microphone access is restricted on this device.',
           snackPosition: SnackPosition.BOTTOM,
@@ -153,7 +154,7 @@ class VoiceRecordingService extends GetxController {
     } catch (e) {
       print('❌ Error checking microphone permission: $e');
       hasPermission.value = false;
-      Get.snackbar(
+      controllerToast(
         'Permission Error',
         'Failed to check microphone permission: ${e.toString()}',
         snackPosition: SnackPosition.BOTTOM,
@@ -228,7 +229,7 @@ class VoiceRecordingService extends GetxController {
 
       if (!recordingStarted) {
         print('❌ All recording methods failed - device may not support audio recording');
-        Get.snackbar(
+        controllerToast(
           'Recording Not Supported',
           'Your device does not support audio recording. This might be an emulator or device without microphone support.',
           snackPosition: SnackPosition.BOTTOM,

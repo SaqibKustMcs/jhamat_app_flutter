@@ -12,11 +12,17 @@ class ShopModel {
   String? ownerId;
   UserModel? owner; // Populated owner user object
   bool? isVerified;
+  List<String>? badges;
   String? status;
   List<String>? followers;
   bool? isFollowing;
   DateTime? createdAt;
   DateTime? updatedAt;
+
+  /// Average rating from all product reviews in this shop (API).
+  double? rating;
+  /// Total product reviews across the shop (API).
+  int? reviewCount;
 
   ShopModel({
     this.id,
@@ -29,11 +35,14 @@ class ShopModel {
     this.ownerId,
     this.owner,
     this.isVerified,
+    this.badges,
     this.status,
     this.followers,
     this.isFollowing,
     this.createdAt,
     this.updatedAt,
+    this.rating,
+    this.reviewCount,
   });
 
   /// Convert JSON to ShopModel
@@ -80,11 +89,16 @@ class ShopModel {
       ownerId: extractedOwnerId,
       owner: ownerUser,
       isVerified: json['isVerified'],
+      badges: json['badges'] != null
+          ? List<String>.from((json['badges'] as List).whereType<String>())
+          : null,
       status: json['status'],
       followers: followersList?.isNotEmpty == true ? followersList : null,
       isFollowing: json['isFollowing'] ?? false,
       createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,
+      rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
+      reviewCount: json['reviewCount'] != null ? (json['reviewCount'] as num).toInt() : null,
     );
   }
 
@@ -110,6 +124,7 @@ class ShopModel {
       'description': description,
       'ownerId': ownerId,
       'isVerified': isVerified,
+      'badges': badges,
       'status': status,
       'followers': followers,
       'isFollowing': isFollowing,

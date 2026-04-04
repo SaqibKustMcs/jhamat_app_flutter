@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Models/Cart/cart_item_model.dart';
 import '../../Models/Product/product_model.dart';
 import '../../Constants/colors.dart';
@@ -34,7 +35,7 @@ class CartController extends GetxController {
       // Check if product is in stock (only if stock is explicitly set)
       if (product.stock != null && product.stock! <= 0) {
         print('❌ Product out of stock');
-        Get.snackbar(
+        controllerToast(
           'Out of Stock',
           'This product is currently out of stock',
           snackPosition: SnackPosition.BOTTOM,
@@ -59,7 +60,7 @@ class CartController extends GetxController {
 
         // Check stock availability
         if (product.stock != null && newQuantity > product.stock!) {
-          Get.snackbar(
+          controllerToast(
             'Stock Limit',
             'Only ${product.stock} items available in stock',
             snackPosition: SnackPosition.BOTTOM,
@@ -110,7 +111,7 @@ class CartController extends GetxController {
 
       // Check stock availability
       if (item.product.stock != null && newQuantity > item.product.stock!) {
-        Get.snackbar(
+        controllerToast(
           'Stock Limit',
           'Only ${item.product.stock} items available in stock',
           snackPosition: SnackPosition.BOTTOM,

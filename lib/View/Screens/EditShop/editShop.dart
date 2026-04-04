@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -262,7 +263,7 @@ class _EditShopState extends State<EditShop> {
   Future<void> _updateShop(BuildContext context) async {
     // Validate shop name
     if (shopNameController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Please enter shop name', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Error', 'Please enter shop name', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 

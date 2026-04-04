@@ -1,4 +1,5 @@
 import 'package:cloth_shop_flutter/Models/Chat/chat_room_model.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:readmore/readmore.dart';
@@ -12,6 +13,7 @@ import '../../../Models/Shop/shop_model.dart';
 import '../../../Models/Product/product_model.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
 import '../../../Controllers/Cart/cart_controller.dart';
+import '../../../Controllers/Favourite/favourite_controller.dart';
 import '../../../View/Widgets/animated_add_to_cart.dart';
 import '../../../View/Widgets/product_detail_bottom_sheet.dart';
 import '../EditShop/editShop.dart';
@@ -37,13 +39,13 @@ class _ShopDetailState extends State<ShopDetail> {
   final authController = Get.find<AuthController>();
   final cartController = Get.find<CartController>();
   final GlobalKey cartIconKey = GlobalKey(); // For animation target
- 
+
   // Observable for current shop's follow status
   final RxBool _isFollowing = false.obs;
- 
+
   // Custom tab index for owner
   final RxInt _selectedTabIndex = 0.obs;
-  
+
   // Current shop data (can be updated)
   late ShopModel _currentShop;
 
@@ -52,10 +54,12 @@ class _ShopDetailState extends State<ShopDetail> {
     super.initState();
     // Initialize with widget shop data
     _currentShop = widget.shop;
-    
-    // Initialize follow status from widget
-    _isFollowing.value = widget.shop.isFollowing ?? false;
- 
+
+    // Initialize follow status — prefer followedShops list (always in sync)
+    // over widget.shop.isFollowing which may come from a list that has no userId context.
+    _isFollowing.value =
+        shopController.isShopFollowed(widget.shop.id ?? '') || (widget.shop.isFollowing == true);
+
     // Initialize tab index
     _selectedTabIndex.value = 0;
 
@@ -82,23 +86,22 @@ class _ShopDetailState extends State<ShopDetail> {
       shopController.fetchVillages();
     }
   }
-  
+
   /// Refresh shop data to get updated follow status
   Future<void> _refreshShopData() async {
     if (widget.shop.id == null) return;
-    
+
     try {
       final freshShop = await shopController.getShopById(widget.shop.id!);
       if (freshShop != null) {
-        setState(() {
-          _currentShop = freshShop;
-          _isFollowing.value = freshShop.isFollowing ?? false;
-        });
+        setState(() => _currentShop = freshShop);
+        // Only update follow state from the server if we're not mid-toggle
+        // (followedShops list is the primary truth; freshShop.isFollowing is computed with userId)
+        _isFollowing.value =
+            freshShop.isFollowing == true || shopController.isShopFollowed(widget.shop.id ?? '');
       }
     } catch (e) {
       print('❌ Error refreshing shop data: $e');
-      // If refresh fails, use widget data
-      _isFollowing.value = widget.shop.isFollowing ?? false;
     }
   }
 
@@ -111,7 +114,7 @@ class _ShopDetailState extends State<ShopDetail> {
     try {
       final currentUser = authController.currentUser.value;
       if (currentUser == null) {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Please login to start a chat',
           snackPosition: SnackPosition.BOTTOM,
@@ -127,7 +130,10 @@ class _ShopDetailState extends State<ShopDetail> {
         Center(
           child: Container(
             padding: EdgeInsets.all(20),
-            decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: background.value,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -135,7 +141,12 @@ class _ShopDetailState extends State<ShopDetail> {
                 SizedBox(height: 16),
                 Text(
                   'Starting chat...',
-                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w500,
+                    color: darkGrey.value,
+                  ),
                 ),
               ],
             ),
@@ -145,7 +156,11 @@ class _ShopDetailState extends State<ShopDetail> {
       );
 
       // Get or create chat room
-      final chatRoomId = await chatController.getOrCreateChatRoom(buyerId: currentUser.id!, sellerId: widget.shop.ownerId!, shopId: widget.shop.id!);
+      final chatRoomId = await chatController.getOrCreateChatRoom(
+        buyerId: currentUser.id!,
+        sellerId: widget.shop.ownerId!,
+        shopId: widget.shop.id!,
+      );
 
       // Close loading dialog
       Get.back();
@@ -167,12 +182,16 @@ class _ShopDetailState extends State<ShopDetail> {
             unreadCount: UnreadCount(buyer: 0, seller: 0),
             isActive: true,
             participants: [currentUser.id!, widget.shop.ownerId!],
-            shop: ShopInfo(id: widget.shop.id!, shopName: widget.shop.shopName ?? 'Shop', profileImage: widget.shop.profileImage ?? ''),
+            shop: ShopInfo(
+              id: widget.shop.id!,
+              shopName: widget.shop.shopName ?? 'Shop',
+              profileImage: widget.shop.profileImage ?? '',
+            ),
           );
           Get.to(() => ChatDetailScreen(chatRoom: tempChatRoom));
         }
       } else {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to start chat. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -188,7 +207,7 @@ class _ShopDetailState extends State<ShopDetail> {
       }
 
       print('❌ Error opening chat: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to start chat. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -217,7 +236,10 @@ class _ShopDetailState extends State<ShopDetail> {
                       width: Get.width,
                       clipBehavior: Clip.hardEdge,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.only(topLeft: Radius.circular(12), topRight: Radius.circular(12)),
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(12),
+                          topRight: Radius.circular(12),
+                        ),
                       ),
                       child: widget.shop.coverImage != null && widget.shop.coverImage!.isNotEmpty
                           ? Image.network(
@@ -229,25 +251,48 @@ class _ShopDetailState extends State<ShopDetail> {
                                     gradient: LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
-                                      colors: [primaryColor.value.withOpacity(0.8), primaryColor.value],
+                                      colors: [
+                                        primaryColor.value.withOpacity(0.8),
+                                        primaryColor.value,
+                                      ],
                                     ),
                                   ),
-                                  child: Center(child: Icon(Icons.store, size: 60, color: background.value.withOpacity(0.5))),
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.store,
+                                      size: 60,
+                                      color: background.value.withOpacity(0.5),
+                                    ),
+                                  ),
                                 );
                               },
                             )
                           : Container(
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [primaryColor.value.withOpacity(0.8), primaryColor.value]),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [primaryColor.value.withOpacity(0.8), primaryColor.value],
+                                ),
                               ),
-                              child: Center(child: Icon(Icons.store, size: 60, color: background.value.withOpacity(0.5))),
+                              child: Center(
+                                child: Icon(
+                                  Icons.store,
+                                  size: 60,
+                                  color: background.value.withOpacity(0.5),
+                                ),
+                              ),
                             ),
                     ),
                     Container(
                       height: 170,
                       width: Get.width,
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.black.withOpacity(0.8), Colors.transparent]),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Colors.black.withOpacity(0.8), Colors.transparent],
+                        ),
                       ),
                     ),
                     Positioned.fill(
@@ -268,15 +313,28 @@ class _ShopDetailState extends State<ShopDetail> {
                                       child: Container(
                                         height: 36,
                                         width: 36,
-                                        decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
-                                        child: Center(child: Icon(Icons.arrow_back_outlined, color: btnTxtColor.value)),
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: primaryColor.value,
+                                        ),
+                                        child: Center(
+                                          child: Icon(
+                                            Icons.arrow_back_outlined,
+                                            color: btnTxtColor.value,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                   SizedBox(width: 10),
                                   Text(
                                     "Shop",
-                                    style: TextStyle(fontSize: 24, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
+                                    style: TextStyle(
+                                      fontSize: 24,
+                                      color: btnTxtColor.value,
+                                      fontFamily: 'Spectral',
+                                      fontWeight: FontWeight.w400,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -284,17 +342,29 @@ class _ShopDetailState extends State<ShopDetail> {
                                 padding: const EdgeInsets.only(right: 18.0),
                                 child: InkWell(
                                   onTap: () {
-                                    Get.to(() => const MyCart(), transition: Transition.rightToLeftWithFade);
+                                    Get.to(
+                                      () => const MyCart(),
+                                      transition: Transition.rightToLeftWithFade,
+                                    );
                                   },
                                   child: Container(
                                     key: cartIconKey,
                                     height: 36,
                                     width: 36,
-                                    decoration: BoxDecoration(shape: BoxShape.circle, color: primaryColor.value),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: primaryColor.value,
+                                    ),
                                     child: Stack(
                                       clipBehavior: Clip.none,
                                       children: [
-                                        Center(child: Icon(Icons.shopping_cart_outlined, color: btnTxtColor.value, size: 20)),
+                                        Center(
+                                          child: Icon(
+                                            Icons.shopping_cart_outlined,
+                                            color: btnTxtColor.value,
+                                            size: 20,
+                                          ),
+                                        ),
                                         // Cart badge
                                         Obx(() {
                                           if (cartController.cartItemCount.value > 0) {
@@ -303,12 +373,25 @@ class _ShopDetailState extends State<ShopDetail> {
                                               top: -4,
                                               child: Container(
                                                 padding: EdgeInsets.all(4),
-                                                decoration: BoxDecoration(color: Colors.green, shape: BoxShape.circle),
-                                                constraints: BoxConstraints(minWidth: 16, minHeight: 16),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.green,
+                                                  shape: BoxShape.circle,
+                                                ),
+                                                constraints: BoxConstraints(
+                                                  minWidth: 16,
+                                                  minHeight: 16,
+                                                ),
                                                 child: Center(
                                                   child: Text(
-                                                    cartController.cartItemCount.value > 99 ? '99+' : cartController.cartItemCount.value.toString(),
-                                                    style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                                                    cartController.cartItemCount.value > 99
+                                                        ? '99+'
+                                                        : cartController.cartItemCount.value
+                                                              .toString(),
+                                                    style: TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.bold,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
@@ -330,52 +413,24 @@ class _ShopDetailState extends State<ShopDetail> {
                     if (!_isOwnerShop())
                       Positioned(
                         right: 18,
-                        bottom: -18,
-                        child: Obx(() {
-                          // Try to get updated shop from controller lists first, then use current shop
-                          final currentShop =
-                              shopController.allShops.firstWhereOrNull((s) => s.id == widget.shop.id) ??
-                              shopController.myShops.firstWhereOrNull((s) => s.id == widget.shop.id);
-
-                          // Determine isFollowing: prioritize shop's isFollowing if shop exists, otherwise use observable
-                          bool isFollowing;
-                          if (currentShop != null && currentShop.isFollowing != null) {
-                            isFollowing = currentShop.isFollowing!;
-                            // Sync observable with shop's value
-                            if (_isFollowing.value != isFollowing) {
-                              _isFollowing.value = isFollowing;
-                            }
-                          } else {
-                            isFollowing = _isFollowing.value;
-                          }
-
-                          return _AnimatedFollowButton(
-                            isFollowing: isFollowing,
+                        bottom: 8,
+                        child: Obx(
+                          () => _AnimatedFollowButton(
+                            isFollowing: _isFollowing.value,
                             onTap: () async {
-                              if (widget.shop.id != null) {
-                                // Update local observable optimistically
+                              if (widget.shop.id == null) return;
+                              // Optimistic update
+                              _isFollowing.value = !_isFollowing.value;
+                              final success = await shopController.toggleFollowShop(
+                                widget.shop.id!,
+                              );
+                              if (!success) {
+                                // Revert on failure
                                 _isFollowing.value = !_isFollowing.value;
-
-                                // Call API
-                                final success = await shopController.toggleFollowShop(widget.shop.id!);
-
-                                // If API call failed, revert the optimistic update
-                                if (!success) {
-                                  _isFollowing.value = !_isFollowing.value;
-                                } else {
-                                  // Refresh shop data to get updated follow status
-                                  await _refreshShopData();
-                                  // Ensure the observable is synced with the refreshed data
-                                  final refreshedShop = shopController.allShops.firstWhereOrNull((s) => s.id == widget.shop.id) ??
-                                      shopController.myShops.firstWhereOrNull((s) => s.id == widget.shop.id);
-                                  if (refreshedShop != null && refreshedShop.isFollowing != null) {
-                                    _isFollowing.value = refreshedShop.isFollowing!;
-                                  }
-                                }
                               }
                             },
-                          );
-                        }),
+                          ),
+                        ),
                       ),
                     Positioned(
                       left: 18,
@@ -390,13 +445,19 @@ class _ShopDetailState extends State<ShopDetail> {
                               shape: BoxShape.circle,
                               border: Border.all(width: 2, color: btnTxtColor.value),
                             ),
-                            child: widget.shop.profileImage != null && widget.shop.profileImage!.isNotEmpty
+                            child:
+                                widget.shop.profileImage != null &&
+                                    widget.shop.profileImage!.isNotEmpty
                                 ? ClipOval(
                                     child: Image.network(
                                       widget.shop.profileImage!,
                                       fit: BoxFit.cover,
                                       errorBuilder: (context, error, stackTrace) {
-                                        return Icon(Icons.store_outlined, size: 40, color: grey2.value);
+                                        return Icon(
+                                          Icons.store_outlined,
+                                          size: 40,
+                                          color: grey2.value,
+                                        );
                                       },
                                     ),
                                   )
@@ -433,25 +494,49 @@ class _ShopDetailState extends State<ShopDetail> {
                             Flexible(
                               child: Text(
                                 widget.shop.shopName ?? "Shop",
-                                style: TextStyle(fontSize: 20, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  color: headingColor.value,
+                                  fontFamily: 'Nunito Sans',
+                                  fontWeight: FontWeight.w600,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            SizedBox(width: 6),
-                            Icon(Icons.verified, size: 20, color: Colors.blue),
-                            SizedBox(width: 10),
-                            Container(
-                              height: 16,
-                              padding: EdgeInsets.symmetric(horizontal: 8),
-                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), color: Color(0xffB34E10)),
-                              child: Center(
-                                child: Text(
-                                  "Top Seller",
-                                  style: TextStyle(fontSize: 10, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w500),
-                                ),
-                              ),
-                            ),
+                            if (_currentShop.isVerified == true) ...[
+                              SizedBox(width: 6),
+                              Icon(Icons.verified, size: 20, color: Colors.blue),
+                            ],
+                            if (_currentShop.badges != null && _currentShop.badges!.isNotEmpty) ...[
+                              SizedBox(width: 8),
+                              ..._currentShop.badges!
+                                  .take(2)
+                                  .map(
+                                    (badge) => Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: Container(
+                                        height: 18,
+                                        padding: EdgeInsets.symmetric(horizontal: 8),
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(4),
+                                          color: _getBadgeColor(badge),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            _getBadgeLabel(badge),
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              color: Colors.white,
+                                              fontFamily: 'Spectral',
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                            ],
                           ],
                         ),
                       ),
@@ -463,7 +548,12 @@ class _ShopDetailState extends State<ShopDetail> {
                             Expanded(
                               child: Text(
                                 widget.shop.description ?? "No description available",
-                                style: TextStyle(fontSize: 14, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: grey2.value,
+                                  fontFamily: 'Nunito Sans',
+                                  fontWeight: FontWeight.w400,
+                                ),
                               ),
                             ),
                             if (widget.isOwner) ...[
@@ -475,7 +565,10 @@ class _ShopDetailState extends State<ShopDetail> {
                                 child: Container(
                                   height: 36,
                                   width: 36,
-                                  decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(6)),
+                                  decoration: BoxDecoration(
+                                    color: primaryColor.value,
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
                                   child: Icon(Icons.edit, color: btnTxtColor.value, size: 18),
                                 ),
                               ),
@@ -483,6 +576,8 @@ class _ShopDetailState extends State<ShopDetail> {
                           ],
                         ),
                       ),
+
+                      // All badges row (shown when shop has 3+ badges or as a dedicated row)
                       SizedBox(height: 16),
                       // Shop Details Section
                       // _buildShopDetailsSection(),
@@ -515,11 +610,19 @@ class _ShopDetailState extends State<ShopDetail> {
                           },
                           child: Container(
                             height: 40,
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: primaryColor.value),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: primaryColor.value,
+                            ),
                             child: Center(
                               child: Text(
                                 "Shop Hub",
-                                style: TextStyle(fontSize: 16, color: btnTxtColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  color: btnTxtColor.value,
+                                  fontFamily: 'Nunito Sans',
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -531,16 +634,28 @@ class _ShopDetailState extends State<ShopDetail> {
                           onTap: () => _openChat(),
                           child: Container(
                             height: 40,
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: primaryColor.value),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              color: primaryColor.value,
+                            ),
                             child: Center(
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.chat_bubble_outline, color: background.value, size: 20),
+                                  Icon(
+                                    Icons.chat_bubble_outline,
+                                    color: background.value,
+                                    size: 20,
+                                  ),
                                   SizedBox(width: 8),
                                   Text(
                                     "Chat with Seller",
-                                    style: TextStyle(fontSize: 16, color: btnTxtColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      color: btnTxtColor.value,
+                                      fontFamily: 'Nunito Sans',
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -574,6 +689,54 @@ class _ShopDetailState extends State<ShopDetail> {
     );
   }
 
+  // ── Badge helpers ──────────────────────────────────────────────────────────
+
+  Color _getBadgeColor(String badge) {
+    switch (badge) {
+      case 'top_seller':
+        return const Color(0xffB34E10);
+      case 'new_arrival':
+        return Colors.green.shade600;
+      case 'premium':
+        return Colors.purple.shade600;
+      case 'hot_deal':
+        return Colors.red.shade600;
+      case 'flash_sale':
+        return Colors.pink.shade600;
+      case 'trusted':
+        return Colors.blue.shade600;
+      case 'best_value':
+        return Colors.teal.shade600;
+      case 'staff_pick':
+        return Colors.indigo.shade600;
+      default:
+        return Colors.grey.shade600;
+    }
+  }
+
+  String _getBadgeLabel(String badge) {
+    switch (badge) {
+      case 'top_seller':
+        return 'Top Seller';
+      case 'new_arrival':
+        return 'New Arrival';
+      case 'premium':
+        return 'Premium';
+      case 'hot_deal':
+        return 'Hot Deal';
+      case 'flash_sale':
+        return 'Flash Sale';
+      case 'trusted':
+        return 'Trusted';
+      case 'best_value':
+        return 'Best Value';
+      case 'staff_pick':
+        return 'Staff Pick';
+      default:
+        return badge;
+    }
+  }
+
   /// Build products section
   Widget _buildProductsSection({bool showHeader = true}) {
     final isOwner = _isOwnerShop();
@@ -585,7 +748,12 @@ class _ShopDetailState extends State<ShopDetail> {
             if (showHeader) ...[
               Text(
                 'Products',
-                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w700,
+                  color: darkGrey.value,
+                ),
               ),
               SizedBox(height: 16),
             ],
@@ -593,18 +761,29 @@ class _ShopDetailState extends State<ShopDetail> {
               padding: EdgeInsets.symmetric(),
               shrinkWrap: true,
               physics: NeverScrollableScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 0.68),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 0.68,
+              ),
               itemCount: 4, // Show 4 skeleton items
               itemBuilder: (context, index) {
                 return Container(
-                  decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(
+                    color: lightGrey.value,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   child: Column(
                     children: [
                       Container(
                         height: 112.5,
                         decoration: BoxDecoration(
                           color: grey2.value.withOpacity(0.3),
-                          borderRadius: BorderRadius.only(topLeft: Radius.circular(6), topRight: Radius.circular(6)),
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(6),
+                            topRight: Radius.circular(6),
+                          ),
                         ),
                       ),
                       Padding(
@@ -612,7 +791,11 @@ class _ShopDetailState extends State<ShopDetail> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(height: 12, width: double.infinity, color: grey2.value.withOpacity(0.3)),
+                            Container(
+                              height: 12,
+                              width: double.infinity,
+                              color: grey2.value.withOpacity(0.3),
+                            ),
                             SizedBox(height: 8),
                             Container(height: 14, width: 80, color: grey2.value.withOpacity(0.3)),
                           ],
@@ -634,13 +817,21 @@ class _ShopDetailState extends State<ShopDetail> {
             if (showHeader) ...[
               Text(
                 'Products',
-                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w700,
+                  color: darkGrey.value,
+                ),
               ),
               SizedBox(height: 16),
             ],
             Container(
               padding: EdgeInsets.all(32),
-              decoration: BoxDecoration(color: lightGrey.value.withOpacity(0.3), borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(
+                color: lightGrey.value.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Center(
                 child: Column(
                   children: [
@@ -648,13 +839,25 @@ class _ShopDetailState extends State<ShopDetail> {
                     SizedBox(height: 16),
                     Text(
                       'No Products Yet',
-                      style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w600,
+                        color: darkGrey.value,
+                      ),
                     ),
                     SizedBox(height: 8),
                     Text(
-                      widget.isOwner ? 'Add products to your shop from Shop Hub' : 'This shop has no products yet',
+                      widget.isOwner
+                          ? 'Add products to your shop from Shop Hub'
+                          : 'This shop has no products yet',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w400,
+                        color: grey2.value,
+                      ),
                     ),
                   ],
                 ),
@@ -673,28 +876,91 @@ class _ShopDetailState extends State<ShopDetail> {
               children: [
                 Text(
                   'Products',
-                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w700,
+                    color: darkGrey.value,
+                  ),
                 ),
                 Text(
                   '${shopController.shopProducts.length} items',
-                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w500,
+                    color: grey2.value,
+                  ),
                 ),
               ],
             ),
             SizedBox(height: 16),
           ],
-          // Calculate grid height based on number of items
           GridView.builder(
             shrinkWrap: true,
             padding: EdgeInsets.zero,
             physics: NeverScrollableScrollPhysics(),
-            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, mainAxisExtent: isOwner == false ? 225 : 180, crossAxisSpacing: 9, mainAxisSpacing: 9),
+            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisExtent: isOwner == false ? 225 : 180,
+              crossAxisSpacing: 9,
+              mainAxisSpacing: 9,
+            ),
             itemCount: shopController.shopProducts.length,
             itemBuilder: (context, index) {
               final product = shopController.shopProducts[index];
               return _buildProductCard(product);
             },
           ),
+
+          // ── Load-more footer ───────────────────────────────────────
+          Obx(() {
+            if (shopController.isLoadingMoreShopProducts.value) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    valueColor: AlwaysStoppedAnimation(primaryColor.value),
+                  ),
+                ),
+              );
+            }
+            if (!shopController.hasMoreShopProducts.value) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Center(
+                  child: Text(
+                    'All products loaded',
+                    style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value),
+                  ),
+                ),
+              );
+            }
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: TextButton.icon(
+                  onPressed: shopController.loadMoreShopProducts,
+                  style: TextButton.styleFrom(
+                    backgroundColor: lightGrey.value,
+                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                  ),
+                  icon: Icon(Icons.expand_more_rounded, size: 20, color: primaryColor.value),
+                  label: Text(
+                    'Load More',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w600,
+                      color: primaryColor.value,
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
         ],
       );
     });
@@ -762,17 +1028,28 @@ class _ShopDetailState extends State<ShopDetail> {
                   width: double.infinity,
                   decoration: BoxDecoration(
                     color: primaryColor.value,
-                    borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(6),
+                      topLeft: Radius.circular(6),
+                    ),
                   ),
                   child: ClipRRect(
-                    borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(6),
+                      topLeft: Radius.circular(6),
+                    ),
                     child: imageUrl != null && imageUrl.isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: imageUrl,
                             fit: BoxFit.cover,
                             placeholder: (context, url) => Container(
                               color: lightGrey.value,
-                              child: Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value))),
+                              child: Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(primaryColor.value),
+                                ),
+                              ),
                             ),
                             errorWidget: (context, url, error) => Container(
                               color: lightGrey.value,
@@ -792,10 +1069,18 @@ class _ShopDetailState extends State<ShopDetail> {
                     left: 8,
                     child: Container(
                       padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(color: redCardColor.value, borderRadius: BorderRadius.circular(4)),
+                      decoration: BoxDecoration(
+                        color: redCardColor.value,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
                       child: Text(
                         '-${product.discountPercentage.toStringAsFixed(0)}%',
-                        style: TextStyle(fontSize: 10, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: btnTxtColor.value),
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontFamily: "Nunito Sans",
+                          fontWeight: FontWeight.w600,
+                          color: btnTxtColor.value,
+                        ),
                       ),
                     ),
                   ),
@@ -803,18 +1088,26 @@ class _ShopDetailState extends State<ShopDetail> {
                 Positioned(
                   top: 10,
                   right: 10,
-                  child: InkWell(
-                    onTap: () {
-                      // TODO: Implement favorite functionality
-                      print('Toggle favorite for product: ${product.id}');
-                    },
-                    child: Container(
-                      width: 24,
-                      height: 24.5,
-                      decoration: BoxDecoration(shape: BoxShape.circle, color: cardColor.value),
-                      child: Center(child: SvgPicture.asset("assets/images/Heart.svg")),
-                    ),
-                  ),
+                  child: Obx(() {
+                    final favController = Get.find<FavouriteController>();
+                    final isFav = favController.isFavourite(product.id);
+                    return InkWell(
+                      onTap: () =>
+                          favController.toggleFavourite(product.id ?? '', product: product),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(shape: BoxShape.circle, color: cardColor.value),
+                        child: Center(
+                          child: SvgPicture.asset(
+                            isFav ? "assets/images/redheart.svg" : "assets/images/Heart.svg",
+                            width: 16,
+                            height: 16,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
                 ),
               ],
             ),
@@ -829,7 +1122,12 @@ class _ShopDetailState extends State<ShopDetail> {
                     product.name ?? 'Unnamed Product',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontFamily: "Nunito Sans",
+                      fontWeight: FontWeight.w400,
+                      color: darkGrey.value,
+                    ),
                   ),
                   SizedBox(height: 4),
                   // Price
@@ -837,20 +1135,33 @@ class _ShopDetailState extends State<ShopDetail> {
                     children: [
                       Text(
                         '${product.currency ?? 'PKR'} ${effectivePrice.toStringAsFixed(0)}',
-                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontFamily: "Nunito Sans",
+                          fontWeight: FontWeight.w600,
+                          color: darkGrey.value,
+                        ),
                       ),
                       if (hasDiscount) ...[
                         SizedBox(width: 6),
                         Text(
                           '${product.currency ?? 'PKR'} ${originalPrice?.toStringAsFixed(0)}',
-                          style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value, decoration: TextDecoration.lineThrough),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontFamily: "Nunito Sans",
+                            fontWeight: FontWeight.w400,
+                            color: grey2.value,
+                            decoration: TextDecoration.lineThrough,
+                          ),
                         ),
                       ],
                     ],
                   ),
                   _isOwnerShop() ? SizedBox() : SizedBox(height: 11),
                   // Animated Add to Cart Button (only show if not owner's shop)
-                  _isOwnerShop() ? SizedBox() : AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
+                  _isOwnerShop()
+                      ? SizedBox()
+                      : AnimatedAddToCartButton(product: product, cartIconKey: cartIconKey),
                 ],
               ),
             ),
@@ -866,7 +1177,9 @@ class _ShopDetailState extends State<ShopDetail> {
       // Get category name
       String categoryName = 'N/A';
       if (widget.shop.categoryId != null) {
-        final category = shopController.shopCategories.firstWhereOrNull((cat) => cat.id == widget.shop.categoryId);
+        final category = shopController.shopCategories.firstWhereOrNull(
+          (cat) => cat.id == widget.shop.categoryId,
+        );
         categoryName = category?.name ?? 'N/A';
       }
 
@@ -882,7 +1195,10 @@ class _ShopDetailState extends State<ShopDetail> {
 
       return Container(
         padding: EdgeInsets.all(16),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(12), color: lightGrey.value.withOpacity(0.5)),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          color: lightGrey.value.withOpacity(0.5),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -898,12 +1214,22 @@ class _ShopDetailState extends State<ShopDetail> {
                       children: [
                         Text(
                           'Category',
-                          style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: grey2.value,
+                            fontFamily: 'Nunito Sans',
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
                         SizedBox(height: 4),
                         Text(
                           categoryName,
-                          style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: headingColor.value,
+                            fontFamily: 'Nunito Sans',
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ],
                     ),
@@ -925,12 +1251,22 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             'Followers',
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           SizedBox(height: 4),
                           Text(
                             followersCount.toString(),
-                            style: TextStyle(fontSize: 16, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700),
+                            style: TextStyle(
+                              fontSize: 16,
+                              color: headingColor.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ],
                       ),
@@ -949,12 +1285,22 @@ class _ShopDetailState extends State<ShopDetail> {
                             children: [
                               Text(
                                 'Created',
-                                style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: grey2.value,
+                                  fontFamily: 'Nunito Sans',
+                                  fontWeight: FontWeight.w400,
+                                ),
                               ),
                               SizedBox(height: 4),
                               Text(
                                 createdDate,
-                                style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: headingColor.value,
+                                  fontFamily: 'Nunito Sans',
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ],
                           ),
@@ -981,12 +1327,22 @@ class _ShopDetailState extends State<ShopDetail> {
                       children: [
                         Text(
                           'Description',
-                          style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: grey2.value,
+                            fontFamily: 'Nunito Sans',
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
                         SizedBox(height: 4),
                         Text(
                           widget.shop.description!,
-                          style: TextStyle(fontSize: 14, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: headingColor.value,
+                            fontFamily: 'Nunito Sans',
+                            fontWeight: FontWeight.w400,
+                          ),
                         ),
                       ],
                     ),
@@ -1010,10 +1366,9 @@ class _ShopDetailState extends State<ShopDetail> {
       // For now, we'll use a placeholder or fetch from API if needed
       // You may need to add user object to ShopModel if backend sends it
 
-      // Get rating and reviews count (if available in shop model)
-      // For now using placeholder values - you can add these fields to ShopModel
-      final rating = 4.7; // widget.shop.rating ?? 0.0;
-      final reviewsCount = 200; // widget.shop.reviews?.length ?? 0;
+      // Aggregated from all product reviews (backend updates shop.rating / reviewCount).
+      final rating = widget.shop.rating ?? 0.0;
+      final reviewsCount = widget.shop.reviewCount ?? 0;
       final totalSales = '0'; // Placeholder - calculate from orders if available
 
       // Try to get owner name from current user if it's their shop
@@ -1040,11 +1395,21 @@ class _ShopDetailState extends State<ShopDetail> {
                 children: [
                   Text(
                     "Total Sales",
-                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: grey2.value,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                   Text(
                     totalSales,
-                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: headingColor.value,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -1059,7 +1424,12 @@ class _ShopDetailState extends State<ShopDetail> {
                 children: [
                   Text(
                     "Reviews",
-                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: grey2.value,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1067,8 +1437,15 @@ class _ShopDetailState extends State<ShopDetail> {
                       Icon(Icons.star, color: yellowColor.value, size: 14),
                       SizedBox(width: 5),
                       Text(
-                        rating > 0 ? "$rating - ${reviewsCount}k" : "No reviews",
-                        style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                        rating > 0
+                            ? "${rating.toStringAsFixed(1)} · $reviewsCount reviews"
+                            : "No reviews yet",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: headingColor.value,
+                          fontFamily: 'Nunito Sans',
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -1085,13 +1462,23 @@ class _ShopDetailState extends State<ShopDetail> {
                 children: [
                   Text(
                     "Created By",
-                    style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: grey2.value,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                   Text(
                     ownerName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: headingColor.value,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -1115,7 +1502,14 @@ class _ShopDetailState extends State<ShopDetail> {
                 child: Container(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: _selectedTabIndex.value == 0 ? primaryColor.value : Colors.transparent, width: 2)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _selectedTabIndex.value == 0
+                            ? primaryColor.value
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
                   ),
                   child: Center(
                     child: Text(
@@ -1123,7 +1517,9 @@ class _ShopDetailState extends State<ShopDetail> {
                       style: TextStyle(
                         fontSize: 16,
                         fontFamily: "Nunito Sans",
-                        fontWeight: _selectedTabIndex.value == 0 ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: _selectedTabIndex.value == 0
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                         color: _selectedTabIndex.value == 0 ? primaryColor.value : grey2.value,
                       ),
                     ),
@@ -1137,7 +1533,14 @@ class _ShopDetailState extends State<ShopDetail> {
                 child: Container(
                   padding: EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(
-                    border: Border(bottom: BorderSide(color: _selectedTabIndex.value == 1 ? primaryColor.value : Colors.transparent, width: 2)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: _selectedTabIndex.value == 1
+                            ? primaryColor.value
+                            : Colors.transparent,
+                        width: 2,
+                      ),
+                    ),
                   ),
                   child: Center(
                     child: Text(
@@ -1145,7 +1548,9 @@ class _ShopDetailState extends State<ShopDetail> {
                       style: TextStyle(
                         fontSize: 16,
                         fontFamily: "Nunito Sans",
-                        fontWeight: _selectedTabIndex.value == 1 ? FontWeight.w600 : FontWeight.w400,
+                        fontWeight: _selectedTabIndex.value == 1
+                            ? FontWeight.w600
+                            : FontWeight.w400,
                         color: _selectedTabIndex.value == 1 ? primaryColor.value : grey2.value,
                       ),
                     ),
@@ -1187,14 +1592,18 @@ class _ShopDetailState extends State<ShopDetail> {
       // Get category name
       String categoryName = 'N/A';
       if (widget.shop.categoryId != null) {
-        final category = shopController.shopCategories.firstWhereOrNull((cat) => cat.id == widget.shop.categoryId);
+        final category = shopController.shopCategories.firstWhereOrNull(
+          (cat) => cat.id == widget.shop.categoryId,
+        );
         categoryName = category?.name ?? 'N/A';
       }
 
       // Get village name
       String villageName = 'N/A';
       if (widget.shop.villageId != null) {
-        final village = shopController.villages.firstWhereOrNull((v) => v.id == widget.shop.villageId);
+        final village = shopController.villages.firstWhereOrNull(
+          (v) => v.id == widget.shop.villageId,
+        );
         villageName = village?.name ?? 'N/A';
       }
 
@@ -1221,11 +1630,21 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             "Items",
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           Text(
                             itemsCount.toString(),
-                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: headingColor.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -1243,11 +1662,21 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             "Followers",
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           Text(
                             followersCount.toString(),
-                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: headingColor.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -1265,11 +1694,21 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             "Last Update",
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           Text(
                             lastUpdate,
-                            style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: headingColor.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       ),
@@ -1291,7 +1730,12 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             "Category",
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -1300,7 +1744,12 @@ class _ShopDetailState extends State<ShopDetail> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: headingColor.value,
+                                fontFamily: 'Nunito Sans',
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -1319,7 +1768,12 @@ class _ShopDetailState extends State<ShopDetail> {
                         children: [
                           Text(
                             "Place",
-                            style: TextStyle(fontSize: 12, color: grey2.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w400),
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: grey2.value,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -1328,7 +1782,12 @@ class _ShopDetailState extends State<ShopDetail> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 12, color: headingColor.value, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600),
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: headingColor.value,
+                                fontFamily: 'Nunito Sans',
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ],
@@ -1346,7 +1805,20 @@ class _ShopDetailState extends State<ShopDetail> {
 
   /// Get month name from month number
   String _getMonthName(int month) {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
     return months[month - 1];
   }
 
@@ -1366,13 +1838,23 @@ class _ShopDetailState extends State<ShopDetail> {
               SizedBox(height: 16),
               Text(
                 'No Followers Yet',
-                style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w600,
+                  color: darkGrey.value,
+                ),
               ),
               SizedBox(height: 8),
               Text(
                 'Your shop doesn\'t have any followers yet',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                style: TextStyle(
+                  fontSize: 14,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w400,
+                  color: grey2.value,
+                ),
               ),
             ],
           ),
@@ -1393,7 +1875,10 @@ class _ShopDetailState extends State<ShopDetail> {
           return Container(
             margin: EdgeInsets.only(bottom: 12),
             padding: EdgeInsets.all(12),
-            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: lightGrey.value,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Row(
               children: [
                 CircleAvatar(
@@ -1408,12 +1893,22 @@ class _ShopDetailState extends State<ShopDetail> {
                     children: [
                       Text(
                         followerName,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontFamily: "Nunito Sans",
+                          fontWeight: FontWeight.w600,
+                          color: darkGrey.value,
+                        ),
                       ),
                       if (followerEmail.isNotEmpty)
                         Text(
                           followerEmail,
-                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontFamily: "Nunito Sans",
+                            fontWeight: FontWeight.w400,
+                            color: grey2.value,
+                          ),
                         ),
                     ],
                   ),
@@ -1438,7 +1933,8 @@ class _AnimatedFollowButton extends StatefulWidget {
   State<_AnimatedFollowButton> createState() => _AnimatedFollowButtonState();
 }
 
-class _AnimatedFollowButtonState extends State<_AnimatedFollowButton> with SingleTickerProviderStateMixin {
+class _AnimatedFollowButtonState extends State<_AnimatedFollowButton>
+    with SingleTickerProviderStateMixin {
   late AnimationController _scaleController;
   late Animation<double> _scaleAnimation;
   bool _wasFollowing = false;
@@ -1447,8 +1943,14 @@ class _AnimatedFollowButtonState extends State<_AnimatedFollowButton> with Singl
   void initState() {
     super.initState();
     _wasFollowing = widget.isFollowing;
-    _scaleController = AnimationController(duration: const Duration(milliseconds: 150), vsync: this);
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut));
+    _scaleController = AnimationController(
+      duration: const Duration(milliseconds: 150),
+      vsync: this,
+    );
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.95,
+    ).animate(CurvedAnimation(parent: _scaleController, curve: Curves.easeInOut));
   }
 
   @override
@@ -1483,47 +1985,72 @@ class _AnimatedFollowButtonState extends State<_AnimatedFollowButton> with Singl
       onTapCancel: () => _scaleController.reverse(),
       child: ScaleTransition(
         scale: _scaleAnimation,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          height: 36,
-          width: 101,
-          decoration: BoxDecoration(
-            color: isFollowing ? Colors.grey.shade600 : primaryColor.value,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: isFollowing ? [] : [BoxShadow(color: primaryColor.value.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))],
-          ),
-          child: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  transitionBuilder: (child, animation) {
-                    return ScaleTransition(
-                      scale: animation,
-                      child: FadeTransition(opacity: animation, child: child),
-                    );
-                  },
-                  child: showCheckIcon ? Icon(Icons.check, key: const ValueKey('check'), size: 16, color: btnTxtColor.value) : const SizedBox.shrink(key: ValueKey('empty')),
+        child:
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeInOut,
+              height: 36,
+              width: 101,
+              decoration: BoxDecoration(
+                color: isFollowing ? Colors.grey.shade600 : primaryColor.value,
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: isFollowing
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: primaryColor.value.withOpacity(0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+              ),
+              child: Center(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) {
+                        return ScaleTransition(
+                          scale: animation,
+                          child: FadeTransition(opacity: animation, child: child),
+                        );
+                      },
+                      child: showCheckIcon
+                          ? Icon(
+                              Icons.check,
+                              key: const ValueKey('check'),
+                              size: 16,
+                              color: yellowColor.value,
+                            )
+                          : const SizedBox.shrink(key: ValueKey('empty')),
+                    ),
+                    if (showCheckIcon) const SizedBox(width: 4),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 200),
+                      transitionBuilder: (child, animation) {
+                        return FadeTransition(opacity: animation, child: child);
+                      },
+                      child: Text(
+                        isFollowing ? "Following" : "Follow Shop",
+                        key: ValueKey(isFollowing),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isFollowing ? yellowColor.value : btnTxtColor.value,
+                          fontFamily: 'Spectral',
+                          fontWeight: isFollowing ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                if (showCheckIcon) const SizedBox(width: 4),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(opacity: animation, child: child);
-                  },
-                  child: Text(
-                    isFollowing ? "Following" : "Follow Shop",
-                    key: ValueKey(isFollowing),
-                    style: TextStyle(fontSize: 14, color: btnTxtColor.value, fontFamily: 'Spectral', fontWeight: FontWeight.w400),
-                  ),
-                ),
-              ],
+              ),
+            ).animate().shimmer(
+              duration: justChanged ? 500.ms : 0.ms,
+              delay: 0.ms,
+              color: Colors.white.withOpacity(0.3),
             ),
-          ),
-        ).animate().shimmer(duration: justChanged ? 500.ms : 0.ms, delay: 0.ms, color: Colors.white.withOpacity(0.3)),
       ),
     );
   }

@@ -1,18 +1,34 @@
 import 'package:cloth_shop_flutter/View/Screens/SplashScreen/splashScreen.dart';
 import 'package:cloth_shop_flutter/View/Screens/LockScreen/lockScreen.dart';
-import 'package:cloth_shop_flutter/Routes/app_routes.dart';
 import 'package:cloth_shop_flutter/Controller/appControllers.dart';
 import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Order/order_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Chat/chat_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Favourite/favourite_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Address/delivery_address_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Banner/banner_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Category/category_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Notification/notification_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/theme_controller.dart';
 import 'package:cloth_shop_flutter/Services/auto_lock_service.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Android 15+ edge-to-edge: transparent system bars + inset reporting for bottom nav / FAB.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarContrastEnforced: false,
+    ),
+  );
+
   // Initialize global controllers
   _initializeControllers();
 
@@ -38,6 +54,21 @@ void _initializeControllers() {
 
   // Initialize OrderController globally for order management
   Get.put(OrderController());
+
+  // Initialize FavouriteController globally for wishlist management
+  Get.put(FavouriteController());
+
+  // Initialize DeliveryAddressController globally for address selection
+  Get.put(DeliveryAddressController());
+
+  // Initialize BannerController globally for carousel & modal banners
+  Get.put(BannerController());
+
+  // Initialize CategoryController globally for categories
+  Get.put(CategoryController());
+
+  // Notifications (API-backed list + unread badge)
+  Get.put(NotificationController());
 
   // Initialize AutoLockService globally for app locking
   Get.put(AutoLockService());
@@ -98,18 +129,30 @@ class MyApp extends StatelessWidget {
       
       debugShowCheckedModeBanner: false,
 
-      // Wrap with LockScreenWrapper
       builder: (context, child) {
-        return LockScreenWrapper(child: child!);
+        return DismissKeyboardWrapper(
+          child: LockScreenWrapper(child: child!),
+        );
       },
 
-      // Use routes instead of home
-      initialRoute: AppRoutes.splash,
-      getPages: AppRoutes.routes,
-
-      // Fallback to SplashScreen if route not found
-      unknownRoute: GetPage(name: '/not-found', page: () => SplashScreen()),
+      home: const SplashScreen(),
     ));
+  }
+}
+
+/// Wraps the app so taps outside focused fields dismiss the soft keyboard.
+class DismissKeyboardWrapper extends StatelessWidget {
+  final Widget child;
+
+  const DismissKeyboardWrapper({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+      behavior: HitTestBehavior.translucent,
+      child: child,
+    );
   }
 }
 

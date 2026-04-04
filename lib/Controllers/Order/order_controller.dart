@@ -1,11 +1,12 @@
 import 'package:cloth_shop_flutter/Models/Cart/cart_item_model.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Models/Order/order_model.dart';
 import '../../Services/Api/order_api_service.dart';
 import '../../Controllers/Cart/cart_controller.dart';
 import '../../Controllers/Auth/auth_controller.dart';
+import '../../Controllers/Shop/shop_controller.dart';
 import '../../Constants/colors.dart';
 
 /// OrderController - Manages order state and operations
@@ -39,7 +40,7 @@ class OrderController extends GetxController {
 
       final currentUser = _authController.currentUser.value;
       if (currentUser == null || currentUser.id == null) {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Please login to create an order',
           snackPosition: SnackPosition.BOTTOM,
@@ -52,7 +53,7 @@ class OrderController extends GetxController {
       }
 
       if (_cartController.cartItems.isEmpty) {
-        Get.snackbar(
+        controllerToast(
           'Empty Cart',
           'Your cart is empty',
           snackPosition: SnackPosition.BOTTOM,
@@ -83,9 +84,10 @@ class OrderController extends GetxController {
 
         if (items.isEmpty) continue;
 
-        // Get shop owner ID (you may need to fetch this from shop data)
-        // For now, we'll use a placeholder
-        final sellerId = 'seller_$shopId'; // You'll need to get actual seller ID
+        // Resolve actual seller (shop owner) ID
+        final shopController = Get.isRegistered<ShopController>() ? Get.find<ShopController>() : null;
+        final shop = shopController?.allShops.firstWhereOrNull((s) => s.id == shopId);
+        final sellerId = shop?.ownerId ?? shopId;
 
         // Calculate totals
         final subtotal = items.fold(0.0, (sum, item) => sum + item.totalPrice);
@@ -119,7 +121,7 @@ class OrderController extends GetxController {
       }
 
       if (createdOrders.isEmpty) {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to create order',
           snackPosition: SnackPosition.BOTTOM,
@@ -141,7 +143,7 @@ class OrderController extends GetxController {
       isCreatingOrder.value = false;
 
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Order Created',
         'Your order has been placed successfully',
         snackPosition: SnackPosition.BOTTOM,
@@ -156,7 +158,7 @@ class OrderController extends GetxController {
     } catch (e) {
       print('❌ Error creating order: $e');
       isCreatingOrder.value = false;
-      Get.snackbar(
+      controllerToast(
         'Error',
         'An error occurred while creating order',
         snackPosition: SnackPosition.BOTTOM,
@@ -237,7 +239,7 @@ class OrderController extends GetxController {
         await fetchBuyerOrders();
         await fetchSellerOrders();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Order status updated',
           snackPosition: SnackPosition.BOTTOM,
@@ -268,7 +270,7 @@ class OrderController extends GetxController {
         // Refresh orders
         await fetchBuyerOrders();
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Order cancelled',
           snackPosition: SnackPosition.BOTTOM,

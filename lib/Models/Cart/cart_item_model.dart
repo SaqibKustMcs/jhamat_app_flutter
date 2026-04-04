@@ -34,6 +34,7 @@ class CartItem {
       'id': id,
       'product': product.toJson(),
       'quantity': quantity,
+      'price': product.effectivePrice,   // per-unit price — required by backend DTO
       'selectedSize': selectedSize,
       'selectedColor': selectedColor,
       'addedAt': addedAt.toIso8601String(),

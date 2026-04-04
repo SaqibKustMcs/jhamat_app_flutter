@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../../Constants/colors.dart';
@@ -75,7 +76,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
 
   Future<void> _showLogoutDialog(String deviceId, String deviceName, bool isCurrentDevice) async {
     if (isCurrentDevice) {
-      Get.snackbar(
+      controllerToast(
         'Info',
         'You cannot logout from the current device',
         snackPosition: SnackPosition.BOTTOM,
@@ -148,7 +149,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
 
   Future<void> _showLogoutAllDialog() async {
     if (devices.length <= 1) {
-      Get.snackbar(
+      controllerToast(
         'Info',
         'No other devices to logout',
         snackPosition: SnackPosition.BOTTOM,
@@ -163,7 +164,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
     final otherDevicesCount = devices.where((d) => d['isCurrentDevice'] != true).length;
 
     if (otherDevicesCount == 0) {
-      Get.snackbar(
+      controllerToast(
         'Info',
         'No other devices to logout',
         snackPosition: SnackPosition.BOTTOM,

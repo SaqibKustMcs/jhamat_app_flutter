@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -231,7 +232,7 @@ class _TwoFactorSetupState extends State<TwoFactorSetup> {
                       Clipboard.setData(
                         ClipboardData(text: widget.qrData['manualEntryKey'] ?? ''),
                       );
-                      Get.snackbar(
+                      controllerToast(
                         'Copied',
                         'Manual entry key copied to clipboard',
                         snackPosition: SnackPosition.BOTTOM,
@@ -505,7 +506,7 @@ class _TwoFactorSetupState extends State<TwoFactorSetup> {
 
   Future<void> _verifyToken() async {
     if (tokenController.text.length != 6) {
-      Get.snackbar(
+      controllerToast(
         'Invalid Code',
         'Please enter a 6-digit code',
         snackPosition: SnackPosition.BOTTOM,

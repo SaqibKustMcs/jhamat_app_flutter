@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Models/Category/category_model.dart';
 import '../../Services/Api/category_api_service.dart';
 
@@ -114,7 +115,7 @@ class CategoryController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Category created successfully!',
         snackPosition: SnackPosition.BOTTOM,
@@ -133,7 +134,7 @@ class CategoryController extends GetxController {
 
       // Navigate back
       await Future.delayed(const Duration(milliseconds: 500));
-      Get.back();
+      Get.key.currentState?.maybePop();
     }
   }
 

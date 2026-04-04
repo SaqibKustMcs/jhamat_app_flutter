@@ -45,7 +45,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         backgroundColor: background.value,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => Get.back(),
+          onPressed: _handleBackPressed,
           icon: Icon(Icons.arrow_back, color: darkGrey.value),
         ),
         title: Text(
@@ -714,5 +714,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       backgroundColor: primaryColor.value,
       colorText: Colors.white,
     );
+  }
+
+  void _handleBackPressed() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
   }
 }

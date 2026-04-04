@@ -1,111 +1,108 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:cloth_shop_flutter/View/Screens/authModule/LoginScreen/loginScreen.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:page_transition/page_transition.dart';
 
+/// First-launch intro; sets `onboardingCompleted` and legacy `firstLaunch`, then login.
 class OnBoardingScreen extends StatelessWidget {
   const OnBoardingScreen({super.key});
 
+  Future<void> _finish(BuildContext context) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('onboardingCompleted', true);
+    await prefs.setBool('firstLaunch', false);
+    if (!context.mounted) return;
+    Get.offAll(() => const LoginScreen(), transition: Transition.fadeIn);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
     return Scaffold(
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          Container(
-            height: MediaQuery.of(context).size.height,
-            width: MediaQuery.of(context).size.width,
-            decoration: BoxDecoration(color: Colors.black),
-            child: Container(
-              height: MediaQuery.of(context).size.height,
-              width: MediaQuery.of(context).size.width,
-              decoration: BoxDecoration(),
-              child: Image.asset("assets/images/Background Image.png", fit: BoxFit.fill),
+          Positioned.fill(
+            child: Image.asset('assets/images/Background Image.png', fit: BoxFit.cover),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.black.withValues(alpha: 0.35),
+                    Colors.black.withValues(alpha: 0.55),
+                  ],
+                ),
+              ),
             ),
           ),
-
-          Positioned(
-            child: Container(
-              height: MediaQuery.of(context).size.height,
-              width: MediaQuery.of(context).size.width,
-              padding: EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-              decoration: BoxDecoration(
-                // backgroundBlendMode: BlendMode.darken,
-                // gradient: LinearGradient(
-                //
-                //     colors: [Color(0xff000000).withOpacity(0.70),Color(0xff2D2E4A).withOpacity(0.6)],
-                //     begin: Alignment.topCenter,
-                //     end: Alignment.bottomCenter
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Spacer(),
+                // Padding(
+                //   padding: const EdgeInsets.symmetric(horizontal: 24),
+                //   child: SvgPicture.asset(
+                //     'assets/images/Subtract (2).svg',
+                //     width: MediaQuery.sizeOf(context).width,
+                //     colorFilter: ColorFilter.mode(
+                //       primaryColor.value,
+                //       BlendMode.srcIn,
+                //     ),
+                //   ),
                 // ),
-                // color: Colors.transparent.withOpacity(0.1)
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  Stack(
-                    clipBehavior: Clip.none,
+                const SizedBox(height: 16),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 28),
+                  child: Text(
+                    'Shop Smart, Shop Stylish: Your Ultimate E-Commerce Companion!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 22,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFFFFFFF),
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 28),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + bottomInset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Stack(
-                        children: [
-                          SvgPicture.asset("assets/images/Subtract (2).svg", width: MediaQuery.of(context).size.width, color: primaryColor.value),
-                          Positioned(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 10),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  SizedBox(height: 40),
-
-                                  Text(
-                                    "Shop Smart, Shop Stylish: Your Ultimate E-Commerce Companion!",
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(fontSize: 25, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: Color(0xFFFFFFFF)),
-                                  ),
-                                ],
-                              ),
-                            ),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: primaryColor.value,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                        ],
-                      ),
-                      Positioned.fill(
-                        bottom: -31,
-
-                        child: Align(
-                          alignment: Alignment.bottomCenter,
-                          child: GestureDetector(
-                            onTap: () async {
-                              // Mark first launch as complete
-                              final prefs = await SharedPreferences.getInstance();
-                              await prefs.setBool('firstLaunch', false);
-
-                              // Navigate to login
-                              Get.offAll(() => const LoginScreen(), transition: Transition.fadeIn);
-                            },
-                            child: Container(
-                              height: 87,
-                              width: 87,
-                              decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
-                              child: Icon(CupertinoIcons.arrow_right, color: Colors.white, size: 28),
+                          onPressed: () => _finish(context),
+                          child: const Text(
+                            'Get started',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontFamily: 'Nunito Sans',
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                       ),
+                      // const SizedBox(height: 12),
                     ],
                   ),
-                  SizedBox(height: 55),
-
-                  // GestureDetector(
-                  //     onTap: (){
-                  //       // Get.back();
-                  //       Get.off(() => const LoginScreen());
-                  //     },
-                  //     child: Image.asset("assets/images/Group 1.png"))
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],

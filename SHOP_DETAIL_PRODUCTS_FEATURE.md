@@ -299,3 +299,8 @@ December 23, 2025
 - Empty state guides users to add products (if owner)
 - Theme-aware and fully responsive
 
+
+
+
+
+

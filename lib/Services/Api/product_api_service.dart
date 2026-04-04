@@ -2,75 +2,40 @@ import 'package:cloth_shop_flutter/Services/dataService.dart';
 
 import '../../Models/Product/product_model.dart';
 
+/// Pagination result returned by paginated product calls.
+class PaginatedProducts {
+  final List<ProductModel> products;
+  final int total;
+  PaginatedProducts({required this.products, required this.total});
+}
+
 /// ProductApiService - Handles all product-related API calls
 class ProductApiService {
-  /// Get all products for a specific shop
-  Future<List<ProductModel>> getShopProducts(String shopId) async {
+  /// Get all products for a specific shop (paginated).
+  Future<PaginatedProducts> getShopProducts(String shopId, {int limit = 20, int offset = 0}) async {
     List<ProductModel> products = [];
-
+    int total = 0;
     try {
-      print('📦 Fetching products for shop: $shopId');
-
       await DataService()
-          .genericDioGetCall('/products/shop/$shopId')
+          .genericDioGetCall('/products/shop/$shopId?limit=$limit&offset=$offset')
           .then((value) {
-            if (value != null && value.statusCode != null) {
-              if (value.statusCode! <= 201) {
-                print('✅ Shop products fetched successfully');
-                print('📦 Response data: ${value.data}');
-                
-                // Check if response has data wrapper
-                var productsData = value.data;
-                if (value.data is Map && value.data['data'] != null) {
-                  productsData = value.data['data'];
-                  print('📦 Extracted data from wrapper: $productsData');
+            if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+              var data = value.data;
+              if (data is Map && data['data'] != null) data = data['data'];
+              if (data is Map) {
+                total = (data['total'] as num?)?.toInt() ?? 0;
+                var list = data['products'];
+                if (list is List) {
+                  products = list.map((item) {
+                    try { return ProductModel.fromJson(item); } catch (_) { return null; }
+                  }).whereType<ProductModel>().toList();
                 }
-                
-                // Check if data has products array
-                if (productsData is Map && productsData['products'] != null) {
-                  productsData = productsData['products'];
-                  print('📦 Extracted products array: $productsData');
-                }
-                
-                if (productsData != null && productsData is List) {
-                  try {
-                    products = (productsData as List).map((item) {
-                      try {
-                        return ProductModel.fromJson(item);
-                      } catch (e) {
-                        print('❌ Error parsing product item: $e');
-                        print('   Product data: $item');
-                        rethrow;
-                      }
-                    }).toList();
-                    print('✅ Parsed ${products.length} products');
-                    if (products.isNotEmpty) {
-                      print('   First product: ${products[0].name} (ID: ${products[0].id})');
-                    }
-                  } catch (e) {
-                    print('❌ Error parsing products list: $e');
-                    products = [];
-                  }
-                } else {
-                  print('ℹ️ No products found or empty list');
-                  products = [];
-                }
-              } else {
-                print('⚠️ Shop products fetch failed with status: ${value.statusCode}');
               }
             }
           })
-          .catchError((err) {
-            print('❌ Get Shop Products Service Error: $err');
-            print('Error type: ${err.runtimeType}');
-            products = [];
-          });
-    } catch (e) {
-      print('❌ Get Shop Products Exception: $e');
-      products = [];
-    }
-
-    return products;
+          .catchError((_) {});
+    } catch (_) {}
+    return PaginatedProducts(products: products, total: total);
   }
 
   /// Get a single product by ID
@@ -269,81 +234,105 @@ class ProductApiService {
     }
   }
 
-  /// Get featured products with query parameters
-  Future<List<ProductModel>> getFeaturedProducts({
-    String sortBy = 'createdAt',
-    String sortOrder = 'desc',
-    int limit = 10,
+  /// Get featured products.
+  /// Uses the dedicated GET /products/featured/list endpoint which returns
+  /// { success, message, data: [...] } — a plain array under `data`.
+  /// Supports client-side pagination via `offset`.
+  Future<PaginatedProducts> getFeaturedProducts({int limit = 10, int offset = 0}) async {
+    List<ProductModel> _all = [];
+    try {
+      // The dedicated endpoint fetches all featured products up to `limit + offset`
+      // so we can slice client-side. We request enough to cover the requested page.
+      final fetchLimit = limit + offset;
+      await DataService()
+          .genericDioGetCall('/products/featured/list?limit=$fetchLimit')
+          .then((value) {
+            if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+              var data = value.data;
+              // Unwrap outer { success, message, data: ... }
+              if (data is Map && data['data'] != null) data = data['data'];
+              // data is now either a List directly or { products: [...], total: N }
+              List rawList = [];
+              if (data is List) {
+                rawList = data;
+              } else if (data is Map && data['products'] is List) {
+                rawList = data['products'] as List;
+              }
+              _all = rawList.map((item) {
+                try { return ProductModel.fromJson(item as Map<String, dynamic>); } catch (_) { return null; }
+              }).whereType<ProductModel>().toList();
+            }
+          })
+          .catchError((_) {});
+    } catch (_) {}
+
+    // Client-side slice for the requested page
+    final page = _all.skip(offset).take(limit).toList();
+    return PaginatedProducts(products: page, total: _all.length);
+  }
+
+  /// Get products filtered by shop category or product (sub) category (paginated).
+  Future<PaginatedProducts> getProductsByCategory({
+    String? shopCategoryId,
+    String? productCategoryId,
+    int limit = 20,
     int offset = 0,
-    bool isFeatured = true,
   }) async {
     List<ProductModel> products = [];
-
+    int total = 0;
     try {
-      print('🌟 Fetching featured products...');
-      print('   sortBy: $sortBy, sortOrder: $sortOrder, limit: $limit, offset: $offset, isFeatured: $isFeatured');
+      final params = StringBuffer('/products?status=ACTIVE&limit=$limit&offset=$offset');
+      if (shopCategoryId != null && shopCategoryId.isNotEmpty) params.write('&shopCategoryId=$shopCategoryId');
+      if (productCategoryId != null && productCategoryId.isNotEmpty) params.write('&productCategoryId=$productCategoryId');
 
-      final queryParams = 'sortBy=$sortBy&sortOrder=$sortOrder&limit=$limit&offset=$offset&isFeatured=$isFeatured';
-      
       await DataService()
-          .genericDioGetCall('/products?$queryParams')
+          .genericDioGetCall(params.toString())
           .then((value) {
-            if (value != null && value.statusCode != null) {
-              if (value.statusCode! <= 201) {
-                print('✅ Featured products fetched successfully');
-                print('📦 Response data: ${value.data}');
-                
-                // Check if response has data wrapper
-                var productsData = value.data;
-                if (value.data is Map && value.data['data'] != null) {
-                  productsData = value.data['data'];
-                  print('📦 Extracted data from wrapper: $productsData');
+            if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+              var data = value.data;
+              if (data is Map && data['data'] != null) data = data['data'];
+              if (data is Map) {
+                total = (data['total'] as num?)?.toInt() ?? 0;
+                var list = data['products'];
+                if (list is List) {
+                  products = list.map((item) {
+                    try { return ProductModel.fromJson(item as Map<String, dynamic>); } catch (_) { return null; }
+                  }).whereType<ProductModel>().toList();
                 }
-                
-                // Check if data has products array
-                if (productsData is Map && productsData['products'] != null) {
-                  productsData = productsData['products'];
-                  print('📦 Extracted products array: $productsData');
-                }
-                
-                if (productsData != null && productsData is List) {
-                  try {
-                    products = (productsData as List).map((item) {
-                      try {
-                        return ProductModel.fromJson(item);
-                      } catch (e) {
-                        print('❌ Error parsing product item: $e');
-                        print('   Product data: $item');
-                        rethrow;
-                      }
-                    }).toList();
-                    print('✅ Parsed ${products.length} featured products');
-                    if (products.isNotEmpty) {
-                      print('   First product: ${products[0].name} (ID: ${products[0].id})');
-                    }
-                  } catch (e) {
-                    print('❌ Error parsing products list: $e');
-                    products = [];
-                  }
-                } else {
-                  print('ℹ️ No featured products found or empty list');
-                  products = [];
-                }
-              } else {
-                print('⚠️ Featured products fetch failed with status: ${value.statusCode}');
               }
             }
           })
-          .catchError((err) {
-            print('❌ Get Featured Products Service Error: $err');
-            print('Error type: ${err.runtimeType}');
-            products = [];
-          });
-    } catch (e) {
-      print('❌ Get Featured Products Exception: $e');
-      products = [];
-    }
+          .catchError((_) {});
+    } catch (_) {}
+    return PaginatedProducts(products: products, total: total);
+  }
 
-    return products;
+  /// Search products by name, description, brand or tags (paginated).
+  Future<PaginatedProducts> searchProducts(String query, {int limit = 20, int offset = 0}) async {
+    List<ProductModel> products = [];
+    int total = 0;
+    try {
+      final q = query.trim();
+      final searchParam = q.isNotEmpty ? '&search=${Uri.encodeComponent(q)}' : '';
+      await DataService()
+          .genericDioGetCall('/products?status=ACTIVE&limit=$limit&offset=$offset$searchParam')
+          .then((value) {
+            if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+              var data = value.data;
+              if (data is Map && data['data'] != null) data = data['data'];
+              if (data is Map) {
+                total = (data['total'] as num?)?.toInt() ?? 0;
+                var list = data['products'];
+                if (list is List) {
+                  products = list.map((item) {
+                    try { return ProductModel.fromJson(item as Map<String, dynamic>); } catch (_) { return null; }
+                  }).whereType<ProductModel>().toList();
+                }
+              }
+            }
+          })
+          .catchError((_) {});
+    } catch (_) {}
+    return PaginatedProducts(products: products, total: total);
   }
 }

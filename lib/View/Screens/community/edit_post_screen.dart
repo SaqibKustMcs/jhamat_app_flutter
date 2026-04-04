@@ -1,4 +1,5 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -546,24 +547,24 @@ class _EditPostScreenState extends State<EditPostScreen> {
 
     // Validate based on post type
     if (postType == PostType.text && contentController.text.trim().isEmpty) {
-      Get.snackbar('Error', 'Please enter some content', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Please enter some content', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return;
     }
 
     if ((postType == PostType.image || postType == PostType.video) && controller.selectedMediaUrls.isEmpty && controller.selectedMediaFiles.isEmpty) {
-      Get.snackbar('Error', 'Please select media', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Please select media', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return;
     }
 
     if (postType == PostType.poll) {
       if (questionController.text.trim().isEmpty) {
-        Get.snackbar('Error', 'Please enter a question', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Please enter a question', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return;
       }
 
       final validOptions = pollOptionControllers.where((controller) => controller.text.trim().isNotEmpty).toList();
       if (validOptions.length < 2) {
-        Get.snackbar('Error', 'Please add at least 2 poll options', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Please add at least 2 poll options', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return;
       }
     }

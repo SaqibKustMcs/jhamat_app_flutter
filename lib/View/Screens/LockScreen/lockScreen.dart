@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:get/get.dart';
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Auth/auth_controller.dart';
@@ -72,7 +73,7 @@ class _LockScreenState extends State<LockScreen> with TickerProviderStateMixin {
 
   Future<void> _authenticateWithBiometric() async {
     if (!authController.isBiometricEnabled) {
-      Get.snackbar(
+      controllerToast(
         'Not Available',
         'Biometric authentication is not enabled',
         snackPosition: SnackPosition.BOTTOM,

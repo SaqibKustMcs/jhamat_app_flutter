@@ -1,4 +1,5 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -506,7 +507,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             return;
           } else {
             print('❌ Invalid file type: ${file.runtimeType}');
-            Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            controllerToast('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
             return;
           }
 
@@ -538,7 +539,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     } catch (e) {
       print('❌ Error picking video: $e');
-      Get.snackbar('Error', 'Failed to pick video. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to pick video. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -616,12 +617,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         final pollOptions = pollOptionControllers.map((controller) => controller.text.trim()).where((text) => text.isNotEmpty).toList();
 
         if (question.isEmpty) {
-          Get.snackbar('Error', 'Please enter a question');
+          controllerToast('Error', 'Please enter a question');
           return;
         }
 
         if (pollOptions.length < 2) {
-          Get.snackbar('Error', 'Please add at least 2 poll options');
+          controllerToast('Error', 'Please add at least 2 poll options');
           return;
         }
 
@@ -663,7 +664,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       } else {
         // Updated validation to check both selectedMediaUrls and selectedMediaFiles
         if (content.isEmpty && controller.selectedMediaUrls.isEmpty && controller.selectedMediaFiles.isEmpty) {
-          Get.snackbar('Error', 'Please add some content or media');
+          controllerToast('Error', 'Please add some content or media');
           return;
         }
 
@@ -704,7 +705,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     } catch (e) {
       print('❌ Error in _createPost: $e');
-      Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 

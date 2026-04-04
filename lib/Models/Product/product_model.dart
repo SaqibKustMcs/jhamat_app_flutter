@@ -29,6 +29,9 @@ class ProductModel {
   final String? createdAt;
   final String? updatedAt;
 
+  final double? rating;
+  final int? reviewCount;
+
   ProductModel({
     this.id,
     this.shopId,
@@ -59,6 +62,8 @@ class ProductModel {
     this.condition,
     this.createdAt,
     this.updatedAt,
+    this.rating,
+    this.reviewCount,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) {
@@ -92,6 +97,8 @@ class ProductModel {
       condition: json['condition'],
       createdAt: json['createdAt'],
       updatedAt: json['updatedAt'],
+      rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
+      reviewCount: json['reviewCount'] != null ? (json['reviewCount'] as num).toInt() : null,
     );
   }
 
@@ -136,6 +143,8 @@ class ProductModel {
       'condition': condition,
       'createdAt': createdAt,
       'updatedAt': updatedAt,
+      'rating': rating,
+      'reviewCount': reviewCount,
     };
   }
 

@@ -17,6 +17,30 @@ class ShopCard extends StatelessWidget {
     this.height = 200,
   });
 
+  Color _badgeColor(String badge) {
+    switch (badge) {
+      case 'top_seller':  return const Color(0xffB34E10);
+      case 'new_arrival': return Colors.green.shade600;
+      case 'premium':     return Colors.purple.shade600;
+      case 'hot_deal':    return Colors.red.shade600;
+      case 'flash_sale':  return Colors.pink.shade600;
+      case 'trusted':     return Colors.blue.shade600;
+      case 'best_value':  return Colors.teal.shade600;
+      case 'staff_pick':  return Colors.indigo.shade600;
+      default:            return Colors.grey.shade600;
+    }
+  }
+
+  String _badgeLabel(String badge) {
+    const labels = {
+      'top_seller': 'Top Seller', 'new_arrival': 'New Arrival',
+      'premium': 'Premium',       'hot_deal': 'Hot Deal',
+      'flash_sale': 'Flash Sale', 'trusted': 'Trusted',
+      'best_value': 'Best Value', 'staff_pick': 'Staff Pick',
+    };
+    return labels[badge] ?? badge;
+  }
+
   bool _isOwnerShop() {
     final authController = Get.find<AuthController>();
     final currentUser = authController.currentUser.value;
@@ -168,7 +192,7 @@ class ShopCard extends StatelessWidget {
                     
                     SizedBox(height: 8),
                     
-                    // Shop Status
+                    // Shop Status + first badge
                     Row(
                       children: [
                         Container(
@@ -189,6 +213,29 @@ class ShopCard extends StatelessWidget {
                             ),
                           ),
                         ),
+                        if (shop.badges != null && shop.badges!.isNotEmpty) ...[
+                          SizedBox(width: 4),
+                          Flexible(
+                            child: Container(
+                              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: _badgeColor(shop.badges!.first).withOpacity(0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                _badgeLabel(shop.badges!.first),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 9,
+                                  fontFamily: "Nunito Sans",
+                                  fontWeight: FontWeight.w600,
+                                  color: _badgeColor(shop.badges!.first),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                         Spacer(),
                         Icon(
                           Icons.arrow_forward_ios,

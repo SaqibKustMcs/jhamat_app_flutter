@@ -1,363 +1,347 @@
-import 'package:cloth_shop_flutter/View/Screens/ProductDetail/productdetail.dart';
+import 'package:cloth_shop_flutter/Constants/colors.dart';
+import 'package:cloth_shop_flutter/Models/Category/category_model.dart';
+import 'package:cloth_shop_flutter/Models/Product/product_model.dart';
+import 'package:cloth_shop_flutter/Services/Api/category_api_service.dart';
+import 'package:cloth_shop_flutter/Services/Api/product_api_service.dart';
+import 'package:cloth_shop_flutter/View/Widgets/product_grid_card.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
-
-import '../../../Constants/colors.dart';
-import '../../Widgets/commonWidgets.dart';
-import '../../Widgets/searchBar.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 class Category extends StatefulWidget {
-  const Category({super.key});
+  final CategoryModel? category;
+  const Category({super.key, this.category});
 
   @override
   State<Category> createState() => _CategoryState();
 }
 
 class _CategoryState extends State<Category> {
-  var selectedIndex = 0;
-  List tabs = ["All Watches", "Men Watches", "Luxury Watches", "Women Watches"];
-  List gridProducts = [
-    {"pImage": "assets/images/w1.png", "name": "Monitor LG 22”inc 4K 120Fps", "price": "\$ 199.99", "isfav": false},
-    {"pImage": "assets/images/w2.png", "name": "Aestechic Mug - white variant", "price": "\$ 1199.99", "isfav": false},
-    {"pImage": "assets/images/w3.png", "name": "Monitor LG 22”inc 4K 120Fps", "price": "\$ 193.99", "isfav": false},
-    {"pImage": "assets/images/w4.png", "name": "Monitor LG 22”inc 4K 120Fps", "price": "\$ 199.99", "isfav": false},
-    {"pImage": "assets/images/w5.png", "name": "Aestechic Mug - white variant", "price": "\$ 9.99", "isfav": false},
-    {"pImage": "assets/images/w6.png", "name": "Aestechic Mug - white variant", "price": "\$ 9.99", "isfav": false},
-  ];
+  static const int _pageSize = 20;
+
+  final _productApi = ProductApiService();
+  final _categoryApi = CategoryApiService();
+  final ScrollController _scroll = ScrollController();
+
+  List<CategoryModel> _subCategories = [];
+  List<ProductModel> _products = [];
+
+  CategoryModel? _selectedSub;
+
+  bool _loadingProducts = true;
+  bool _loadingSubCategories = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = false;
+  int _total = 0;
+  int _offset = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    _loadAll();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 200) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadAll() async {
+    await Future.wait([_loadSubCategories(), _loadProducts(reset: true)]);
+  }
+
+  Future<void> _loadSubCategories() async {
+    if (widget.category?.id == null) {
+      if (mounted) setState(() => _loadingSubCategories = false);
+      return;
+    }
+    final subs = await _categoryApi.getAllCategories(
+      type: 'PRODUCT_CATEGORY',
+      shopCategoryId: widget.category!.id,
+      status: 'ACTIVE',
+    );
+    if (mounted) setState(() { _subCategories = subs; _loadingSubCategories = false; });
+  }
+
+  Future<void> _loadProducts({required bool reset, CategoryModel? sub}) async {
+    if (!mounted) return;
+    if (reset) setState(() { _loadingProducts = true; _offset = 0; _products = []; });
+
+    final result = await _productApi.getProductsByCategory(
+      shopCategoryId: (sub ?? _selectedSub) == null ? widget.category?.id : null,
+      productCategoryId: (sub ?? _selectedSub)?.id,
+      limit: _pageSize,
+      offset: 0,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _products = result.products;
+      _total = result.total;
+      _offset = result.products.length;
+      _hasMore = _offset < _total;
+      _loadingProducts = false;
+    });
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || !_hasMore) return;
+    setState(() => _isLoadingMore = true);
+
+    final result = await _productApi.getProductsByCategory(
+      shopCategoryId: _selectedSub == null ? widget.category?.id : null,
+      productCategoryId: _selectedSub?.id,
+      limit: _pageSize,
+      offset: _offset,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _products.addAll(result.products);
+      _offset += result.products.length;
+      _hasMore = _offset < _total;
+      _isLoadingMore = false;
+    });
+  }
+
+  void _selectSub(CategoryModel? sub) {
+    if (_selectedSub?.id == sub?.id) return;
+    setState(() => _selectedSub = sub);
+    _loadProducts(reset: true, sub: sub);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: background.value,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18.0),
-          child: Column(
-            children: [
-              SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 20),
+
+            // ── App bar ─────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
                 children: [
                   InkWell(
-                    onTap: () {
-                      Get.back();
-                    },
+                    onTap: Get.back,
+                    borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      height: 40,
-                      width: 40,
+                      height: 40, width: 40,
                       decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
                       child: Icon(Icons.arrow_back, color: grey3.value),
                     ),
                   ),
+                  const Spacer(),
                   Text(
-                    "Watches",
-                    textAlign: TextAlign.center,
+                    widget.category?.name ?? 'Category',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                    style: TextStyle(fontSize: 20, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: darkGrey.value),
                   ),
-                  SizedBox(width: 40),
+                  const Spacer(),
+                  const SizedBox(width: 40),
                 ],
               ),
-              SizedBox(height: 24),
-              SearchBarField(
-                hintText: "Search",
-                prefixIcon: Padding(padding: const EdgeInsets.all(15.0), child: SvgPicture.asset("assets/images/search.svg", height: 14, width: 14)),
-                suffixIcon: InkWell(
-                  onTap: () {
-                    CommonWidgets().bottomSheetSelectCategories(context);
-                  },
-                  child: Padding(padding: const EdgeInsets.only(top: 15, bottom: 15), child: SvgPicture.asset("assets/images/filter.svg", height: 13.09, width: 16)),
-                ),
-                headerText: '',
-                hasHeader: false,
-                onChange: () {},
-              ),
-              SizedBox(height: 24),
-              Container(
-                height: 35,
-                child: ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: tabs.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    return InkWell(
-                      onTap: () {
-                        selectedIndex = index;
-                        setState(() {});
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                        child: Container(
-                          height: 32,
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(color: selectedIndex == index ? primaryColor.value : lightGrey.value, borderRadius: BorderRadius.circular(6)),
-                          child: Center(
-                            child: Text(
-                              "${tabs[index]}",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontFamily: "Nunito Sans",
-                                fontWeight: FontWeight.w400,
-                                color: selectedIndex == index ? background.value : grey3.value,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            ),
+            const SizedBox(height: 16),
+
+            // ── Sub-categories row ───────────────────────────────────────
+            _buildSubCategoryRow(),
+            const SizedBox(height: 16),
+
+            // ── Product count header ─────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
                 children: [
                   Text(
-                    "New arrivals",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+                    _selectedSub?.name ?? 'All Products',
+                    style: TextStyle(fontSize: 16, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: darkGrey.value),
                   ),
-                  Text(
-                    "View All",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: primaryColor.value),
-                  ),
+                  const Spacer(),
+                  if (!_loadingProducts)
+                    Text('$_total item${_total == 1 ? '' : 's'}',
+                        style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value)),
                 ],
               ),
+            ),
+            const SizedBox(height: 12),
 
-              SizedBox(height: 16),
-              Expanded(
-                child: GridView.builder(
-                  padding: EdgeInsets.only(bottom: 30),
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(mainAxisExtent: 255, crossAxisCount: 2, mainAxisSpacing: 8, crossAxisSpacing: 8),
-                  itemBuilder: (BuildContext context, int index) {
-                    // Adjust vertical position of the second column
-                    double offsetY = index % 2 == 0 ? 0 : 20.0;
+            // ── Product grid ─────────────────────────────────────────────
+            Expanded(child: _buildProductGrid()),
+          ],
+        ),
+      ),
+    );
+  }
 
-                    return Transform.translate(
-                      offset: Offset(0, offsetY),
-                      child: InkWell(
-                        onTap: () {
-                          print("234567890");
-                          Get.to(() => ProductDetail(), transition: Transition.rightToLeftWithFade);
-                        },
-                        child: Padding(
-                          padding: EdgeInsets.only(top: 0.0),
-                          child: Container(
-                            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Stack(
-                                  children: [
-                                    Container(
-                                      height: 190.5,
-                                      decoration: BoxDecoration(
-                                        borderRadius: BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
-                                      ),
-                                      child: Image.asset("${gridProducts[index]['pImage']}", fit: BoxFit.fill),
-                                    ),
-                                    Positioned(
-                                      top: 10,
-                                      right: 10,
-                                      child: InkWell(
-                                        onTap: () {
-                                          gridProducts[index]['isfav'] == false ? gridProducts[index]['isfav'] = true : gridProducts[index]['isfav'] = false;
-                                          setState(() {});
-                                        },
-                                        child: Container(
-                                          width: 24,
-                                          height: 24.5,
-                                          decoration: BoxDecoration(shape: BoxShape.circle, color: Color(0xffFFFFFF)),
-                                          child: Center(
-                                            child: gridProducts[index]['isfav'] == true
-                                                ? SvgPicture.asset("assets/images/redheart.svg")
-                                                : SvgPicture.asset("assets/images/Heart.svg"),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(13.0),
-                                  child: Column(
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              "${gridProducts[index]["name"]}",
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              textAlign: TextAlign.center,
-                                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xff393F42)),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      Row(
-                                        children: [
-                                          Text(
-                                            "${gridProducts[index]['price']}",
-                                            textAlign: TextAlign.center,
-                                            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Color(0xff393F42)),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                  itemCount: gridProducts.length,
-                ),
-              ),
+  // ── Sub-category chips ──────────────────────────────────────────────────────
 
-              // Expanded(
-              //     child: GridView.custom(
-              //       padding: EdgeInsets.symmetric(),
-              //
-              //
-              //
-              //   gridDelegate: SliverWovenGridDelegate.count(
-              //
-              //     crossAxisCount: 2,
-              //     tileBottomSpace:65,
-              //     mainAxisSpacing: 8,
-              //     crossAxisSpacing: 8,
-              //     pattern: [
-              //       WovenGridTile(
-              //         6/ 8,
-              //         crossAxisRatio: 1,
-              //
-              //
-              //
-              //       ),
-              //
-              //       WovenGridTile( 6/ 8,
-              //       crossAxisRatio: 1,
-              //         alignment: AlignmentDirectional.bottomEnd
-              //       ),
-              //
-              //
-              //     ],
-              //   ),
-              //
-              //
-              //   childrenDelegate: SliverChildBuilderDelegate(
-              //           childCount: gridProducts.length,
-              //           (context, index) =>
-              //
-              //
-              //       InkWell(
-              //         onTap: (){
-              //           print("234567890");
-              //           Get.to(()=>ProductDetail(),transition: Transition.rightToLeftWithFade);
-              //
-              //         },
-              //         child: Padding(
-              //           padding:  EdgeInsets.only(top: 18.0),
-              //           child: Container(
-              //             decoration: BoxDecoration(
-              //                 color: lightGrey.value,
-              //                 borderRadius: BorderRadius.circular(6)),
-              //             child: Column(
-              //               mainAxisAlignment: MainAxisAlignment.start,
-              //               crossAxisAlignment: CrossAxisAlignment.start,
-              //               children: [
-              //                 Stack(
-              //                   children: [
-              //                     Container(
-              //                         height: 190.5,
-              //                         decoration: BoxDecoration(
-              //                             borderRadius: BorderRadius.only(
-              //                                 topRight: Radius.circular(6),
-              //                                 topLeft: Radius.circular(6))),
-              //                         child: Image.asset(
-              //                           "${gridProducts[index]['pImage']}",
-              //                           fit: BoxFit.fill,
-              //                         )),
-              //                     Positioned(
-              //                         top: 10,
-              //                         right: 10,
-              //                         child: InkWell(
-              //                           onTap: () {
-              //                             gridProducts[index]['isfav'] == false
-              //                                 ? gridProducts[index]['isfav'] = true
-              //                                 : gridProducts[index]['isfav'] =
-              //                                     false;
-              //                             setState(() {});
-              //                           },
-              //                           child: Container(
-              //                             width: 24,
-              //                             height: 24.5,
-              //                             decoration: BoxDecoration(
-              //                                 shape: BoxShape.circle,
-              //                                 color: Color(0xffFFFFFF)),
-              //                             child: Center(
-              //                               child: gridProducts[index]['isfav'] ==
-              //                                       true
-              //                                   ? SvgPicture.asset(
-              //                                       "assets/images/redheart.svg")
-              //                                   : SvgPicture.asset(
-              //                                       "assets/images/Heart.svg"),
-              //                             ),
-              //                           ),
-              //                         ))
-              //                   ],
-              //                 ),
-              //                 Padding(
-              //                   padding: const EdgeInsets.all(13.0),
-              //                   child: Column(
-              //                     children: [
-              //                       Row(
-              //                         children: [
-              //                           Flexible(
-              //                             child:
-              //                                 Text("${gridProducts[index]["name"]}",
-              //                                     maxLines: 1,
-              //                                     overflow: TextOverflow.ellipsis,
-              //                                     textAlign: TextAlign.center,
-              //                                     style: TextStyle(
-              //                                       fontSize: 12,
-              //                                       fontFamily: "Nunito Sans",
-              //                                       fontWeight: FontWeight.w400,
-              //                                       color: Color(0xff393F42),
-              //                                     )),
-              //                           ),
-              //                         ],
-              //                       ),
-              //                       Row(
-              //                         children: [
-              //                           Text("${gridProducts[index]['price']}",
-              //                               textAlign: TextAlign.center,
-              //                               style: TextStyle(
-              //                                 fontSize: 14,
-              //                                 fontFamily: "Nunito Sans",
-              //                                 fontWeight: FontWeight.w600,
-              //                                 color: Color(0xff393F42),
-              //                               )),
-              //                         ],
-              //                       ),
-              //
-              //                     ],
-              //                   ),
-              //                 )
-              //               ],
-              //             ),
-              //           ),
-              //         ),
-              //       )),
-              // ))
-            ],
+  Widget _buildSubCategoryRow() {
+    if (_loadingSubCategories) {
+      return SizedBox(
+        height: 38,
+        child: Skeletonizer(
+          enabled: true,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            scrollDirection: Axis.horizontal,
+            itemCount: 5,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (_, __) => Container(
+              width: 80, height: 34,
+              decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(20)),
+            ),
+          ),
+        ),
+      );
+    }
+    if (_subCategories.isEmpty) return const SizedBox.shrink();
+
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        scrollDirection: Axis.horizontal,
+        children: [
+          _SubChip(label: 'All', selected: _selectedSub == null, onTap: () => _selectSub(null)),
+          ..._subCategories.map(
+            (sub) => _SubChip(label: sub.name, selected: _selectedSub?.id == sub.id, onTap: () => _selectSub(sub)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Product grid ────────────────────────────────────────────────────────────
+
+  Widget _buildProductGrid() {
+    if (_loadingProducts) {
+      return Skeletonizer(
+        enabled: true,
+        child: GridView.builder(
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2, mainAxisExtent: 230, mainAxisSpacing: 12, crossAxisSpacing: 12,
+          ),
+          itemCount: 6,
+          itemBuilder: (_, __) => Container(decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6))),
+        ),
+      );
+    }
+
+    if (_products.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.shopping_bag_outlined, size: 72, color: grey2.value.withOpacity(0.35)),
+            const SizedBox(height: 16),
+            Text('No products found',
+                style: TextStyle(fontSize: 16, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: darkGrey.value)),
+            const SizedBox(height: 6),
+            Text(_selectedSub != null ? 'Try selecting a different sub-category' : 'Check back later',
+                style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value)),
+          ],
+        ),
+      );
+    }
+
+    return CustomScrollView(
+      controller: _scroll,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 0),
+          sliver: SliverGrid(
+            delegate: SliverChildBuilderDelegate(
+              (_, i) => RepaintBoundary(child: ProductGridCard(product: _products[i])),
+              childCount: _products.length,
+            ),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, mainAxisExtent: 230, mainAxisSpacing: 12, crossAxisSpacing: 12,
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(child: _buildLoadMoreFooter()),
+      ],
+    );
+  }
+
+  Widget _buildLoadMoreFooter() {
+    if (_isLoadingMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2, valueColor: AlwaysStoppedAnimation(primaryColor.value))),
+      );
+    }
+    if (!_hasMore && _products.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Center(child: Text('All $_total products loaded', style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value))),
+      );
+    }
+    if (_hasMore) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Center(
+          child: TextButton.icon(
+            onPressed: _loadMore,
+            style: TextButton.styleFrom(
+              backgroundColor: lightGrey.value,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            ),
+            icon: Icon(Icons.expand_more_rounded, size: 20, color: primaryColor.value),
+            label: Text('Load More', style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: primaryColor.value)),
+          ),
+        ),
+      );
+    }
+    return const SizedBox(height: 24);
+  }
+}
+
+// ── Sub-category chip ─────────────────────────────────────────────────────────
+
+class _SubChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const _SubChip({required this.label, required this.selected, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? primaryColor.value : lightGrey.value,
+            borderRadius: BorderRadius.circular(20),
+            border: selected ? null : Border.all(color: grey2.value.withOpacity(0.2)),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 13, fontFamily: 'Nunito Sans',
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? background.value : grey3.value,
+            ),
           ),
         ),
       ),

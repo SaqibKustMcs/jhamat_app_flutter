@@ -15,12 +15,26 @@ class CommunityListScreen extends StatefulWidget {
 }
 
 class _CommunityListScreenState extends State<CommunityListScreen> {
-  final CommunityController controller = Get.put(CommunityController());
+  late final CommunityController controller;
+  
   @override
   void initState() {
-    controller.refreshPosts;
-    // TODO: implement initState
     super.initState();
+    // Get or create controller instance
+    if (Get.isRegistered<CommunityController>()) {
+      controller = Get.find<CommunityController>();
+    } else {
+      controller = Get.put(CommunityController());
+    }
+    // Load posts when screen initializes if not already loading
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (controller.posts.isEmpty && !controller.isLoading.value) {
+        print('🔄 CommunityListScreen: Loading posts on init...');
+        controller.loadPosts(refresh: true);
+      } else {
+        print('ℹ️ CommunityListScreen: Posts already loaded or loading in progress');
+      }
+    });
   }
 
   @override
@@ -103,7 +117,7 @@ class _CommunityListScreenState extends State<CommunityListScreen> {
             onPressed: () => Get.to(() => const CreatePostScreen()),
             style: ElevatedButton.styleFrom(
               backgroundColor: primaryColor.value,
-              foregroundColor: Colors.white,
+              foregroundColor: btnTxtColor.value,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
             ),

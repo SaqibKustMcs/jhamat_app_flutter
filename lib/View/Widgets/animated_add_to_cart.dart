@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../Controllers/Cart/cart_controller.dart';
@@ -83,7 +84,7 @@ class _AnimatedAddToCartButtonState extends State<AnimatedAddToCartButton>
         }
 
         // Show success snackbar
-        Get.snackbar(
+        controllerToast(
           'Added to Cart',
           '${widget.product.name} added to cart',
           snackPosition: SnackPosition.BOTTOM,
@@ -98,7 +99,7 @@ class _AnimatedAddToCartButtonState extends State<AnimatedAddToCartButton>
         widget.onAdded?.call();
       } else {
         // Show error if add to cart failed
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to add item to cart',
           snackPosition: SnackPosition.BOTTOM,
@@ -110,7 +111,7 @@ class _AnimatedAddToCartButtonState extends State<AnimatedAddToCartButton>
       }
     } catch (e) {
       print('❌ Add to cart error: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'An error occurred while adding to cart',
         snackPosition: SnackPosition.BOTTOM,

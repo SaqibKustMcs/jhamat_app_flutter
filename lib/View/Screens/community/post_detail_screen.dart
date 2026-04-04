@@ -60,7 +60,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
         backgroundColor: background.value,
         elevation: 0,
         leading: IconButton(
-          onPressed: () => Get.back(),
+          onPressed: _handleBackPressed,
           icon: Icon(Icons.arrow_back, color: darkGrey.value),
         ),
         title: Text(
@@ -815,7 +815,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     ),
                   ),
                   IconButton(
-                    onPressed: () => Get.back(),
+                    onPressed: _closeTopRouteSafely,
                     icon: Icon(Icons.close, color: darkGrey.value),
                   ),
                 ],
@@ -1041,6 +1041,16 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       isDismissible: true,
       enableDrag: true,
     );
+  }
+
+  void _handleBackPressed() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  void _closeTopRouteSafely() {
+    Navigator.of(context, rootNavigator: true).maybePop();
   }
 
   Widget _buildRepliesLoadingShimmer() {

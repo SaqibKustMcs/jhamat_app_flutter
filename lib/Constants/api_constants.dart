@@ -1,11 +1,15 @@
 class ApiConstants {
   // Base URL - Update this with your backend URL
-  static const String baseUrl = 'http://10.251.33.95:3101'; // For same network (physical device/emulator)
+  static const String baseUrl =
+      'http://10.254.69.62:3201'; // LAN API — same Wi‑Fi as devices
   // static const String baseUrl = 'http://10.0.2.2:3101'; // For Android emulator
   // static const String baseUrl = 'YOUR_PRODUCTION_URL'; // For production
 
   // WebSocket URL - Derived from baseUrl
   static const String wsUrl = '$baseUrl/chat'; // WebSocket connection URL
+
+  /// Public — no auth. Mobile app checks this before normal navigation.
+  static const String appMaintenance = '/app/maintenance';
 
   // Auth Endpoints
   static const String signup = '/auth/signup';
@@ -16,7 +20,10 @@ class ApiConstants {
   static const String resetPassword = '/auth/reset-password';
 
   // Headers
-  static const Map<String, String> headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
+  static const Map<String, String> headers = {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+  };
 
   static Map<String, String> getAuthHeaders(String token) {
     return {...headers, 'Authorization': 'Bearer $token'};

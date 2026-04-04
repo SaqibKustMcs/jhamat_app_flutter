@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Services/Api/auth_api_service.dart';
 import '../../View/Screens/authModule/Verification/verification.dart';
 
@@ -116,7 +117,7 @@ class SignupController extends GetxController {
 
     // Validate terms acceptance
     if (!isChecked.value) {
-      Get.snackbar(
+      controllerToast(
         'Terms & Conditions',
         'Please agree to the terms & conditions',
         snackPosition: SnackPosition.BOTTOM,
@@ -152,7 +153,7 @@ class SignupController extends GetxController {
 
     if (result == "OK") {
       // Show success message
-      Get.snackbar(
+      controllerToast(
         'Success',
         'Account created successfully! Please check your email for OTP.',
         snackPosition: SnackPosition.BOTTOM,

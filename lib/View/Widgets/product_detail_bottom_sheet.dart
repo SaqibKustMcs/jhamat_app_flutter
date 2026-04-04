@@ -1,12 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 import 'package:dots_indicator/dots_indicator.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:intl/intl.dart';
 import '../../Models/Product/product_model.dart';
+import '../../Models/Review/review_models.dart';
 import '../../Models/Shop/shop_model.dart';
 import '../../Controllers/Auth/auth_controller.dart';
+import '../../Controllers/Cart/cart_controller.dart';
+import '../../Controllers/Favourite/favourite_controller.dart';
 import '../../Controllers/Shop/shop_controller.dart';
 import '../../Constants/colors.dart';
+import '../../Services/Api/review_api_service.dart';
 import '../Screens/AddProduct/addProduct.dart';
 import '../Screens/ImageViewer/image_viewer.dart';
 import '../Screens/ShopDetail/shopDetail.dart';
@@ -30,8 +38,15 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
   late double _currentPage;
   final ShopController _shopController = Get.find<ShopController>();
   final AuthController _authController = Get.find<AuthController>();
+  final CartController _cartController = Get.find<CartController>();
+  final ReviewApiService _reviewApi = ReviewApiService();
   ShopModel? _shop;
   bool _isLoadingShop = false;
+
+  ProductReviewsPage? _reviewsPage;
+  bool _reviewsLoading = false;
+  bool _reviewsLoadFailed = false;
+  bool _addingToCart = false;
 
   @override
   void initState() {
@@ -44,6 +59,55 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
       });
     });
     _loadShopInfo();
+    _loadProductReviews();
+  }
+
+  Future<void> _loadProductReviews() async {
+    final id = widget.product.id;
+    if (id == null || id.isEmpty) return;
+    setState(() {
+      _reviewsLoading = true;
+      _reviewsLoadFailed = false;
+    });
+    final page = await _reviewApi.fetchProductReviews(id);
+    if (!mounted) return;
+    setState(() {
+      _reviewsLoading = false;
+      if (page == null) {
+        _reviewsLoadFailed = true;
+        _reviewsPage = null;
+      } else {
+        _reviewsPage = page;
+      }
+    });
+  }
+
+  Future<void> _onAddToCart() async {
+    if (_addingToCart || !widget.product.inStock) return;
+    setState(() => _addingToCart = true);
+    final ok = await _cartController.addToCart(widget.product);
+    if (!mounted) return;
+    setState(() => _addingToCart = false);
+    if (ok) {
+      Fluttertoast.showToast(
+        msg: '${widget.product.name ?? 'Item'} added to cart',
+        toastLength: Toast.LENGTH_SHORT,
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.green.shade600,
+        textColor: Colors.white,
+      );
+    }
+  }
+
+  String? _formatReviewDate(String? iso) {
+    if (iso == null || iso.isEmpty) return null;
+    try {
+      final dt = DateTime.tryParse(iso);
+      if (dt == null) return null;
+      return DateFormat.yMMMd().format(dt.toLocal());
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _loadShopInfo() async {
@@ -103,7 +167,39 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
                       overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                  SizedBox(width: 12),
+                  SizedBox(width: 8),
+                  // Favourite button
+                  Obx(() {
+                    final favController = Get.find<FavouriteController>();
+                    final isFav = favController.isFavourite(widget.product.id);
+                    return InkWell(
+                      onTap: () => favController.toggleFavourite(
+                        widget.product.id ?? '',
+                        product: widget.product,
+                      ),
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: isFav
+                              ? Colors.red.withOpacity(0.1)
+                              : darkGrey.value.withOpacity(0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Center(
+                          child: SvgPicture.asset(
+                            isFav
+                                ? "assets/images/redheart.svg"
+                                : "assets/images/Heart.svg",
+                            width: 18,
+                            height: 18,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  SizedBox(width: 8),
                   // Close button
                   InkWell(
                     onTap: () => Get.back(),
@@ -302,6 +398,7 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
                             ],
                           ),
 
+                          _buildRatingSummary(),
                           SizedBox(height: 24),
                           Divider(),
                           SizedBox(height: 16),
@@ -343,6 +440,10 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
                           _buildDetailRow('Status', widget.product.status ?? 'N/A'),
 
                           SizedBox(height: 32),
+
+                          _buildReviewsSection(),
+
+                          SizedBox(height: 24),
 
                           // Action Buttons (only show if owner)
                           if (widget.isOwner) ...[
@@ -396,7 +497,191 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
                 ),
               ),
             ),
+            if (!widget.isOwner) _buildAddToCartBottomBar(),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRatingSummary() {
+    final r = widget.product.rating;
+    final count = widget.product.reviewCount ?? 0;
+    return Padding(
+      padding: EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.star_rounded, color: Colors.amber.shade700, size: 22),
+          SizedBox(width: 6),
+          Text(
+            (r != null && r > 0) ? r.toStringAsFixed(1) : '—',
+            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+          ),
+          Text(
+            ' / 5',
+            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
+          ),
+          SizedBox(width: 8),
+          Text(
+            '($count ${count == 1 ? 'review' : 'reviews'})',
+            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: grey2.value),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReviewsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Reviews',
+          style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+        ),
+        SizedBox(height: 12),
+        if (_reviewsLoading)
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+              ),
+            ),
+          )
+        else if (_reviewsLoadFailed)
+          Text(
+            'Could not load reviews.',
+            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+          )
+        else if (_reviewsPage == null || _reviewsPage!.reviews.isEmpty)
+          Text(
+            'No reviews yet. Be the first to review after purchase.',
+            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value, height: 1.4),
+          )
+        else
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final rev in _reviewsPage!.reviews)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cardColor.value,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: borderColor.value),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            ...List.generate(5, (i) {
+                              return Icon(
+                                i < rev.rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                                size: 18,
+                                color: i < rev.rating ? Colors.amber.shade700 : grey2.value.withOpacity(0.5),
+                              );
+                            }),
+                            Spacer(),
+                            if (_formatReviewDate(rev.createdAt) != null)
+                              Text(
+                                _formatReviewDate(rev.createdAt)!,
+                                style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                              ),
+                          ],
+                        ),
+                        if (rev.comment.isNotEmpty) ...[
+                          SizedBox(height: 8),
+                          Text(
+                            rev.comment,
+                            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value, height: 1.45),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              if ((_reviewsPage?.total ?? 0) > _reviewsPage!.reviews.length)
+                Padding(
+                  padding: EdgeInsets.only(top: 4),
+                  child: Text(
+                    'Showing ${_reviewsPage!.reviews.length} of ${_reviewsPage!.total}',
+                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                  ),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _buildAddToCartBottomBar() {
+    return Material(
+      color: background.value,
+      child: SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 12),
+          decoration: BoxDecoration(
+            color: background.value,
+            border: Border(top: BorderSide(color: borderColor.value)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.06),
+                blurRadius: 10,
+                offset: Offset(0, -2),
+              ),
+            ],
+          ),
+          child: widget.product.inStock
+              ? SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _addingToCart ? null : _onAddToCart,
+                    icon: _addingToCart
+                        ? SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: btnTxtColor.value),
+                          )
+                        : Icon(Icons.shopping_cart_outlined, color: btnTxtColor.value, size: 22),
+                    label: Text(
+                      _addingToCart ? 'Adding…' : 'Add to cart',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w600,
+                        color: btnTxtColor.value,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primaryColor.value,
+                      disabledBackgroundColor: primaryColor.value.withOpacity(0.7),
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                )
+              : Center(
+                  child: Text(
+                    'Out of stock',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontFamily: "Nunito Sans",
+                      fontWeight: FontWeight.w600,
+                      color: grey2.value,
+                    ),
+                  ),
+                ),
         ),
       ),
     );
@@ -622,7 +907,7 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
   void _showEditProduct(BuildContext context, ProductModel product) {
     // Only allow editing if user is owner
     if (!widget.isOwner) {
-      Get.snackbar(
+      controllerToast(
         'Access Denied',
         'You can only edit your own products',
         snackPosition: SnackPosition.BOTTOM,
@@ -642,14 +927,14 @@ class _ProductDetailBottomSheetState extends State<ProductDetailBottomSheet> {
       Get.to(() => AddProduct(shop: shop, product: product));
       widget.onProductUpdated?.call();
     } else {
-      Get.snackbar('Error', 'Shop not found', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+      controllerToast('Error', 'Shop not found', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
     }
   }
 
   void _showDeleteConfirmation(BuildContext context, String productId) {
     // Only allow deleting if user is owner
     if (!widget.isOwner) {
-      Get.snackbar(
+      controllerToast(
         'Access Denied',
         'You can only delete your own products',
         snackPosition: SnackPosition.BOTTOM,

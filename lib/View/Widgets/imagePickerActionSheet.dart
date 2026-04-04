@@ -81,71 +81,80 @@ class ImagePickerActionSheet {
     );
   }
 
-  Future<bool> checkCameraPermissionsIOS(BuildContext context) async {
-    print('Checking iOS camera permissions...');
-    if (Platform.isIOS) {
-      // Request camera permission
-      var cameraStatus = await Permission.camera.request();
-      print('Camera permission status: $cameraStatus');
-
-      // Request photos permission
-      var photosStatus = await Permission.photos.request();
-      print('Photos permission status: $photosStatus');
-
-      // Request microphone permission (for video recording)
-      var microphoneStatus = await Permission.microphone.request();
-      print('Microphone permission status: $microphoneStatus');
-
-      // Check if permissions are permanently denied
-      if (await Permission.camera.isPermanentlyDenied || await Permission.photos.isPermanentlyDenied) {
-        showGeneralDialog(
-          transitionBuilder: (context, a1, a2, widget) {
-            return Transform.scale(
-              scale: a1.value,
-              child: Opacity(
-                opacity: a1.value,
-                child: AlertDialog(
-                  shape: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(16.0)),
-                  title: Text('Permission Required'),
-                  content: Text('Camera and photo library access is required to select or take photos. Please enable these permissions in Settings.'),
-                  actions: <Widget>[
-                    TextButton(child: Text('Cancel'), onPressed: () => Navigator.pop(context)),
-                    TextButton(
-                      child: Text('Open Settings'),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        openAppSettings();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-          transitionDuration: Duration(milliseconds: 200),
-          barrierDismissible: true,
-          barrierLabel: '',
-          context: context,
-          pageBuilder: (context, animation1, animation2) {
-            return Text('data');
-          },
-        );
-        return false;
-      }
-
-      // Check if permissions are denied but not permanently
-      if (await Permission.camera.isDenied || await Permission.photos.isDenied) {
-        print('Permissions denied, requesting again...');
-        return false;
-      }
+  /// iOS: photo library only (gallery). Do not require camera — that blocked gallery if camera was denied.
+  Future<bool> ensureIosPhotosForGallery(BuildContext context) async {
+    if (!Platform.isIOS) return true;
+    final status = await Permission.photos.request();
+    print('iOS photos permission: $status');
+    if (status.isGranted || status.isLimited) return true;
+    if (await Permission.photos.isPermanentlyDenied) {
+      _showOpenSettingsDialog(
+        context,
+        title: 'Photo library',
+        body: 'Photo access is required to choose images. Enable Photos for this app in Settings.',
+      );
+      return false;
     }
+    return false;
+  }
 
-    // Return true if camera is granted and photos are either granted or limited
-    bool cameraGranted = await Permission.camera.isGranted;
-    bool photosGranted = await Permission.photos.isGranted || await Permission.photos.isLimited;
+  /// iOS: camera only (take photo). Do not require photo library.
+  Future<bool> ensureIosCameraForCapture(BuildContext context) async {
+    if (!Platform.isIOS) return true;
+    final status = await Permission.camera.request();
+    print('iOS camera permission: $status');
+    if (status.isGranted) return true;
+    if (await Permission.camera.isPermanentlyDenied) {
+      _showOpenSettingsDialog(
+        context,
+        title: 'Camera',
+        body: 'Camera access is required to take photos. Enable Camera for this app in Settings.',
+      );
+      return false;
+    }
+    return false;
+  }
 
-    print('Final permission check - Camera: $cameraGranted, Photos: $photosGranted');
-    return cameraGranted && photosGranted;
+  void _showOpenSettingsDialog(BuildContext context, {required String title, required String body}) {
+    showGeneralDialog(
+      transitionBuilder: (context, a1, a2, widget) {
+        return Transform.scale(
+          scale: a1.value,
+          child: Opacity(
+            opacity: a1.value,
+            child: AlertDialog(
+              shape: OutlineInputBorder(borderSide: BorderSide.none, borderRadius: BorderRadius.circular(16.0)),
+              title: Text(title),
+              content: Text(body),
+              actions: <Widget>[
+                TextButton(child: Text('Cancel'), onPressed: () => Navigator.pop(context)),
+                TextButton(
+                  child: Text('Open Settings'),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    openAppSettings();
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+      transitionDuration: Duration(milliseconds: 200),
+      barrierDismissible: true,
+      barrierLabel: '',
+      context: context,
+      pageBuilder: (context, animation1, animation2) {
+        return Text('data');
+      },
+    );
+  }
+
+  @Deprecated('Use ensureIosPhotosForGallery or ensureIosCameraForCapture')
+  Future<bool> checkCameraPermissionsIOS(BuildContext context) async {
+    final cam = await ensureIosCameraForCapture(context);
+    final ph = await ensureIosPhotosForGallery(context);
+    return cam && ph;
   }
 
   Future<bool> checkCameraPermissions(BuildContext context) async {
@@ -238,15 +247,15 @@ class ImagePickerActionSheet {
         }
       }
     }
-    if (Platform.isIOS && (await Permission.photos.isDenied || await Permission.photos.isPermanentlyDenied)) {
-      return await Permission.camera.isGranted && await Permission.storage.isGranted && await Permission.photos.isGranted;
-    } else {
-      if (androidInfo.version.sdkInt <= 32) {
-        return await Permission.camera.isGranted && await Permission.storage.isGranted;
-      } else {
-        return await Permission.camera.isGranted && await Permission.photos.isGranted;
-      }
+    // iOS: no Permission.storage — use Photos only. Gallery needs photos; camera needs camera.
+    if (Platform.isIOS) {
+      return (await Permission.photos.isGranted || await Permission.photos.isLimited) &&
+          await Permission.camera.isGranted;
     }
+    if (androidInfo.version.sdkInt <= 32) {
+      return await Permission.camera.isGranted && await Permission.storage.isGranted;
+    }
+    return await Permission.camera.isGranted && await Permission.photos.isGranted;
   }
 
   Future<bool> showMicrophonePermissionDialogue(BuildContext context) async {
@@ -349,8 +358,8 @@ class ImagePickerActionSheet {
           print('Android camera permissions not granted');
         }
       } else {
-        // iOS camera access
-        bool hasPermissions = await checkCameraPermissionsIOS(context);
+        // iOS: camera only (not photo library)
+        bool hasPermissions = await ensureIosCameraForCapture(context);
         if (hasPermissions) {
           final pickedFile = await ImagePicker().pickImage(source: ImageSource.camera, maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
           if (pickedFile != null) {
@@ -592,18 +601,14 @@ class ImagePickerActionSheet {
         }
         pickedFile = await picker.pickImage(source: ImageSource.gallery);
       } else {
-        // For iOS, check permissions and handle limited access
-        bool hasPermissions = await checkCameraPermissionsIOS(context);
-        if (!hasPermissions) {
-          print('iOS permissions not granted');
+        // iOS: photo library only (not camera)
+        if (!await ensureIosPhotosForGallery(context)) {
+          print('iOS photo library permission not granted');
           return;
         }
-
-        // Check if photos access is limited and show appropriate message
         if (await Permission.photos.isLimited) {
           print('Photos access is limited - user can still select photos');
         }
-
         pickedFile = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
       }
     } catch (e) {

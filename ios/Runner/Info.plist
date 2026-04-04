@@ -45,5 +45,25 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<!-- Allow HTTP to LAN/dev APIs (e.g. http://10.x.x.x:port). iOS blocks cleartext by default (ATS). -->
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+		<key>NSAllowsArbitraryLoads</key>
+		<true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>This app connects to your shop API on your Wi‑Fi network.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Allow camera access to take photos for your shop, profile, and products.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Allow photo library access to choose images for your shop, profile, and products.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Allow saving images to your library when you share or export content.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Allow microphone access when recording video for posts or chat.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Your location is used to center the map and set your delivery address.</string>
 </dict>
 </plist>

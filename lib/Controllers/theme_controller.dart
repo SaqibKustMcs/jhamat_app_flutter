@@ -176,17 +176,7 @@ class ThemeController extends GetxController {
       await prefs.setString('selected_theme', theme);
       await prefs.setBool('dark_mode', theme == 'Dark');
 
-      // Show feedback
-      // Get.snackbar(
-      //   'Theme Changed',
-      //   'Theme set to $theme',
-      //   snackPosition: SnackPosition.BOTTOM,
-      //   backgroundColor: app_colors.primaryColor.value,
-      //   colorText: Colors.white,
-      //   duration: const Duration(seconds: 2),
-      //   margin: const EdgeInsets.all(16),
-      //   borderRadius: 12,
-      // );
+      // Feedback is handled in UI layer (screens), not in controllers.
 
       print('🎨 Theme changed to: $theme');
     } catch (e) {
@@ -213,3 +203,8 @@ class ThemeController extends GetxController {
     return selectedTheme.value == 'Light';
   }
 }
+
+
+
+
+

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Models/Chat/chat_room_model.dart';
 import '../../Models/Chat/message_model.dart';
 import '../../Services/Api/chat_api_service.dart';
@@ -159,7 +160,7 @@ class ChatController extends GetxController {
     });
 
     _errorSubscription = _webSocketService.errorStream.listen((error) {
-      Get.snackbar('Connection Error', error, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+      controllerToast('Connection Error', error, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
     });
 
     // Listen to connection status changes and update the observable
@@ -202,7 +203,7 @@ class ChatController extends GetxController {
       _calculateUnreadCount();
     } catch (e) {
       print('❌ Error loading chat rooms: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to load chat rooms',
         snackPosition: SnackPosition.BOTTOM,
@@ -246,7 +247,7 @@ class ChatController extends GetxController {
     } catch (e) {
       print('❌ Error loading messages: $e');
       print('❌ Stack trace: ${StackTrace.current}');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to load messages',
         snackPosition: SnackPosition.BOTTOM,
@@ -273,7 +274,7 @@ class ChatController extends GetxController {
       final senderId = currentUserId.value;
       if (senderId.isEmpty) {
         print('❌ No sender ID available');
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Please login to send messages',
           snackPosition: SnackPosition.BOTTOM,
@@ -357,7 +358,7 @@ class ChatController extends GetxController {
           messages[index] = failedMessage;
         }
 
-        Get.snackbar(
+        controllerToast(
           'Warning',
           'Message may not have been delivered',
           snackPosition: SnackPosition.BOTTOM,
@@ -368,7 +369,7 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       print('❌ Error sending message: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to send message. Please check your connection.',
         snackPosition: SnackPosition.BOTTOM,
@@ -419,7 +420,7 @@ class ChatController extends GetxController {
       if (success) {
         // Remove from local list
         messages.removeWhere((msg) => msg.id == messageId);
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Message deleted',
           snackPosition: SnackPosition.BOTTOM,
@@ -428,7 +429,7 @@ class ChatController extends GetxController {
           margin: const EdgeInsets.all(10),
         );
       } else {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to delete message',
           snackPosition: SnackPosition.BOTTOM,
@@ -439,7 +440,7 @@ class ChatController extends GetxController {
       }
     } catch (e) {
       print('❌ Error deleting message: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to delete message',
         snackPosition: SnackPosition.BOTTOM,

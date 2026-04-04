@@ -14,15 +14,20 @@ import '../../Widgets/imagePickerActionSheet.dart';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import '../Notification/notification.dart';
 import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
 import '../community/community_list_screen.dart';
 import '../community/community_controller.dart';
 import '../community/saved_posts_screen.dart';
+import '../WishList/wishList.dart';
+import '../FollowedShops/followed_shops_screen.dart';
 import '../SecuritySettings/securitySettings.dart';
 import '../AllCategories/allCategories.dart';
 import '../ImageViewer/image_viewer.dart';
+import '../../../utils/safe_navigation.dart';
+import '../../../Controllers/Favourite/favourite_controller.dart';
 
 class MyProfile extends StatefulWidget {
   MyProfile({super.key});
@@ -72,20 +77,16 @@ class _MyProfileState extends State<MyProfile> {
 
   List getProfileList() {
     return [
-      {"image": "assets/images/s1.png", "title": "My Messages", "screenRoute": "My Messages", "icon": Icons.chat_bubble_outline},
-      {"image": "assets/images/s1.png", "title": "Community", "screenRoute": "community", "icon": Icons.people_outline},
       {"image": "assets/images/s2.png", "title": "Saved Posts", "screenRoute": "saved-posts", "icon": Icons.bookmark_outlined},
       {"image": "assets/images/s2.png", "title": "My Orders", "screenRoute": "My Orders", "icon": Icons.shopping_bag_outlined},
+      {"image": "assets/images/s2.png", "title": "My Wishlist", "screenRoute": "wishlist", "icon": Icons.favorite_outline},
+      {"image": "assets/images/s2.png", "title": "Followed Shops", "screenRoute": "followed-shops", "icon": Icons.store_outlined},
       {"image": "assets/images/s3.png", "title": "Payments Options", "screenRoute": "image", "icon": Icons.payment_outlined},
       {"image": "assets/images/s4.png", "title": "Notification Settings", "screenRoute": "notification", "icon": Icons.notifications_outlined},
-      // {"image": "assets/images/s4.png", "title": "Security Settings", "screenRoute": "security", "icon": Icons.shield_outlined},
       {"image": "assets/images/s5.png", "title": "Shipping Details", "screenRoute": "image", "icon": Icons.local_shipping_outlined},
       {"image": "assets/images/s2.png", "title": "Manage Categories", "screenRoute": "categories", "icon": Icons.category_outlined},
-      {"image": "assets/images/s1.png", "title": "Chat Test", "screenRoute": "chat_test", "icon": Icons.bug_report_outlined},
-      // Conditionally show shop option
-      shopController.hasShop.value
-          ? {"image": "assets/images/s2.png", "title": "My Shop", "screenRoute": "my-shop", "icon": Icons.storefront_outlined}
-          : {"image": "assets/images/s2.png", "title": "Create Your Shop", "screenRoute": "create-shop", "icon": Icons.add_business_outlined},
+      if (!shopController.hasShop.value)
+        {"image": "assets/images/s2.png", "title": "Create Your Shop", "screenRoute": "create-shop", "icon": Icons.add_business_outlined},
       {"image": "assets/images/s6.png", "title": "Help Center", "screenRoute": "image", "icon": Icons.help_outline},
       {"image": "assets/images/s6.png", "title": "Logout", "screenRoute": "logout", "isLogout": true, "icon": Icons.logout_outlined},
     ];
@@ -115,7 +116,7 @@ class _MyProfileState extends State<MyProfile> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           InkWell(
-                            onTap: () => Get.back(),
+                            onTap: () => maybePopRoute(context),
                             child: Container(
                               height: 40,
                               width: 40,
@@ -383,6 +384,10 @@ class _MyProfileState extends State<MyProfile> {
                               // Get.to(() => AllChats());
                             } else if (profileList[index]["screenRoute"] == "community") {
                               Get.to(() => const CommunityListScreen());
+                            } else if (profileList[index]["screenRoute"] == "followed-shops") {
+                              Get.to(() => const FollowedShopsScreen());
+                            } else if (profileList[index]["screenRoute"] == "wishlist") {
+                              Get.to(() => const WishList());
                             } else if (profileList[index]["screenRoute"] == "saved-posts") {
                               Get.to(() => const SavedPostsScreen());
                             } else if (profileList[index]["screenRoute"] == "categories") {
@@ -422,6 +427,28 @@ class _MyProfileState extends State<MyProfile> {
                                     style: TextStyle(fontSize: 15, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isLogout ? Colors.red : headingColor.value),
                                   ),
                                 ),
+                                if (profileList[index]["screenRoute"] == "wishlist")
+                                  Obx(() {
+                                    final count = Get.find<FavouriteController>().wishlistIds.length;
+                                    if (count == 0) return const SizedBox.shrink();
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(color: Colors.red.shade500, borderRadius: BorderRadius.circular(12)),
+                                      child: Text(count.toString(), style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w700)),
+                                    );
+                                  }),
+                                if (profileList[index]["screenRoute"] == "followed-shops")
+                                  Obx(() {
+                                    final count = Get.find<ShopController>().followedShops.length;
+                                    if (count == 0) return const SizedBox.shrink();
+                                    return Container(
+                                      margin: const EdgeInsets.only(right: 8),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(color: primaryColor.value, borderRadius: BorderRadius.circular(12)),
+                                      child: Text(count.toString(), style: const TextStyle(fontSize: 11, color: Colors.white, fontWeight: FontWeight.w700)),
+                                    );
+                                  }),
                                 Icon(Icons.arrow_forward_ios_rounded, size: 16, color: isLogout ? Colors.red : grey2.value),
                               ],
                             ),
@@ -484,7 +511,7 @@ class _MyProfileState extends State<MyProfile> {
                               style: TextStyle(fontSize: 24, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
                             ),
                             IconButton(
-                              onPressed: () => Get.back(),
+                              onPressed: () => popRoute(context),
                               icon: Icon(Icons.close, color: darkGrey.value),
                             ),
                           ],
@@ -640,7 +667,7 @@ class _MyProfileState extends State<MyProfile> {
                               SizedBox(
                                 width: double.infinity,
                                 child: ElevatedButton(
-                                  onPressed: authController.isLoading.value ? null : () => _saveProfile(),
+                                  onPressed: authController.isLoading.value ? null : () => _saveProfile(context),
                                   style: ElevatedButton.styleFrom(
                                     padding: EdgeInsets.symmetric(vertical: 16),
                                     backgroundColor: primaryColor.value,
@@ -701,7 +728,7 @@ class _MyProfileState extends State<MyProfile> {
             return;
           } else {
             print('❌ Invalid file type: ${file.runtimeType}');
-            Get.snackbar('Error', 'Invalid file type selected', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            _showToast('Invalid file type selected', isError: true);
             return;
           }
 
@@ -725,32 +752,18 @@ class _MyProfileState extends State<MyProfile> {
   }
 
   /// Save profile changes
-  Future<void> _saveProfile() async {
+  Future<void> _saveProfile(BuildContext sheetContext) async {
     final user = authController.currentUser.value;
     if (user == null) return;
 
     // Validation
     if (nameController.text.trim().isEmpty) {
-      Get.snackbar(
-        'Validation Error',
-        'Name cannot be empty',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: errorTxtColor.value,
-        colorText: btnTxtColor.value,
-        margin: const EdgeInsets.all(10),
-      );
+      _showToast('Name cannot be empty', isError: true);
       return;
     }
 
     if (locationController.text.trim().isEmpty) {
-      Get.snackbar(
-        'Validation Error',
-        'Location cannot be empty',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: errorTxtColor.value,
-        colorText: btnTxtColor.value,
-        margin: const EdgeInsets.all(10),
-      );
+      _showToast('Location cannot be empty', isError: true);
       return;
     }
 
@@ -766,14 +779,7 @@ class _MyProfileState extends State<MyProfile> {
       } catch (e) {
         print('❌ Error uploading profile image: $e');
         authController.isLoading.value = false;
-        Get.snackbar(
-          'Error',
-          'Failed to upload profile picture. Please try again.',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: errorTxtColor.value,
-          colorText: btnTxtColor.value,
-          margin: const EdgeInsets.all(10),
-        );
+        _showToast('Failed to upload profile picture. Please try again.', isError: true);
         return;
       }
     }
@@ -785,19 +791,16 @@ class _MyProfileState extends State<MyProfile> {
     authController.isLoading.value = false;
 
     if (success) {
-      // Close bottom sheet
-      Get.back();
+      if (!mounted) return;
+      if (!sheetContext.mounted) return;
+      // Close modal bottom sheet with Navigator — not Get.back (GetX snackbar teardown can crash).
+      popRoute(sheetContext);
 
-      // Show success message
-      Get.snackbar(
-        'Success',
-        'Profile updated successfully!',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: greenCardColor.value,
-        colorText: btnTxtColor.value,
-        margin: const EdgeInsets.all(10),
-        duration: const Duration(seconds: 2),
-      );
+      // Show success after the route pop so GetX overlay stack is consistent.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _showToast('Profile updated successfully!');
+      });
 
       // Clear selected image
       _selectedProfileImage = null;
@@ -819,15 +822,19 @@ class _MyProfileState extends State<MyProfile> {
       }
     } else {
       // Show error message
-      Get.snackbar(
-        'Error',
-        'Failed to update profile. Please try again.',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: errorTxtColor.value,
-        colorText: btnTxtColor.value,
-        margin: const EdgeInsets.all(10),
-      );
+      _showToast('Failed to update profile. Please try again.', isError: true);
     }
+  }
+
+  void _showToast(String message, {bool isError = false}) {
+    Fluttertoast.showToast(
+      msg: message,
+      toastLength: Toast.LENGTH_SHORT,
+      gravity: ToastGravity.BOTTOM,
+      backgroundColor: isError ? errorTxtColor.value : greenCardColor.value,
+      textColor: btnTxtColor.value,
+      fontSize: 14,
+    );
   }
 
   /// Build stat card widget
@@ -882,7 +889,7 @@ class _MyProfileState extends State<MyProfile> {
               // Cancel button
               TextButton(
                 onPressed: () {
-                  Get.back(); // Close dialog
+                  popRoute(context);
                 },
                 child: Text(
                   'Cancel',
@@ -892,7 +899,7 @@ class _MyProfileState extends State<MyProfile> {
               // Logout button
               TextButton(
                 onPressed: () async {
-                  Get.back(); // Close dialog
+                  popRoute(context);
 
                   // Get AuthController and logout
                   final AuthController authController = Get.find<AuthController>();

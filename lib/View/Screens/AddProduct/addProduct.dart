@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,6 +10,7 @@ import '../../../Models/Shop/shop_model.dart';
 import '../../../Models/Category/category_model.dart';
 import '../../../Models/Product/product_model.dart';
 import '../../../Services/Api/category_api_service.dart';
+import '../../../Services/uploadMediaService.dart';
 import '../../Widgets/customButton/custombutton.dart';
 import '../../Widgets/inputFields.dart';
 import '../../Widgets/imagePickerActionSheet.dart';
@@ -185,7 +187,7 @@ class _AddProductState extends State<AddProduct> {
 
   void _pickImage() {
     if (existingImageUrls.length + productImages.length >= 5) {
-      Get.snackbar('Limit Reached', 'You can only add up to 5 images', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.orange.shade400, colorText: Colors.white);
+      controllerToast('Limit Reached', 'You can only add up to 5 images', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.orange.shade400, colorText: Colors.white);
       return;
     }
 
@@ -213,46 +215,46 @@ class _AddProductState extends State<AddProduct> {
   Future<void> _saveProduct() async {
     // Validation
     if (nameController.text.trim().isEmpty) {
-      Get.snackbar('Validation Error', 'Please enter product name', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please enter product name', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     if (selectedShopCategory == null) {
-      Get.snackbar('Validation Error', 'Please select shop category', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please select shop category', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     if (selectedProductCategory == null) {
-      Get.snackbar('Validation Error', 'Please select product category', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please select product category', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     // Only require images when creating new product, not when editing
     final bool isEditMode = widget.product != null;
     if (!isEditMode && productImages.isEmpty) {
-      Get.snackbar('Validation Error', 'Please add at least one product image', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please add at least one product image', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     if (priceController.text.trim().isEmpty) {
-      Get.snackbar('Validation Error', 'Please enter product price', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please enter product price', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     final price = double.tryParse(priceController.text.trim());
     if (price == null || price <= 0) {
-      Get.snackbar('Validation Error', 'Please enter a valid price', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please enter a valid price', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     if (stockController.text.trim().isEmpty) {
-      Get.snackbar('Validation Error', 'Please enter stock quantity', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please enter stock quantity', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
     final stock = int.tryParse(stockController.text.trim());
     if (stock == null || stock < 0) {
-      Get.snackbar('Validation Error', 'Please enter a valid stock quantity', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
+      controllerToast('Validation Error', 'Please enter a valid stock quantity', snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white);
       return;
     }
 
@@ -262,11 +264,32 @@ class _AddProductState extends State<AddProduct> {
     // final bool isEditMode = widget.product != null;
 
     if (isEditMode) {
+      // Build the final image list: start with kept existing URLs
+      final List<String> finalImages = List.from(existingImageUrls);
+
+      // Upload any newly picked images and add their URLs
+      if (productImages.isNotEmpty) {
+        for (final imageFile in productImages) {
+          try {
+            final url = await UploadMediaService().callUploadMedia(
+              context,
+              'products',
+              imageFile,
+            );
+            finalImages.add(url);
+            print('✅ New product image uploaded: $url');
+          } catch (e) {
+            print('⚠️ Failed to upload image: $e');
+          }
+        }
+      }
+
       // Update existing product
-      await shopController.updateProduct(
+      final updated = await shopController.updateProduct(
         productId: widget.product!.id!,
         name: nameController.text.trim(),
         description: descriptionController.text.trim().isNotEmpty ? descriptionController.text.trim() : null,
+        images: finalImages.isNotEmpty ? finalImages : null,
         price: price,
         discountPrice: discountPrice,
         stock: stock,
@@ -274,18 +297,18 @@ class _AddProductState extends State<AddProduct> {
         isFeatured: isFeatured,
       );
 
-      // If product updated successfully, navigate back and show success toast
-      Get.back(); // Navigate back one screen
-      Get.snackbar(
-        'Success',
-        'Product updated successfully!',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.green.shade400,
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(10),
-        duration: const Duration(seconds: 2),
-        icon: Icon(Icons.check_circle, color: Colors.white),
-      );
+      if (updated) {
+        controllerToast(
+          'Success',
+          'Product updated successfully!',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.green.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+        );
+        if (mounted) Navigator.of(context).pop();
+      }
     } else {
       // Create new product
       final success = await shopController.createProduct(
@@ -312,7 +335,7 @@ class _AddProductState extends State<AddProduct> {
       // If product created successfully, navigate back and show success toast
       if (success) {
         Get.back(); // Navigate back one screen
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Product created successfully!',
           snackPosition: SnackPosition.BOTTOM,

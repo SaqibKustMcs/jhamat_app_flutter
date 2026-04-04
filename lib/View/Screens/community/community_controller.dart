@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -187,11 +188,11 @@ class CommunityController extends GetxController {
         print('✅ Loaded ${newPosts.length} posts. Total: ${posts.length}, Has more: ${hasMorePosts.value}');
       } else {
         print('⚠️ Failed to load posts: ${result?.statusCode}');
-        Get.snackbar('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       }
     } catch (e) {
       print('❌ Error loading posts: $e');
-      Get.snackbar('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to load posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     } finally {
       isLoading.value = false;
       isLoadingMore.value = false;
@@ -233,7 +234,7 @@ class CommunityController extends GetxController {
       }
 
       if (villageId == null || villageId.isEmpty) {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Village information is missing. Please update your profile.',
           snackPosition: SnackPosition.BOTTOM,
@@ -258,7 +259,7 @@ class CommunityController extends GetxController {
             print('✅ Media uploaded successfully: $uploadedMediaUrl');
           } catch (e) {
             print('❌ Error uploading media: $e');
-            Get.snackbar(
+            controllerToast(
               'Error',
               'Failed to upload media. Please try again.',
               snackPosition: SnackPosition.BOTTOM,
@@ -269,7 +270,7 @@ class CommunityController extends GetxController {
           }
         } else {
           print('❌ Context is null, cannot upload media');
-          Get.snackbar('Error', 'Cannot upload media without context', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+          controllerToast('Error', 'Cannot upload media without context', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
           return false;
         }
       }
@@ -319,7 +320,7 @@ class CommunityController extends GetxController {
 
         // Show success snackbar after a small delay to not interfere with navigation
         Future.delayed(Duration(milliseconds: 500), () {
-          Get.snackbar(
+          controllerToast(
             'Success',
             'Post created successfully!',
             snackPosition: SnackPosition.BOTTOM,
@@ -331,12 +332,12 @@ class CommunityController extends GetxController {
 
         return true;
       } else {
-        Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
     } catch (e) {
       print('❌ Error creating post: $e');
-      Get.snackbar('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to create post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return false;
     } finally {
       isCreatingPost.value = false;
@@ -387,7 +388,7 @@ class CommunityController extends GetxController {
         print('❌ Failed to toggle like on server: ${result?.statusCode}');
         // Revert optimistic update
         posts[postIndex] = post;
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to update like. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -402,7 +403,7 @@ class CommunityController extends GetxController {
       final postIndex = posts.indexWhere((post) => post.id == postId);
       if (postIndex != -1) {
         // Reload this specific post or just show error
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Network error. Please check your connection.',
           snackPosition: SnackPosition.BOTTOM,
@@ -439,7 +440,7 @@ class CommunityController extends GetxController {
           print('✅ Post updated in list at index $postIndex');
         }
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Vote recorded successfully!',
           snackPosition: SnackPosition.BOTTOM,
@@ -448,11 +449,11 @@ class CommunityController extends GetxController {
           duration: Duration(seconds: 2),
         );
       } else {
-        Get.snackbar('Error', 'Failed to vote', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Failed to vote', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       }
     } catch (e) {
       print('❌ Error voting on poll: $e');
-      Get.snackbar('Error', 'Failed to vote. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to vote. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -586,7 +587,7 @@ class CommunityController extends GetxController {
         commentText.value = '';
         replyingToCommentId.value = '';
       } else {
-        Get.snackbar(
+        controllerToast(
           'Error',
           response['message'] ?? 'Failed to add comment',
           snackPosition: SnackPosition.BOTTOM,
@@ -596,7 +597,7 @@ class CommunityController extends GetxController {
       }
     } catch (e) {
       print('❌ Error adding comment: $e');
-      Get.snackbar('Error', 'Failed to add comment', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to add comment', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     } finally {
       isAddingComment.value = false;
     }
@@ -704,7 +705,7 @@ class CommunityController extends GetxController {
   //   try {
   //     final user = await SharedPrefs.getUser();
   //     if (user == null) {
-  //       Get.snackbar('Error', 'Please login to comment');
+  //       controllerToast('Error', 'Please login to comment');
   //       return;
   //     }
   //
@@ -718,7 +719,7 @@ class CommunityController extends GetxController {
   //       // Refresh comments for this post
   //       await getComments(postId);
   //
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Success',
   //         'Comment posted successfully',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -726,7 +727,7 @@ class CommunityController extends GetxController {
   //         colorText: Colors.white,
   //       );
   //     } else {
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Error',
   //         response['message'] ?? 'Failed to post comment',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -736,7 +737,7 @@ class CommunityController extends GetxController {
   //     }
   //   } catch (e) {
   //     print('Error creating comment: $e');
-  //     Get.snackbar(
+  //     controllerToast(
   //       'Error',
   //       'Failed to post comment',
   //       snackPosition: SnackPosition.BOTTOM,
@@ -842,7 +843,7 @@ class CommunityController extends GetxController {
     } catch (e) {
       print('❌ Error sharing post: $e');
       // Only show error snackbar if there's an actual error
-      Get.snackbar('Error', 'Failed to share post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to share post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     }
   }
 
@@ -859,7 +860,7 @@ class CommunityController extends GetxController {
         // Remove post from local list
         posts.removeWhere((post) => post.id == postId);
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Post deleted successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -871,12 +872,12 @@ class CommunityController extends GetxController {
         return true;
       } else {
         final errorMessage = result?.data?['message'] ?? 'Failed to delete post';
-        Get.snackbar('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
     } catch (e) {
       print('❌ Error deleting post: $e');
-      Get.snackbar('Error', 'Failed to delete post. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to delete post. Please try again.', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return false;
     }
   }
@@ -921,7 +922,7 @@ class CommunityController extends GetxController {
           }
         }
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           isCurrentlySaved ? 'Post unsaved' : 'Post saved',
           snackPosition: SnackPosition.BOTTOM,
@@ -935,7 +936,7 @@ class CommunityController extends GetxController {
         print('❌ Failed to toggle save on server: ${result?.statusCode}');
         // Revert optimistic update
         posts[postIndex] = post;
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to save post. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -953,7 +954,7 @@ class CommunityController extends GetxController {
         final post = posts[postIndex];
         posts[postIndex] = post.copyWith(isSaved: !post.isSaved); // Revert
       }
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Network error. Please check your connection.',
         snackPosition: SnackPosition.BOTTOM,
@@ -1038,11 +1039,11 @@ class CommunityController extends GetxController {
         print('✅ Loaded ${newPosts.length} saved posts. Total: ${savedPosts.length}');
       } else {
         print('⚠️ Failed to load saved posts: ${result?.statusCode}');
-        Get.snackbar('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       }
     } catch (e) {
       print('❌ Error loading saved posts: $e');
-      Get.snackbar('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to load saved posts', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
     } finally {
       isLoadingSavedPosts.value = false;
       isLoadingMoreSavedPosts.value = false;
@@ -1060,7 +1061,7 @@ class CommunityController extends GetxController {
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         print('✅ Post reported successfully');
-        Get.snackbar(
+        controllerToast(
           'Report Submitted',
           'Thank you for your report. Our team will review it shortly.',
           snackPosition: SnackPosition.BOTTOM,
@@ -1076,7 +1077,7 @@ class CommunityController extends GetxController {
           final errorData = result?.data as Map<String, dynamic>;
           errorMessage = errorData['message'] ?? errorMessage;
         }
-        Get.snackbar(
+        controllerToast(
           'Error',
           errorMessage,
           snackPosition: SnackPosition.BOTTOM,
@@ -1088,7 +1089,7 @@ class CommunityController extends GetxController {
       }
     } catch (e) {
       print('❌ Error reporting post: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Network error. Please check your connection.',
         snackPosition: SnackPosition.BOTTOM,
@@ -1124,7 +1125,7 @@ class CommunityController extends GetxController {
             print('✅ New media uploaded successfully: $uploadedMediaUrl');
           } catch (e) {
             print('❌ Error uploading new media: $e');
-            Get.snackbar(
+            controllerToast(
               'Error',
               'Failed to upload new media. Please try again.',
               snackPosition: SnackPosition.BOTTOM,
@@ -1138,7 +1139,7 @@ class CommunityController extends GetxController {
 
       // Ensure postId is valid
       if (postId.isEmpty) {
-        Get.snackbar('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
 
@@ -1182,7 +1183,7 @@ class CommunityController extends GetxController {
         if (pollOptionsList != null && pollOptionsList.isNotEmpty) {
           // Ensure at least 2 options
           if (pollOptionsList.length < 2) {
-            Get.snackbar('Error', 'Poll must have at least 2 options', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            controllerToast('Error', 'Poll must have at least 2 options', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
             return false;
           }
           updateData['options'] = pollOptionsList.map((option) => {'text': option.toString()}).toList();
@@ -1194,7 +1195,7 @@ class CommunityController extends GetxController {
 
       // Ensure postId is not empty
       if (postId.isEmpty) {
-        Get.snackbar('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', 'Post ID is missing', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
 
@@ -1230,29 +1231,16 @@ class CommunityController extends GetxController {
             // Reset form
             _resetPostForm();
 
-            // Show success snackbar
-            // Get.snackbar(
-            //   'Success',
-            //   'Post updated successfully!',
-            //   snackPosition: SnackPosition.BOTTOM,
-            //   backgroundColor: greenCardColor.value,
-            //   colorText: btnTxtColor.value,
-            //   duration: Duration(seconds: 2),
-            // );
-
-            // Navigate back after successful update
-            Get.back();
-
             return true;
           } else {
             print('❌ Invalid response data format: ${responseData.runtimeType}');
-            Get.snackbar('Error', 'Invalid response format', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+            controllerToast('Error', 'Invalid response format', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
             return false;
           }
         } catch (parseError) {
           print('❌ Error parsing response: $parseError');
           print('❌ Response data: ${result.data}');
-          Get.snackbar('Error', 'Failed to parse updated post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+          controllerToast('Error', 'Failed to parse updated post', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
           return false;
         }
       } else {
@@ -1272,13 +1260,13 @@ class CommunityController extends GetxController {
         }
 
         print('❌ Update failed: ${result?.statusCode}, Message: $errorMessage');
-        Get.snackbar('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+        controllerToast('Error', errorMessage, snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
         return false;
       }
     } catch (e) {
       print('❌ Error updating post: $e');
       print('❌ Error type: ${e.runtimeType}');
-      Get.snackbar('Error', 'Failed to update post: ${e.toString()}', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
+      controllerToast('Error', 'Failed to update post: ${e.toString()}', snackPosition: SnackPosition.BOTTOM, backgroundColor: errorTxtColor.value, colorText: btnTxtColor.value);
       return false;
     } finally {
       isCreatingPost.value = false;
@@ -1290,7 +1278,7 @@ class CommunityController extends GetxController {
   //   try {
   //     final user = await SharedPrefs.getUser();
   //     if (user == null) {
-  //       Get.snackbar('Error', 'Please login to comment');
+  //       controllerToast('Error', 'Please login to comment');
   //       return;
   //     }
   //
@@ -1304,7 +1292,7 @@ class CommunityController extends GetxController {
   //       // Refresh comments for this post
   //       await getComments(postId);
   //
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Success',
   //         'Comment posted successfully',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -1312,7 +1300,7 @@ class CommunityController extends GetxController {
   //         colorText: Colors.white,
   //       );
   //     } else {
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Error',
   //         response['message'] ?? 'Failed to post comment',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -1322,7 +1310,7 @@ class CommunityController extends GetxController {
   //     }
   //   } catch (e) {
   //     print('Error creating comment: $e');
-  //     Get.snackbar(
+  //     controllerToast(
   //       'Error',
   //       'Failed to post comment',
   //       snackPosition: SnackPosition.BOTTOM,
@@ -1363,7 +1351,7 @@ class CommunityController extends GetxController {
   //       // Update the comment in the local state
   //       await updateCommentInState(response['data']);
   //
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Success',
   //         response['message'] ?? 'Comment liked successfully',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -1371,7 +1359,7 @@ class CommunityController extends GetxController {
   //         colorText: Colors.white,
   //       );
   //     } else {
-  //       Get.snackbar(
+  //       controllerToast(
   //         'Error',
   //         response['message'] ?? 'Failed to like comment',
   //         snackPosition: SnackPosition.BOTTOM,
@@ -1381,7 +1369,7 @@ class CommunityController extends GetxController {
   //     }
   //   } catch (e) {
   //     print('Error toggling comment like: $e');
-  //     Get.snackbar(
+  //     controllerToast(
   //       'Error',
   //       'Failed to like comment',
   //       snackPosition: SnackPosition.BOTTOM,

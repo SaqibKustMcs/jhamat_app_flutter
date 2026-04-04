@@ -292,3 +292,8 @@ await themeController.changeTheme('Dark'); // or 'Light' or 'System'
 **Themes**: Light, Dark  
 **Accessibility**: WCAG 2.1 Level AA Compliant
 
+
+
+
+
+

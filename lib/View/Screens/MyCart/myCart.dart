@@ -1,10 +1,7 @@
-import 'dart:ui' as BorderType;
-
 import 'package:cloth_shop_flutter/View/Screens/Checkout/checkout.dart';
 import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
 import 'package:cloth_shop_flutter/Models/Cart/cart_item_model.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:dotted_border/dotted_border.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +34,7 @@ class _MyCartState extends State<MyCart> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: background.value,
       body: NotificationListener<OverscrollIndicatorNotification>(
         onNotification: (OverscrollIndicatorNotification? overscroll) {
           overscroll!.disallowIndicator();
@@ -106,7 +104,7 @@ class _MyCartState extends State<MyCart> {
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 8.0),
                           child: Container(
-                            decoration: BoxDecoration(color: Color(0xFFFFC0B3), borderRadius: BorderRadius.circular(12)),
+                            decoration: BoxDecoration(color: cardColor.value, borderRadius: BorderRadius.circular(12)),
                             child: Slidable(
                               closeOnScroll: true,
                               key: ValueKey(cartItem.id),
@@ -122,7 +120,7 @@ class _MyCartState extends State<MyCart> {
                                       selectedItems.remove(cartItem.id);
                                     },
                                     borderRadius: BorderRadius.circular(8),
-                                    backgroundColor: Color(0xFFFFC0B3),
+                                    backgroundColor: cardColor.value,
                                     foregroundColor: primaryColor.value,
                                     icon: Icons.delete_outlined,
                                   ),
@@ -218,7 +216,7 @@ class _MyCartState extends State<MyCart> {
                                           Text(
                                             cartItem.quantity.toString().padLeft(2, '0'),
                                             textAlign: TextAlign.start,
-                                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: Color(0xff000000)),
+                                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
                                           ),
                                           InkWell(
                                             onTap: () {
@@ -248,36 +246,13 @@ class _MyCartState extends State<MyCart> {
                     );
                   }),
                 ),
-                Container(
+                Obx(() => cartController.cartItems.isEmpty
+                    ? const SizedBox.shrink()
+                    : Container(
                   padding: EdgeInsets.only(top: 16, bottom: 8),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      DottedBorder(
-                        options: RectDottedBorderOptions(color: primaryColor.value),
-
-                        child: ClipRect(
-                          clipBehavior: Clip.antiAlias,
-                          // borderRadius: BorderRadius.all(Radius.circular(12)),
-                          child: Container(
-                            height: 56,
-                            width: MediaQuery.of(context).size.width,
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(18)),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.add, color: primaryColor.value, size: 20),
-                                Text(
-                                  " Add more items",
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: 16),
                       Divider(height: 1, color: lightGrey.value, thickness: 1),
                       SizedBox(height: 16),
                       Obx(() {
@@ -380,16 +355,16 @@ class _MyCartState extends State<MyCart> {
                               child: Text(
                                 "Check Out",
                                 textAlign: TextAlign.center,
-                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: hasItems ? lightGrey.value : grey3.value),
+                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: hasItems ? btnTxtColor.value : grey3.value),
                               ),
                             ),
                           ),
                         );
                       }),
-                      SizedBox(height: 8), // Add bottom padding for safe area
+                      SizedBox(height: 8),
                     ],
                   ),
-                ),
+                )),
               ],
             ),
           ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import '../../../Constants/colors.dart';
@@ -730,7 +731,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
                                 : () async {
                                     // Validation
                                     if (nameController.text.trim().isEmpty) {
-                                      Get.snackbar(
+                                      controllerToast(
                                         'Validation Error',
                                         'Please enter product name',
                                         snackPosition: SnackPosition.BOTTOM,
@@ -742,7 +743,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
 
                                     final price = double.tryParse(priceController.text.trim());
                                     if (price == null || price <= 0) {
-                                      Get.snackbar(
+                                      controllerToast(
                                         'Validation Error',
                                         'Please enter a valid price',
                                         snackPosition: SnackPosition.BOTTOM,
@@ -754,7 +755,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
 
                                     final stock = int.tryParse(stockController.text.trim());
                                     if (stock == null || stock < 0) {
-                                      Get.snackbar(
+                                      controllerToast(
                                         'Validation Error',
                                         'Please enter a valid stock quantity',
                                         snackPosition: SnackPosition.BOTTOM,
@@ -1044,7 +1045,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
                   ),
                 ],
               ),
-              if (order.status == OrderStatus.pending || order.status == OrderStatus.confirmed || order.status == OrderStatus.processing) ...[
+              if (order.status == OrderStatus.pending || order.status == OrderStatus.confirmed || order.status == OrderStatus.processing || order.status == OrderStatus.shipped) ...[
                 SizedBox(height: 12),
                 Divider(),
                 SizedBox(height: 8),
@@ -1337,7 +1338,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
                       SizedBox(height: 24),
 
                       // Update Status Button
-                      if (order.status == OrderStatus.pending || order.status == OrderStatus.confirmed || order.status == OrderStatus.processing)
+                      if (order.status == OrderStatus.pending || order.status == OrderStatus.confirmed || order.status == OrderStatus.processing || order.status == OrderStatus.shipped)
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
@@ -1397,7 +1398,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
     ].whereType<OrderStatus>().toList();
 
     if (statusOptions.isEmpty) {
-      Get.snackbar('Info', 'This order cannot be updated further', snackPosition: SnackPosition.BOTTOM, backgroundColor: grey2.value, colorText: Colors.white);
+      controllerToast('Info', 'This order cannot be updated further', snackPosition: SnackPosition.BOTTOM, backgroundColor: grey2.value, colorText: Colors.white);
       return;
     }
 
@@ -1483,121 +1484,343 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
     );
   }
 
+  // ── Analytics helpers ────────────────────────────────────────────────────────
+
+  double get _totalRevenue => orderController.sellerOrders
+      .where((o) => o.status == OrderStatus.delivered)
+      .fold(0.0, (sum, o) => sum + o.total);
+
+  double get _pendingRevenue => orderController.sellerOrders
+      .where((o) => o.status == OrderStatus.pending || o.status == OrderStatus.confirmed || o.status == OrderStatus.processing || o.status == OrderStatus.shipped)
+      .fold(0.0, (sum, o) => sum + o.total);
+
+  int _statusCount(OrderStatus s) =>
+      orderController.sellerOrders.where((o) => o.status == s).length;
+
+  double get _avgOrderValue {
+    final delivered = orderController.sellerOrders.where((o) => o.status == OrderStatus.delivered).toList();
+    if (delivered.isEmpty) return 0;
+    return delivered.fold(0.0, (sum, o) => sum + o.total) / delivered.length;
+  }
+
+  /// Returns [{name, qty}] sorted desc by qty sold (top 5)
+  List<Map<String, dynamic>> get _topProducts {
+    final Map<String, int> qtyMap = {};
+    final Map<String, String> nameMap = {};
+    for (final order in orderController.sellerOrders) {
+      for (final item in order.items) {
+        final pid = item.product.id ?? item.product.name ?? 'unknown';
+        qtyMap[pid] = (qtyMap[pid] ?? 0) + item.quantity;
+        nameMap[pid] = item.product.name ?? 'Unknown';
+      }
+    }
+    final sorted = qtyMap.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    return sorted.take(5).map((e) => {'name': nameMap[e.key]!, 'qty': e.value}).toList();
+  }
+
+  String _formatCurrency(double v) {
+    final currency = orderController.sellerOrders.isNotEmpty ? (orderController.sellerOrders.first.currency) : 'PKR';
+    if (v >= 1000000) return '$currency ${(v / 1000000).toStringAsFixed(1)}M';
+    if (v >= 1000) return '$currency ${(v / 1000).toStringAsFixed(1)}K';
+    return '$currency ${v.toStringAsFixed(0)}';
+  }
+
   Widget _buildAnalyticsTab() {
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(16),
-      child: Column(
-        children: [
-          // Stats Cards
-          Row(
+    return Obx(() {
+      final orders = orderController.sellerOrders;
+      final products = shopController.shopProducts;
+      final isLoading = orderController.isLoading.value;
+
+      if (isLoading && orders.isEmpty) {
+        return const Center(child: CircularProgressIndicator());
+      }
+
+      return RefreshIndicator(
+        onRefresh: () async {
+          if (widget.shop.id != null) {
+            await Future.wait([
+              shopController.fetchShopProducts(widget.shop.id!),
+              orderController.fetchSellerOrders(shopId: widget.shop.id!),
+            ]);
+          }
+        },
+        child: SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: _buildStatCard("Total Sales", "\$12,450", Icons.trending_up, Colors.green)),
-              SizedBox(width: 16),
-              Expanded(child: _buildStatCard("Orders", "124", Icons.shopping_bag, Colors.blue)),
-            ],
-          ),
-          SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: _buildStatCard("Products", "45", Icons.inventory, Colors.orange)),
-              SizedBox(width: 16),
-              Expanded(child: _buildStatCard("Reviews", "4.8", Icons.star, Colors.amber)),
-            ],
-          ),
-          SizedBox(height: 24),
-          // Chart placeholder
-          Container(
-            height: 200,
-            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(12)),
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+
+              // ── Summary Cards Row 1 ──────────────────────────────────
+              Row(
                 children: [
-                  Icon(Icons.bar_chart, size: 60, color: grey2.value),
-                  SizedBox(height: 12),
-                  Text(
-                    "Sales Chart",
-                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
-                  ),
+                  Expanded(child: _buildStatCard('Total Revenue', _formatCurrency(_totalRevenue), Icons.monetization_on_rounded, Colors.green, subtitle: 'From delivered orders')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildStatCard('Total Orders', '${orders.length}', Icons.shopping_bag_rounded, Colors.blue, subtitle: 'All time')),
                 ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _buildStatCard('Products', '${products.length}', Icons.inventory_2_rounded, Colors.orange, subtitle: 'Listed')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildStatCard('Avg Order', _formatCurrency(_avgOrderValue), Icons.bar_chart_rounded, Colors.purple, subtitle: 'Delivered orders')),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _buildStatCard('Pending Revenue', _formatCurrency(_pendingRevenue), Icons.pending_actions_rounded, Colors.amber.shade700, subtitle: 'In active orders')),
+                  const SizedBox(width: 12),
+                  Expanded(child: _buildStatCard('Delivered', '${_statusCount(OrderStatus.delivered)}', Icons.check_circle_rounded, Colors.teal, subtitle: 'Orders')),
+                ],
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Order Status Breakdown ───────────────────────────────
+              _buildSectionTitle('Order Status Breakdown'),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: _cardDecoration(),
+                child: orders.isEmpty
+                    ? _buildEmpty('No orders yet')
+                    : Column(
+                        children: [
+                          _buildStatusBar(OrderStatus.pending,    Colors.orange),
+                          _buildStatusBar(OrderStatus.confirmed,  Colors.blue),
+                          _buildStatusBar(OrderStatus.processing, Colors.purple),
+                          _buildStatusBar(OrderStatus.shipped,    Colors.indigo),
+                          _buildStatusBar(OrderStatus.delivered,  Colors.green),
+                          _buildStatusBar(OrderStatus.cancelled,  Colors.red),
+                        ],
+                      ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Top Products ─────────────────────────────────────────
+              _buildSectionTitle('Top Selling Products'),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: _cardDecoration(),
+                child: _topProducts.isEmpty
+                    ? _buildEmpty('No sales data yet')
+                    : Column(
+                        children: _topProducts.asMap().entries.map((e) {
+                          final rank = e.key + 1;
+                          final item = e.value;
+                          final maxQty = (_topProducts.first['qty'] as int).toDouble();
+                          final qty = (item['qty'] as int).toDouble();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 14),
+                            child: Row(
+                              children: [
+                                // Rank badge
+                                Container(
+                                  width: 26, height: 26,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: rank == 1 ? Colors.amber : rank == 2 ? Colors.grey.shade400 : rank == 3 ? Colors.brown.shade300 : lightGrey.value,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: Text('$rank', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: rank <= 3 ? Colors.white : grey2.value)),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(item['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: darkGrey.value)),
+                                      const SizedBox(height: 4),
+                                      // Progress bar
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: LinearProgressIndicator(
+                                          value: qty / maxQty,
+                                          backgroundColor: lightGrey.value,
+                                          valueColor: AlwaysStoppedAnimation(primaryColor.value),
+                                          minHeight: 6,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text('${item['qty']} sold', style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: primaryColor.value)),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+              ),
+
+              const SizedBox(height: 24),
+
+              // ── Recent Orders ────────────────────────────────────────
+              _buildSectionTitle('Recent Orders'),
+              const SizedBox(height: 12),
+              Container(
+                decoration: _cardDecoration(),
+                child: orders.isEmpty
+                    ? Padding(padding: const EdgeInsets.all(16), child: _buildEmpty('No orders yet'))
+                    : Column(
+                        children: orders.take(5).toList().asMap().entries.map((e) {
+                          final order = e.value;
+                          final isLast = e.key == (orders.length > 5 ? 4 : orders.length - 1);
+                          return Column(
+                            children: [
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                leading: Container(
+                                  width: 40, height: 40,
+                                  decoration: BoxDecoration(
+                                    color: _getStatusColor(order.status).withOpacity(0.15),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(Icons.receipt_long_rounded, color: _getStatusColor(order.status), size: 20),
+                                ),
+                                title: Text(order.orderNumber ?? 'Order', style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: darkGrey.value)),
+                                subtitle: Text(_formatDate(order.createdAt ?? DateTime.now()), style: TextStyle(fontSize: 11, fontFamily: 'Nunito Sans', color: grey2.value)),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text('${order.currency} ${order.total.toStringAsFixed(0)}',
+                                        style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700, color: primaryColor.value)),
+                                    const SizedBox(height: 2),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(color: _getStatusColor(order.status).withOpacity(0.15), borderRadius: BorderRadius.circular(6)),
+                                      child: Text(order.statusDisplayName, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: _getStatusColor(order.status))),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (!isLast) Divider(height: 1, indent: 16, endIndent: 16, color: lightGrey.value),
+                            ],
+                          );
+                        }).toList(),
+                      ),
+              ),
+
+              // ── Inventory Health ─────────────────────────────────────
+              const SizedBox(height: 24),
+              _buildSectionTitle('Inventory Health'),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: _cardDecoration(),
+                child: products.isEmpty
+                    ? _buildEmpty('No products listed')
+                    : Column(
+                        children: [
+                          _buildInventoryRow('In Stock', products.where((p) => p.inStock).length, Colors.green, products.length),
+                          const SizedBox(height: 10),
+                          _buildInventoryRow('Out of Stock', products.where((p) => !p.inStock).length, Colors.red, products.length),
+                          const SizedBox(height: 10),
+                          _buildInventoryRow('Featured', products.where((p) => p.isFeatured == true).length, Colors.amber.shade700, products.length),
+                          const SizedBox(height: 10),
+                          _buildInventoryRow('Discounted', products.where((p) => p.hasDiscount).length, Colors.blue, products.length),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  // ── Analytics sub-widgets ────────────────────────────────────────────────────
+
+  Widget _buildSectionTitle(String title) {
+    return Text(title, style: TextStyle(fontSize: 16, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700, color: darkGrey.value));
+  }
+
+  BoxDecoration _cardDecoration() => BoxDecoration(
+    color: background.value,
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: lightGrey.value),
+    boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 8, offset: const Offset(0, 2))],
+  );
+
+  Widget _buildEmpty(String msg) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Center(child: Text(msg, style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value))),
+  );
+
+  Widget _buildStatusBar(OrderStatus status, Color color) {
+    final total = orderController.sellerOrders.length;
+    final count = _statusCount(status);
+    final pct = total == 0 ? 0.0 : count / total;
+    final label = status.name[0].toUpperCase() + status.name.substring(1);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          SizedBox(width: 88, child: Text(label, style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w500, color: grey2.value))),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: pct,
+                backgroundColor: lightGrey.value,
+                valueColor: AlwaysStoppedAnimation(color),
+                minHeight: 10,
               ),
             ),
           ),
-          SizedBox(height: 24),
-          // Top Products
-          Container(
-            padding: EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: background.value,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: lightGrey.value),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Top Products",
-                  style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                ),
-                SizedBox(height: 16),
-                ...List.generate(
-                  3,
-                  (index) => Padding(
-                    padding: EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          "Product ${index + 1}",
-                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                        ),
-                        Text(
-                          "${(3 - index) * 50} sales",
-                          style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 28,
+            child: Text('$count', textAlign: TextAlign.right, style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700, color: darkGrey.value)),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
+  Widget _buildInventoryRow(String label, int count, Color color, int total) {
+    final pct = total == 0 ? 0.0 : count / total;
+    return Row(
+      children: [
+        Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 8),
+        SizedBox(width: 110, child: Text(label, style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w500, color: grey2.value))),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(value: pct, backgroundColor: lightGrey.value, valueColor: AlwaysStoppedAnimation(color), minHeight: 8),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Text('$count', style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700, color: darkGrey.value)),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(String title, String value, IconData icon, Color color, {String? subtitle}) {
     return Container(
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: background.value,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: lightGrey.value),
-      ),
+      padding: const EdgeInsets.all(14),
+      decoration: _cardDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: EdgeInsets.all(8),
-                decoration: BoxDecoration(color: color.withOpacity(0.2), borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, color: color, size: 24),
-              ),
-            ],
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: color.withOpacity(0.15), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: color, size: 22),
           ),
-          SizedBox(height: 12),
-          Text(
-            title,
-            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
-          ),
-          SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-          ),
+          const SizedBox(height: 10),
+          Text(value, style: TextStyle(fontSize: 20, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w700, color: darkGrey.value)),
+          const SizedBox(height: 2),
+          Text(title, style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600, color: grey2.value)),
+          if (subtitle != null)
+            Text(subtitle, style: TextStyle(fontSize: 10, fontFamily: 'Nunito Sans', color: grey2.value.withOpacity(0.7))),
         ],
       ),
     );

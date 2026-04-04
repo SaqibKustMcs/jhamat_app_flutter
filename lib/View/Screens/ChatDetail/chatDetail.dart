@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -69,7 +70,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       } else {
         print('❌ Chat room ID is null, cannot initialize chat detail screen');
         Get.back();
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Invalid chat room',
           snackPosition: SnackPosition.BOTTOM,
@@ -734,7 +735,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
     final chatRoomId = _getChatRoomId();
     if (chatRoomId == null) {
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Invalid chat room',
         snackPosition: SnackPosition.BOTTOM,
@@ -746,7 +747,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
 
     if (receiverId.isEmpty) {
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Cannot determine receiver for message',
         snackPosition: SnackPosition.BOTTOM,
@@ -880,7 +881,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             onPressed: () {
               Get.back();
               // TODO: Implement delete chat
-              Get.snackbar(
+              controllerToast(
                 'Info',
                 'Delete chat functionality coming soon',
                 snackPosition: SnackPosition.BOTTOM,
@@ -923,7 +924,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             onPressed: () {
               Get.back();
               // TODO: Implement block user
-              Get.snackbar(
+              controllerToast(
                 'Info',
                 'Block user functionality coming soon',
                 snackPosition: SnackPosition.BOTTOM,
@@ -976,7 +977,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         if (result is File || result is XFile) {
           _sendImageMessage(result);
         } else if (result is String && result != 'No file selected.') {
-          Get.snackbar('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+          controllerToast('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
         }
       },
     ).imgFromCamera(context);
@@ -989,7 +990,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         if (result is File || result is XFile) {
           _sendImageMessage(result);
         } else if (result is String && result != 'No file selected.') {
-          Get.snackbar('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+          controllerToast('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
         }
       },
     ).imgFromGallery(context);
@@ -1037,7 +1038,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         final chatRoomId = widget.chatRoom.id;
         if (chatRoomId == null || chatRoomId.isEmpty) {
           Get.back(); // Close loading dialog
-          Get.snackbar(
+          controllerToast(
             'Error',
             'Chat room ID is missing',
             snackPosition: SnackPosition.BOTTOM,
@@ -1056,7 +1057,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         
         if (receiverId.isEmpty) {
           Get.back(); // Close loading dialog
-          Get.snackbar(
+          controllerToast(
             'Error',
             'Cannot determine receiver for message',
             snackPosition: SnackPosition.BOTTOM,
@@ -1077,7 +1078,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         );
 
         Get.back(); // Close loading dialog
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Image sent successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -1087,7 +1088,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         );
       } else {
         Get.back(); // Close loading dialog
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to upload image',
           snackPosition: SnackPosition.BOTTOM,
@@ -1099,7 +1100,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     } catch (e) {
       Get.back(); // Close loading dialog
       print('Error sending image: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to send image: ${e.toString()}',
         snackPosition: SnackPosition.BOTTOM,
@@ -1137,7 +1138,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
     } catch (e) {
       print('Error starting voice recording: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to start recording: ${e.toString()}',
         snackPosition: SnackPosition.BOTTOM,
@@ -1183,7 +1184,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         if (Get.key.currentState?.canPop() ?? false) {
           Get.back();
         }
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Recording file not found. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -1626,7 +1627,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         // Validate chat room ID before sending
         final chatRoomId = widget.chatRoom.id;
         if (chatRoomId == null || chatRoomId.isEmpty) {
-          Get.snackbar(
+          controllerToast(
             'Error',
             'Chat room ID is missing',
             snackPosition: SnackPosition.BOTTOM,
@@ -1644,7 +1645,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             : widget.chatRoom.buyerId;
         
         if (receiverId.isEmpty) {
-          Get.snackbar(
+          controllerToast(
             'Error',
             'Cannot determine receiver for message',
             snackPosition: SnackPosition.BOTTOM,
@@ -1668,7 +1669,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         // Auto-play the sent voice message like WhatsApp
         _autoPlaySentVoiceMessage(uploadResult);
       } else {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to upload voice message',
           snackPosition: SnackPosition.BOTTOM,
@@ -1679,7 +1680,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
     } catch (e) {
       print('Error sending voice message: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to send voice message: ${e.toString()}',
         snackPosition: SnackPosition.BOTTOM,
@@ -1774,7 +1775,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             });
           });
         } else {
-          Get.snackbar(
+          controllerToast(
             'Error',
             'Voice message file not available',
             snackPosition: SnackPosition.BOTTOM,
@@ -1786,7 +1787,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       }
     } catch (e) {
       print('Error playing voice message: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to play voice message',
         snackPosition: SnackPosition.BOTTOM,

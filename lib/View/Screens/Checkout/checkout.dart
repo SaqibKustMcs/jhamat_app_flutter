@@ -1,17 +1,15 @@
-import 'package:cloth_shop_flutter/Controller/appControllers.dart';
-import 'package:cloth_shop_flutter/View/Screens/PaymentConfirmScreen/paymentConfirmScreen.dart';
+import 'package:cloth_shop_flutter/Constants/colors.dart';
+import 'package:cloth_shop_flutter/Controllers/Address/delivery_address_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
+import 'package:cloth_shop_flutter/Controllers/Order/order_controller.dart';
+import 'package:cloth_shop_flutter/Models/Order/order_model.dart';
+import 'package:cloth_shop_flutter/View/Screens/OrderSuccess/order_success_screen.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:dotted_line/dotted_line.dart';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
+import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
-
-import '../../../Constants/colors.dart';
-import '../../Widgets/commonWidgets.dart';
-import '../../Widgets/customButton/custombutton.dart';
-import '../../Widgets/inputFields.dart';
-import '../../Widgets/searchBar.dart';
 
 class Checkout extends StatefulWidget {
   const Checkout({super.key});
@@ -20,1728 +18,707 @@ class Checkout extends StatefulWidget {
   State<Checkout> createState() => _CheckoutState();
 }
 
-class _CheckoutState extends State<Checkout> with SingleTickerProviderStateMixin {
-  List paymentMethod = [
-    {"image": "assets/images/p1.png", "title": "Pay in cash", "subTitle": "Cash on delivery"},
-    {"image": "assets/images/p2.png", "title": "Paypal", "subTitle": "Add paypal account"},
-    {"image": "assets/images/p3.png", "title": "Apple Pay", "subTitle": "Add Apple Pay account"},
-    {"image": "assets/images/p4.png", "title": "G Pay", "subTitle": "Add G-Pay account"},
-    {"image": "assets/images/p5.png", "title": "Master / Visa Card", "subTitle": "1234 **** **** ***0"},
-    {"image": "assets/images/p6.png", "title": "Blockchain", "subTitle": "Add / Connect Wallet"},
-  ];
-  List coinList = [
-    {"image": "assets/images/cThether.png", "title": "Thether", "subTitle": "USDT"},
-    {"image": "assets/images/usdCoin.png", "title": "USD Coin", "subTitle": "USDT"},
-    {"image": "assets/images/binance.png", "title": "Binance USD", "subTitle": "BUSD"},
-    {"image": "assets/images/bnb.png", "title": "BNB", "subTitle": "BNB"},
-    {"image": "assets/images/theream.png", "title": "Ethereum", "subTitle": "Add paypal account"},
-    {"image": "assets/images/bitcoin.png", "title": "BitCoin", "subTitle": "BTC"},
-    {"image": "assets/images/tron.png", "title": "TRON", "subTitle": "TRX"},
-    {"image": "assets/images/avalanche.png", "title": "Avalanche", "subTitle": "AVAX"},
-  ];
-  bool confirmShippingAddessCheck = true;
+class _CheckoutState extends State<Checkout> {
+  final CartController _cartController = Get.find<CartController>();
+  final AuthController _authController = Get.find<AuthController>();
+  final OrderController _orderController = Get.find<OrderController>();
+  final DeliveryAddressController _addrCtrl = Get.find<DeliveryAddressController>();
 
-  AppController appController = AppController();
+  final _formKey = GlobalKey<FormState>();
+  final _nameCtrl = TextEditingController();
+  final _phoneCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _cityCtrl = TextEditingController();
+  final _zipCtrl = TextEditingController();
+  final _countryCtrl = RxString('Pakistan');
 
-  late AnimationController _controller;
-  late Animation<double> _animation;
-  bool _isVisible = false;
-  bool standardShipping = true;
-  bool expressShipping = false;
+  // 0 = Shipping, 1 = Review
+  final _step = 0.obs;
+  final _pageCtrl = PageController();
 
-  TextEditingController _nameC = TextEditingController();
-  TextEditingController _emailC = TextEditingController();
-  var nameError = ''.obs;
-  var emailErr = ''.obs;
+  // ── Totals ────────────────────────────────────────────────────────────────
+  static const double _deliveryFee = 10.0;
+
+  double get _subtotal =>
+      _cartController.cartItems.fold(0.0, (s, i) => s + i.totalPrice);
+  double get _discount => _subtotal * 0.10;
+  double get _total => _subtotal + _deliveryFee - _discount;
+  String get _currency =>
+      _cartController.cartItems.isNotEmpty
+          ? (_cartController.cartItems.first.product.currency ?? 'PKR')
+          : 'PKR';
+
+  @override
   void initState() {
-    // TODO: implement initState
     super.initState();
-    appController.selectedIndexTabs.value = 0;
-    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: 200));
-
-    _animation = Tween<double>(begin: 0, end: 1).animate(_controller);
-
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        setState(() {
-          _isVisible = !_isVisible;
-        });
-      }
-    });
-  }
-
-  void dispose() {
-    // TODO: implement d
-    super.dispose();
-
-    _controller.dispose();
-    _nameC..dispose();
-    _emailC.dispose();
-  }
-
-  void _animateText() {
-    if (!_controller.isAnimating) {
-      // _controller.reset();
-      _controller.forward();
-    }
+    final user = _authController.currentUser.value;
+    _nameCtrl.text = user?.fullName ?? user?.displayName ?? '';
+    _phoneCtrl.text = user?.phoneNumber ?? '';
+    _addressCtrl.text = _addrCtrl.deliveryAddress.value != 'Set delivery address'
+        ? _addrCtrl.deliveryAddress.value
+        : '';
   }
 
   @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    _addressCtrl.dispose();
+    _cityCtrl.dispose();
+    _zipCtrl.dispose();
+    _pageCtrl.dispose();
+    super.dispose();
+  }
+
+  // ── Navigation ────────────────────────────────────────────────────────────
+
+  void _goToReview() {
+    if (_formKey.currentState?.validate() != true) return;
+    _step.value = 1;
+    _pageCtrl.animateToPage(1, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+  }
+
+  void _goBack() {
+    if (_step.value == 1) {
+      _step.value = 0;
+      _pageCtrl.animateToPage(0, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    } else {
+      Get.back();
+    }
+  }
+
+  // ── Place order ───────────────────────────────────────────────────────────
+
+  Future<void> _placeOrder() async {
+    final shippingAddress = ShippingAddress(
+      fullName: _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
+      address: _addressCtrl.text.trim(),
+      city: _cityCtrl.text.trim(),
+      state: '',
+      zipCode: _zipCtrl.text.trim(),
+      country: _countryCtrl.value,
+    );
+
+    final order = await _orderController.createOrder(
+      shippingAddress: shippingAddress,
+      paymentMethod: PaymentMethod.cashOnDelivery,
+    );
+
+    if (order != null) {
+      Get.off(
+        () => OrderSuccessScreen(
+          orderNumber: order.orderNumber ?? 'N/A',
+          totalAmount: order.total ?? _total,
+          currency: order.currency ?? _currency,
+        ),
+        transition: Transition.fadeIn,
+      );
+    } else {
+      Fluttertoast.showToast(
+        msg: 'Failed to place order. Please try again.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red.shade600,
+        textColor: Colors.white,
+      );
+    }
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
+
+  @override
   Widget build(BuildContext context) {
-    return Obx(
-      () => Scaffold(
-        body: SafeArea(
-          child: Container(
-            height: MediaQuery.of(context).size.height,
-            width: MediaQuery.of(context).size.width,
-            child: Column(
-              children: [
-                SizedBox(height: 24),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      InkWell(
-                        onTap: () {
-                          Get.back();
-                        },
-                        child: Container(
-                          height: 40,
-                          width: 40,
-                          decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                          child: Icon(Icons.arrow_back, color: grey3.value),
-                        ),
-                      ),
-                      Text(
-                        "Check Out",
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                      SizedBox(width: 40),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 24),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      InkWell(
-                        child: Container(
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  appController.selectedIndexTabs.value > 0
-                                      ? Container(
-                                          height: 16,
-                                          width: 16,
-                                          decoration: BoxDecoration(color: darkGrey.value, shape: BoxShape.circle),
-                                          child: Center(child: Icon(Icons.check, color: background.value, size: 10)),
-                                        )
-                                      : Container(
-                                          height: 16,
-                                          width: 16,
-                                          decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
-                                          child: Center(
-                                            child: Text(
-                                              "1",
-                                              textAlign: TextAlign.start,
-
-                                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: background.value),
-                                            ),
-                                          ),
-                                        ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Shipping",
-                                    textAlign: TextAlign.start,
-
-                                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 8),
-                              appController.selectedIndexTabs.value == 0
-                                  ? Container(height: 2, width: 85, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () {},
-                        child: Container(
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  appController.selectedIndexTabs.value > 1
-                                      ? Container(
-                                          height: 16,
-                                          width: 16,
-                                          decoration: BoxDecoration(color: darkGrey.value, shape: BoxShape.circle),
-                                          child: Center(child: Icon(Icons.check, color: background.value, size: 10)),
-                                        )
-                                      : Container(
-                                          height: 16,
-                                          width: 16,
-                                          decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
-                                          child: Center(
-                                            child: Text(
-                                              "2",
-                                              textAlign: TextAlign.start,
-
-                                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: background.value),
-                                            ),
-                                          ),
-                                        ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Payment",
-                                    textAlign: TextAlign.start,
-
-                                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 8),
-                              appController.selectedIndexTabs.value == 1
-                                  ? Container(height: 2, width: 85, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        child: Container(
-                          child: Column(
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    height: 16,
-                                    width: 16,
-                                    decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
-                                    child: Center(
-                                      child: Text(
-                                        "3",
-                                        textAlign: TextAlign.start,
-
-                                        style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: background.value),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    "Review",
-                                    textAlign: TextAlign.start,
-
-                                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 8),
-                              appController.selectedIndexTabs.value == 2
-                                  ? Container(height: 2, width: 85, decoration: BoxDecoration(color: primaryColor.value))
-                                  : SizedBox(height: 0, width: 0),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: 24),
-
-                Visibility(
-                  visible: appController.selectedIndexTabs.value == 0 ? true : false,
-                  child: Expanded(child: shipping()),
-                ),
-                Visibility(
-                  visible: appController.paymentmethod.value == true && appController.selectedIndexTabs.value == 1 ? true : false,
-                  child: Expanded(child: Container(child: payment())),
-                ),
-                Visibility(
-                  visible: appController.cryptolist.value == true && appController.selectedIndexTabs.value == 1 ? true : false,
-                  child: Expanded(
+    return Scaffold(
+      backgroundColor: background.value,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 16),
+            // ── App bar ─────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                children: [
+                  InkWell(
+                    onTap: _goBack,
+                    borderRadius: BorderRadius.circular(20),
                     child: Container(
-                      child: Expanded(child: Container(child: paymentwithCryptoList())),
+                      height: 40,
+                      width: 40,
+                      decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
+                      child: Icon(Icons.arrow_back, color: grey3.value),
                     ),
                   ),
-                ),
-
-                Visibility(
-                  visible: appController.scanPay.value == true && appController.selectedIndexTabs.value == 1 ? true : false,
-                  child: Expanded(
-                    child: Container(
-                      child: Expanded(child: Container(child: qrWidget())),
-                    ),
+                  const Spacer(),
+                  Text(
+                    'Checkout',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, fontFamily: 'Nunito Sans', color: darkGrey.value),
                   ),
-                ),
-                Visibility(
-                  visible: appController.isPayWithCard.value == true && appController.selectedIndexTabs.value == 1 ? true : false,
-                  child: Expanded(
-                    child: Container(
-                      child: Expanded(child: Container(child: paymentWithCard())),
-                    ),
-                  ),
-                ),
-
-                Visibility(
-                  visible: appController.selectedIndexTabs.value == 2 ? true : false,
-                  child: Expanded(child: Container(child: review())),
-                ),
-
-                // Expanded(child: Container(child: review())),
-
-                // Expanded(child: Container(child: paymentWithCard())),
-                // Expanded(child: Container(child: qrWidget())),
-
-                // Expanded(child: Container(child: paymentwithCryptoList())),
-
-                // Expanded(child: Container(child: payment())),
-                // Expanded(child: shipping()),
-              ],
+                  const Spacer(),
+                  const SizedBox(width: 40),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+
+            // ── Step indicator ──────────────────────────────────────────
+            Obx(() => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    children: [
+                      _StepDot(index: 1, label: 'Shipping', active: _step.value >= 0, done: _step.value > 0),
+                      Expanded(child: Divider(color: _step.value > 0 ? primaryColor.value : grey2.value.withOpacity(0.3), thickness: 1.5)),
+                      _StepDot(index: 2, label: 'Review', active: _step.value >= 1, done: false),
+                    ],
+                  ),
+                )),
+            const SizedBox(height: 16),
+
+            // ── Pages ───────────────────────────────────────────────────
+            Expanded(
+              child: PageView(
+                controller: _pageCtrl,
+                physics: const NeverScrollableScrollPhysics(),
+                children: [
+                  _ShippingPage(
+                    formKey: _formKey,
+                    nameCtrl: _nameCtrl,
+                    phoneCtrl: _phoneCtrl,
+                    addressCtrl: _addressCtrl,
+                    cityCtrl: _cityCtrl,
+                    zipCtrl: _zipCtrl,
+                    countryCtrl: _countryCtrl,
+                    subtotal: _subtotal,
+                    deliveryFee: _deliveryFee,
+                    discount: _discount,
+                    total: _total,
+                    currency: _currency,
+                    onContinue: _goToReview,
+                  ),
+                  _ReviewPage(
+                    cartController: _cartController,
+                    orderController: _orderController,
+                    nameCtrl: _nameCtrl,
+                    phoneCtrl: _phoneCtrl,
+                    addressCtrl: _addressCtrl,
+                    cityCtrl: _cityCtrl,
+                    zipCtrl: _zipCtrl,
+                    countryCtrl: _countryCtrl,
+                    subtotal: _subtotal,
+                    deliveryFee: _deliveryFee,
+                    discount: _discount,
+                    total: _total,
+                    currency: _currency,
+                    onPlaceOrder: _placeOrder,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  Widget review() {
+// ── Step indicator dot ────────────────────────────────────────────────────────
+
+class _StepDot extends StatelessWidget {
+  final int index;
+  final String label;
+  final bool active;
+  final bool done;
+
+  const _StepDot({required this.index, required this.label, required this.active, required this.done});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: active ? primaryColor.value : lightGrey.value,
+          ),
+          child: Center(
+            child: done
+                ? Icon(Icons.check, size: 14, color: Colors.white)
+                : Text(
+                    '$index',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      fontFamily: 'Nunito Sans',
+                      color: active ? Colors.white : grey2.value,
+                    ),
+                  ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontFamily: 'Nunito Sans',
+            fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            color: active ? primaryColor.value : grey2.value,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ── Page 1: Shipping form ─────────────────────────────────────────────────────
+
+class _ShippingPage extends StatelessWidget {
+  final GlobalKey<FormState> formKey;
+  final TextEditingController nameCtrl, phoneCtrl, addressCtrl, cityCtrl, zipCtrl;
+  final RxString countryCtrl;
+  final double subtotal, deliveryFee, discount, total;
+  final String currency;
+  final VoidCallback onContinue;
+
+  const _ShippingPage({
+    required this.formKey,
+    required this.nameCtrl,
+    required this.phoneCtrl,
+    required this.addressCtrl,
+    required this.cityCtrl,
+    required this.zipCtrl,
+    required this.countryCtrl,
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+    required this.currency,
+    required this.onContinue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return SingleChildScrollView(
-      child: Column(
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            child: Column(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Form(
+        key: formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 8),
+            Text('Shipping Details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+            const SizedBox(height: 20),
+
+            _Field(ctrl: nameCtrl, hint: 'Full Name', icon: Icons.person_outline_rounded,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+            const SizedBox(height: 14),
+            _Field(ctrl: phoneCtrl, hint: 'Phone Number', icon: Icons.phone_outlined,
+                keyboardType: TextInputType.phone,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+            const SizedBox(height: 14),
+            _Field(ctrl: addressCtrl, hint: 'Street Address', icon: Icons.location_on_outlined,
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+            const SizedBox(height: 14),
+
+            Row(
               children: [
-                SizedBox(height: 24),
+                Expanded(
+                  child: _Field(ctrl: cityCtrl, hint: 'City', icon: Icons.location_city_outlined,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Field(ctrl: zipCtrl, hint: 'Zip Code', icon: Icons.pin_drop_outlined,
+                      keyboardType: TextInputType.number),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
 
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        "Please confirm & submit your order",
-                        textAlign: TextAlign.start,
-
-                        style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+            // Country picker
+            Obx(() => InkWell(
+                  onTap: () => showCountryPicker(
+                    context: context,
+                    showPhoneCode: false,
+                    onSelect: (c) => countryCtrl.value = c.displayName,
+                    countryListTheme: CountryListThemeData(
+                      borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      backgroundColor: background.value,
+                      bottomSheetHeight: MediaQuery.of(context).size.height * 0.7,
+                      inputDecoration: InputDecoration(
+                        hintText: 'Search',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
-                  ],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: lightGrey.value,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: grey2.value.withOpacity(0.2)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.flag_outlined, color: grey2.value, size: 18),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(countryCtrl.value,
+                              style: TextStyle(fontSize: 14, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+                        ),
+                        Icon(Icons.keyboard_arrow_down_rounded, color: grey2.value),
+                      ],
+                    ),
+                  ),
+                )),
+
+            const SizedBox(height: 28),
+
+            // ── Order summary (compact) ──────────────────────────────────
+            _SummaryCard(subtotal: subtotal, deliveryFee: deliveryFee, discount: discount, total: total, currency: currency),
+            const SizedBox(height: 24),
+
+            SizedBox(
+              width: double.infinity,
+              height: 52,
+              child: ElevatedButton(
+                onPressed: onContinue,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: primaryColor.value,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
                 ),
-                SizedBox(height: 24),
+                child: const Text('Continue to Review',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white)),
+              ),
+            ),
+            const SizedBox(height: 24),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
-                Row(
+// ── Page 2: Review & Place Order ──────────────────────────────────────────────
+
+class _ReviewPage extends StatelessWidget {
+  final CartController cartController;
+  final OrderController orderController;
+  final TextEditingController nameCtrl, phoneCtrl, addressCtrl, cityCtrl, zipCtrl;
+  final RxString countryCtrl;
+  final double subtotal, deliveryFee, discount, total;
+  final String currency;
+  final VoidCallback onPlaceOrder;
+
+  const _ReviewPage({
+    required this.cartController,
+    required this.orderController,
+    required this.nameCtrl,
+    required this.phoneCtrl,
+    required this.addressCtrl,
+    required this.cityCtrl,
+    required this.zipCtrl,
+    required this.countryCtrl,
+    required this.subtotal,
+    required this.deliveryFee,
+    required this.discount,
+    required this.total,
+    required this.currency,
+    required this.onPlaceOrder,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 8),
+          Text('Review Order', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+          const SizedBox(height: 20),
+
+          // ── Cart items ─────────────────────────────────────────────────
+          Text('Items (${cartController.cartItems.length})',
+              style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value)),
+          const SizedBox(height: 10),
+          ...cartController.cartItems.map((item) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        "By clicking submit order, you agree to the Terms & Conditions and Privacy Policy.",
-                        textAlign: TextAlign.start,
-
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
+                      child: item.product.primaryImage != null
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(item.product.primaryImage!, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(Icons.image, color: grey2.value)))
+                          : Icon(Icons.image, color: grey2.value),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(item.product.name ?? 'Product',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+                          Text('Qty: ${item.quantity}',
+                              style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value)),
+                        ],
                       ),
                     ),
+                    Text(item.formattedTotalPrice,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
                   ],
                 ),
-                SizedBox(height: 24),
+              )),
+
+          const SizedBox(height: 16),
+
+          // ── Shipping address card ──────────────────────────────────────
+          _ReviewCard(
+            title: 'Shipping Address',
+            icon: Icons.location_on_rounded,
+            children: [
+              _ReviewRow('Name', nameCtrl.text),
+              _ReviewRow('Phone', phoneCtrl.text),
+              _ReviewRow('Address', addressCtrl.text),
+              if (cityCtrl.text.isNotEmpty) _ReviewRow('City', cityCtrl.text),
+              Obx(() => _ReviewRow('Country', countryCtrl.value)),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // ── Payment method card ────────────────────────────────────────
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: lightGrey.value,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: greenCardColor.value.withOpacity(0.3)),
+            ),
+            child: Row(
+              children: [
                 Container(
-                  height: 112,
-                  width: MediaQuery.of(context).size.width,
-                  padding: EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(width: 1, color: lightGrey.value),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Payment",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                          Text(
-                            "Edit",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                          ),
-                        ],
-                      ),
-                      appController.payWithCash.value == false
-                          ? Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(height: 16, width: 25.8, child: Image.asset("assets/images/masterCard.png")),
-                                    SizedBox(width: 12),
-                                    Text(
-                                      "89** **** **** 1234",
-                                      textAlign: TextAlign.start,
-
-                                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                                    ),
-                                  ],
-                                ),
-                                Text(
-                                  "15/6",
-                                  textAlign: TextAlign.start,
-
-                                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                                ),
-                              ],
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(height: 24, width: 25.8, child: Image.asset("assets/images/p1.png")),
-                                    SizedBox(width: 12),
-                                    Text(
-                                      "Cash on delivery",
-                                      textAlign: TextAlign.start,
-
-                                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                                    ),
-                                  ],
-                                ),
-                                Icon(Icons.check, color: primaryColor.value, size: 20),
-                              ],
-                            ),
-                    ],
-                  ),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(color: greenCardColor.value.withOpacity(0.12), shape: BoxShape.circle),
+                  child: Icon(Icons.payments_outlined, color: greenCardColor.value, size: 20),
                 ),
-                SizedBox(height: 24),
-                Container(
-                  width: MediaQuery.of(context).size.width,
-                  padding: EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.only(topLeft: Radius.circular(16), topRight: Radius.circular(16)),
-                    border: Border.all(width: 1, color: lightGrey.value),
-                  ),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Shipping Address",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                          Text(
-                            "Edit",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 32),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Name",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "James Albert",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Email",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "jamesalb@email.com",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Phone",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "+44 912-8397283",
-                            textAlign: TextAlign.start,
-
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Payment Method', style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value)),
+                    Text('Cash on Delivery',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+                  ],
                 ),
+                const Spacer(),
+                Icon(Icons.check_circle_rounded, color: greenCardColor.value, size: 20),
               ],
             ),
           ),
-          Container(
-            width: MediaQuery.of(context).size.width,
-            padding: EdgeInsets.only(bottom: 40, right: 23, left: 23, top: 24),
-            decoration: BoxDecoration(
-              color: Color(0xffFFFFFF),
-              boxShadow: [
-                BoxShadow(
-                  // color: Colors.black26,
-                  color: Color(0xff000000).withOpacity(0.1),
-                  spreadRadius: 0,
-                  blurRadius: 20.0,
-                  offset: Offset(0, -4),
-                ),
-              ],
-              borderRadius: BorderRadius.only(topRight: Radius.circular(24), topLeft: Radius.circular(24)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "Order summary",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 16),
-                Container(
-                  width: MediaQuery.of(context).size.width,
-                  padding: EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(width: 1, color: lightGrey.value),
+          const SizedBox(height: 14),
+
+          // ── Order summary ──────────────────────────────────────────────
+          _SummaryCard(subtotal: subtotal, deliveryFee: deliveryFee, discount: discount, total: total, currency: currency),
+          const SizedBox(height: 24),
+
+          // ── Place Order button ─────────────────────────────────────────
+          Obx(() => SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton(
+                  onPressed: orderController.isCreatingOrder.value ? null : onPlaceOrder,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: primaryColor.value,
+                    disabledBackgroundColor: primaryColor.value.withOpacity(0.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    elevation: 0,
                   ),
-
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Amount",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "\$ 459.39",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Delivery Fee",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "\$ 10.00",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Discount",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "\$ 46.50",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 24),
-                      DottedLine(dashColor: grey2.value),
-
-                      SizedBox(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            "Total Amount",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Text(
-                            "\$ 422.89",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+                  child: orderController.isCreatingOrder.value
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.5, valueColor: AlwaysStoppedAnimation(Colors.white)),
+                        )
+                      : const Text('Place Order',
+                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white)),
                 ),
-                SizedBox(height: 24),
+              )),
 
-                CustomButton(
-                  onTap: () {
-                    appController.payWithCash.value == true
-                        ? Get.to(() => const PaymentConfirmScreen())
-                        : CommonWidgets().paymentSuccessBottomSheet(context);
-                  },
-                  title: "Submit Order",
-                ),
-              ],
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              'By placing order you agree to Terms & Conditions',
+              style: TextStyle(fontSize: 11, fontFamily: 'Nunito Sans', color: grey2.value),
+              textAlign: TextAlign.center,
             ),
+          ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Shared: Summary card ──────────────────────────────────────────────────────
+
+class _SummaryCard extends StatelessWidget {
+  final double subtotal, deliveryFee, discount, total;
+  final String currency;
+
+  const _SummaryCard({required this.subtotal, required this.deliveryFee, required this.discount, required this.total, required this.currency});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: lightGrey.value,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: grey2.value.withOpacity(0.12)),
+      ),
+      child: Column(
+        children: [
+          _SummaryRow('Amount', '$currency ${subtotal.toStringAsFixed(0)}'),
+          const SizedBox(height: 12),
+          _SummaryRow('Delivery Fee', '$currency ${deliveryFee.toStringAsFixed(0)}'),
+          const SizedBox(height: 12),
+          _SummaryRow('Discount (10%)', '- $currency ${discount.toStringAsFixed(0)}', valueColor: primaryColor.value),
+          const SizedBox(height: 12),
+          DottedLine(dashColor: grey2.value.withOpacity(0.4)),
+          const SizedBox(height: 12),
+          _SummaryRow('Total', '$currency ${total.toStringAsFixed(0)}', bold: true),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final String label, value;
+  final bool bold;
+  final Color? valueColor;
+
+  const _SummaryRow(this.label, this.value, {this.bold = false, this.valueColor});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(label, style: TextStyle(fontSize: 14, fontFamily: 'Nunito Sans', color: grey3.value)),
+        Text(value,
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+              fontFamily: 'Nunito Sans',
+              color: valueColor ?? darkGrey.value,
+            )),
+      ],
+    );
+  }
+}
+
+// ── Shared: Review info card ──────────────────────────────────────────────────
+
+class _ReviewCard extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final List<Widget> children;
+
+  const _ReviewCard({required this.title, required this.icon, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: lightGrey.value,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: grey2.value.withOpacity(0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Icon(icon, color: primaryColor.value, size: 16),
+            const SizedBox(width: 6),
+            Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+          ]),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+class _ReviewRow extends StatelessWidget {
+  final String label, value;
+
+  const _ReviewRow(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(label, style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value)),
+          ),
+          Expanded(
+            child: Text(value,
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'Nunito Sans', color: darkGrey.value)),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget paymentWithCard() {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-        child: Column(
-          children: [
-            SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                Text(
-                  "Add your card details",
-                  textAlign: TextAlign.start,
+// ── Shared: styled text field ─────────────────────────────────────────────────
 
-                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
-            Container(
-              height: 210,
-              width: MediaQuery.of(context).size.width,
-              clipBehavior: Clip.hardEdge,
-              padding: EdgeInsets.zero,
-              decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), color: lightGrey.value),
-              child: Stack(
-                children: [
-                  Container(
-                    height: 210,
-                    width: MediaQuery.of(context).size.width,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [Container(width: 135, child: Image.asset("assets/images/paymentcardbg.png"))],
-                    ),
-                  ),
-                  Positioned(
-                    child: Container(
-                      height: 210,
-                      width: MediaQuery.of(context).size.width,
-                      padding: EdgeInsets.all(24),
+class _Field extends StatelessWidget {
+  final TextEditingController ctrl;
+  final String hint;
+  final IconData icon;
+  final TextInputType? keyboardType;
+  final String? Function(String?)? validator;
 
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(children: [Container(width: 38.77, height: 24, child: Image.asset("assets/images/masterCard.png"))]),
-                          Column(
-                            children: [
-                              Row(
-                                children: [
-                                  Text(
-                                    "Card number",
-                                    textAlign: TextAlign.start,
+  const _Field({required this.ctrl, required this.hint, required this.icon, this.keyboardType, this.validator});
 
-                                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Text(
-                                    "1234 **** **** 0000",
-                                    textAlign: TextAlign.start,
-
-                                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "JAMES ALBERT",
-                                textAlign: TextAlign.start,
-
-                                style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                              ),
-                              Text(
-                                "15/6",
-                                textAlign: TextAlign.start,
-
-                                style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: 24),
-
-            InputFields(
-              textController: TextEditingController(),
-              headerText: "",
-              hintText: "Card number",
-              hasHeader: false,
-              onChange: (val) {
-                // if (nameError.value != '') {
-                //   nameError.value = '';
-                // }
-              },
-            ),
-            SizedBox(height: 24),
-
-            InputFields(
-              textController: TextEditingController(),
-              headerText: "",
-              hintText: "Name on card",
-              hasHeader: false,
-              onChange: (val) {
-                // if (nameError.value != '') {
-                //   nameError.value = '';
-                // }
-              },
-            ),
-            SizedBox(height: 24),
-
-            Row(
-              children: [
-                Expanded(
-                  child: InputFields(
-                    textController: TextEditingController(),
-                    headerText: "",
-                    hintText: "Expiry date",
-                    hasHeader: false,
-                    onChange: (val) {
-                      // if (nameError.value != '') {
-                      //   nameError.value = '';
-                      // }
-                    },
-                  ),
-                ),
-                SizedBox(width: 24),
-
-                Expanded(
-                  child: InputFields(
-                    textController: TextEditingController(),
-                    headerText: "",
-                    hintText: "CVV",
-                    hasHeader: false,
-                    onChange: (val) {
-                      // if (nameError.value != '') {
-                      //   nameError.value = '';
-                      // }
-                    },
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Checkbox(
-                  splashRadius: 10,
-
-                  activeColor: primaryColor.value,
-                  value: confirmShippingAddessCheck,
-                  onChanged: (value) {
-                    confirmShippingAddessCheck = value!;
-                    setState(() {});
-                  },
-                ),
-                Expanded(
-                  child: Text(
-                    "My billing address is the same as my shipping address.",
-                    textAlign: TextAlign.start,
-
-                    style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 50),
-            CustomButton(
-              onTap: () {
-                appController.isPayWithCard.value = false;
-                appController.selectedIndexTabs.value = 2;
-                appController.review.value = true;
-              },
-              title: "Confirm & Continue",
-            ),
-            SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget qrWidget() {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-        child: Column(
-          children: [
-            SizedBox(height: 54),
-            Stack(
-              children: [
-                Container(
-                  height: 242,
-                  width: 242,
-                  decoration: BoxDecoration(color: lightGrey.value),
-
-                  child: Image.asset("assets/images/qr.png"),
-                ),
-                Positioned(
-                  child: Container(
-                    height: 242,
-                    width: 242,
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                          children: [
-                            Container(
-                              height: 36,
-                              width: 36,
-                              decoration: BoxDecoration(color: lightGrey.value),
-
-                              child: Image.asset("assets/images/leftTop.png"),
-                            ),
-                            Container(
-                              height: 36,
-                              width: 36,
-                              decoration: BoxDecoration(color: lightGrey.value),
-
-                              child: Image.asset("assets/images/rightTop.png"),
-                            ),
-                          ],
-                        ),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-
-                          children: [
-                            Container(
-                              height: 36,
-                              width: 36,
-                              decoration: BoxDecoration(color: lightGrey.value),
-
-                              child: Image.asset("assets/images/bleft.png"),
-                            ),
-                            Container(
-                              height: 36,
-                              width: 36,
-                              decoration: BoxDecoration(color: lightGrey.value),
-
-                              child: Image.asset("assets/images/bright.png"),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                InkWell(
-                  onTap: () {
-                    appController.selectedIndexTabs.value = 2;
-                    appController.scanPay.value = false;
-                  },
-                  child: Text(
-                    "Scan & Pay",
-                    textAlign: TextAlign.start,
-
-                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 64),
-            Container(
-              width: MediaQuery.of(context).size.width,
-              padding: EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(width: 1, color: lightGrey.value),
-              ),
-
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Order summary",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Amount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 459.39",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Delivery Fee",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 10.00",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Discount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 46.50",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  DottedLine(dashColor: grey2.value),
-
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Total Amount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 422.89",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: 24),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget paymentwithCryptoList() {
-    return Container(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Text(
-                  "Choose a payment method",
-                  textAlign: TextAlign.start,
-
-                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
-
-            Expanded(
-              child: ListView.builder(
-                itemCount: coinList.length,
-                itemBuilder: (BuildContext context, int index) {
-                  return InkWell(
-                    onTap: () {
-                      appController.scanPay.value = true;
-                      appController.cryptolist.value = false;
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Container(
-                        height: 72,
-                        width: MediaQuery.of(context).size.width,
-                        padding: EdgeInsets.only(left: 13, right: 24, bottom: 8, top: 8),
-
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(width: 1, color: lightGrey.value),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              height: 56,
-                              width: 56,
-                              // padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                              child: Image.asset("${coinList[index]['image']}"),
-                            ),
-                            SizedBox(width: 16),
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "${coinList[index]['title']}",
-                                        textAlign: TextAlign.start,
-
-                                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                                      ),
-                                      SizedBox(height: 8),
-                                      Text(
-                                        "${coinList[index]['subTitle']}",
-                                        textAlign: TextAlign.start,
-
-                                        style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                                      ),
-                                    ],
-                                  ),
-                                  Icon(Icons.arrow_forward_ios, color: grey3.value),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget payment() {
-    return Container(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Text(
-                  "Choose a payment method",
-                  textAlign: TextAlign.start,
-
-                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    "You will not be charged until you review this order on the next page.",
-                    textAlign: TextAlign.start,
-
-                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 14),
-
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.zero,
-
-                itemCount: paymentMethod.length,
-                itemBuilder: (BuildContext context, int index) {
-                  return InkWell(
-                    onTap: () {
-                      if (index == 5) {
-                        appController.cryptolist.value = true;
-                        appController.paymentmethod.value = false;
-                      } else if (index == 0) {
-                        appController.review.value = true;
-                        appController.paymentmethod.value = false;
-                        appController.selectedIndexTabs.value = 2;
-                        appController.payWithCash.value = true;
-                      } else {
-                        appController.paymentmethod.value = false;
-                        appController.isPayWithCard.value = true;
-                      }
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
-                      child: Container(
-                        height: 96,
-                        width: MediaQuery.of(context).size.width,
-                        padding: EdgeInsets.only(left: 13, right: 24, bottom: 8, top: 8),
-
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(width: 1, color: lightGrey.value),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              height: 70,
-                              width: 90,
-                              padding: EdgeInsets.all(12),
-                              decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(8)),
-                              child: Image.asset("${paymentMethod[index]['image']}"),
-                            ),
-                            SizedBox(width: 16),
-                            Expanded(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        "${paymentMethod[index]['title']}",
-                                        textAlign: TextAlign.start,
-
-                                        style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                                      ),
-                                      SizedBox(height: 8),
-                                      Text(
-                                        "${paymentMethod[index]['subTitle']}",
-                                        textAlign: TextAlign.start,
-
-                                        style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                                      ),
-                                    ],
-                                  ),
-                                  Icon(Icons.arrow_forward_ios, color: grey3.value),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget shipping() {
-    return SingleChildScrollView(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18.0),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    "Enter your detail & shipping address",
-                    textAlign: TextAlign.start,
-                    style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
-            InputFields(
-              textController: _nameC,
-              headerText: "",
-              hintText: "Full name",
-              hasHeader: false,
-              onChange: (val) {
-                // if (nameError.value != '') {
-                //   nameError.value = '';
-                // }
-              },
-            ),
-            SizedBox(height: 24),
-            // Row(
-            //   children: [
-            //     _isVisible==true?
-            //     FadeTransition(
-            //       opacity: _animation,
-            //       child:  CommonWidgets.showErrorMessage(nameError.value),
-            //     ):SizedBox(height: 24,),
-            //   ],
-            // ),
-            InputFields(
-              textController: _nameC,
-              headerText: "",
-              hintText: "Phone No",
-              hasHeader: false,
-              onChange: (val) {
-                // if (nameError.value != '') {
-                //   nameError.value = '';
-                // }
-              },
-            ),
-            SizedBox(height: 24),
-
-            // Row(
-            //   children: [
-            //     _isVisible==true?
-            //     FadeTransition(
-            //       opacity: _animation,
-            //       child:  CommonWidgets.showErrorMessage(nameError.value),
-            //     ):SizedBox(height: 24,),
-            //   ],
-            // ),
-            InputFields(
-              textController: _emailC,
-              headerText: "",
-              hintText: "Email",
-              hasHeader: false,
-              onChange: (val) {
-                // if (emailErr.value != '') {
-                //   emailErr.value = '';
-                // }
-              },
-            ),
-            SizedBox(height: 24),
-            // Row(
-            //   children: [
-            //     _isVisible==true?
-            //     FadeTransition(
-            //       opacity: _animation,
-            //       child:  CommonWidgets.showErrorMessage(emailErr.value),
-            //     ):SizedBox(height: 24,),
-            //   ],
-            // ),
-            InputFields(
-              inputType: TextInputType.streetAddress,
-              textController: _nameC,
-              headerText: "",
-              hintText: "Street Address",
-              hasHeader: false,
-              onChange: (val) {
-                if (nameError.value != '') {
-                  nameError.value = '';
-                }
-              },
-            ),
-            SizedBox(height: 24),
-
-            Row(
-              children: [
-                Expanded(
-                  child: InputFields(
-                    inputType: TextInputType.streetAddress,
-                    textController: _nameC,
-                    headerText: "",
-                    hintText: "City",
-                    hasHeader: false,
-                    onChange: (val) {
-                      if (nameError.value != '') {
-                        nameError.value = '';
-                      }
-                    },
-                  ),
-                ),
-                SizedBox(width: 16),
-                Expanded(
-                  child: InputFields(
-                    inputType: TextInputType.streetAddress,
-                    textController: _nameC,
-                    headerText: "",
-                    hintText: "Zip Codes",
-                    hasHeader: false,
-                    onChange: (val) {
-                      if (nameError.value != '') {
-                        nameError.value = '';
-                      }
-                    },
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
-
-            InkWell(
-              onTap: () {
-                showCountryPicker(
-                  context: context,
-                  //Optional.  Can be used to exclude(remove) one ore more country from the countries list (optional).
-                  exclude: <String>['KN', 'MF'],
-                  favorite: <String>['SE'],
-                  //Optional. Shows phone code before the country name.
-                  showPhoneCode: false,
-
-                  onSelect: (Country country) {
-                    appController.countryName.value = country.displayName;
-                    appController.countryemojy.value = country.flagEmoji;
-                    print('Select country: ${country.displayName}');
-                    print('Select country: ${country.flagEmoji}');
-                  },
-                  // Optional. Sets the theme for the country list picker.
-                  countryListTheme: CountryListThemeData(
-                    backgroundColor: Colors.white,
-                    bottomSheetHeight: MediaQuery.of(context).size.height * 0.7,
-                    // Optional. Sets the border radius for the bottomsheet.
-                    borderRadius: BorderRadius.only(topLeft: Radius.circular(20.0), topRight: Radius.circular(20.0)),
-                    // Optional. Styles the search field.
-                    inputDecoration: InputDecoration(
-                      contentPadding: EdgeInsets.symmetric(vertical: 0),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: hintColor.value, width: 1),
-                      ),
-                      disabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: hintColor.value, width: 1),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(color: hintColor.value, width: 1),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(color: primaryColor.value, width: 1),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      labelText: 'Search',
-                      hintText: 'Start typing to search',
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                    // Optional. Styles the text in the search field
-                    searchTextStyle: TextStyle(color: background.value, fontSize: 18),
-                  ),
-                );
-              },
-              child: Container(
-                height: 50,
-                width: MediaQuery.of(context).size.width,
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                decoration: BoxDecoration(
-                  color: background.value,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(width: 1, color: hintColor.value),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(children: [Text("${appController.countryemojy.value}"), SizedBox(width: 10), Text("${appController.countryName.value}")]),
-                    Icon(Icons.keyboard_arrow_down_rounded, color: darkGrey.value),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(height: 24),
-            Container(
-              height: 104,
-              width: MediaQuery.of(context).size.width,
-              padding: EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(width: 1, color: lightGrey.value),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    height: 72,
-                    width: 72,
-                    decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: Color(0xffD9D9D9)),
-                    child: Image.asset("assets/images/cart11.png", fit: BoxFit.fill),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: Container(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "Order ID: 56281",
-                            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "Lather Strips Watch",
-                                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                              ),
-                              Text(
-                                "\$ 300.50",
-                                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                "1 Item",
-                                style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                              ),
-                              Text(
-                                "Free Delivery",
-                                style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: 24),
-            Row(
-              children: [
-                Text(
-                  "Shipping",
-                  style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                ),
-              ],
-            ),
-            SizedBox(height: 16),
-            InkWell(
-              onTap: () {
-                standardShipping = true;
-                expressShipping = false;
-                print(standardShipping);
-                print(expressShipping);
-                setState(() {});
-              },
-              child: Container(
-                height: 104,
-                width: MediaQuery.of(context).size.width,
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(width: 1, color: standardShipping == true ? primaryColor.value : lightGrey.value),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      height: 31,
-                      width: 31,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
-                      child: standardShipping == true ? Image.asset("assets/images/wer.png", fit: BoxFit.fill) : Image.asset("assets/images/Group 38.png", fit: BoxFit.fill),
-                    ),
-                    SizedBox(width: 24),
-                    Expanded(
-                      child: Container(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Delivery Time: 4 - 5 days",
-                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  "Standard Shipping",
-                                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  "Free",
-                                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(height: 16),
-            InkWell(
-              onTap: () {
-                standardShipping = false;
-                expressShipping = true;
-                print(standardShipping);
-                print(expressShipping);
-                setState(() {});
-              },
-              child: Container(
-                height: 104,
-                width: MediaQuery.of(context).size.width,
-                padding: EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(width: 1, color: expressShipping == true ? primaryColor.value : lightGrey.value),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      height: 31,
-                      width: 31,
-                      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8)),
-                      child: expressShipping == true ? Image.asset("assets/images/wer.png", fit: BoxFit.fill) : Image.asset("assets/images/Group 38.png", fit: BoxFit.fill),
-                    ),
-                    SizedBox(width: 24),
-                    Expanded(
-                      child: Container(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              "Delivery Time: 1 - 3 days",
-                              style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  "Express Shipping",
-                                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
-                                ),
-                              ],
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  "\$ 10.00",
-                                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SizedBox(height: 24),
-            Row(
-              children: [
-                Text(
-                  "Have a coupon code? Enter here.",
-                  textAlign: TextAlign.start,
-
-                  style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                ),
-              ],
-            ),
-            SizedBox(height: 8),
-            SearchBarField(
-              hintText: "Coupon Code",
-
-              suffixIcon: Padding(
-                padding: const EdgeInsets.only(right: 18.0),
-                child: Container(height: 30, width: 80, child: Image.asset("assets/images/Frame 193.png")),
-              ),
-              headerText: '',
-              hasHeader: false,
-              onChange: () {},
-            ),
-            SizedBox(height: 24),
-
-            Container(
-              width: MediaQuery.of(context).size.width,
-              padding: EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(width: 1, color: lightGrey.value),
-              ),
-
-              child: Column(
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Amount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 459.39",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Delivery Fee",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 10.00",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Discount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 46.50",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: 24),
-                  DottedLine(dashColor: grey2.value),
-
-                  SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        "Total Amount",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey3.value),
-                      ),
-                      Text(
-                        "\$ 422.89",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(height: 24),
-            InkWell(
-              onTap: () {
-                appController.selectedIndexTabs.value = 1;
-              },
-              child: Container(
-                height: 56,
-                width: MediaQuery.of(context).size.width,
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: primaryColor.value),
-                child: Center(
-                  child: Text(
-                    "Place Order",
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: lightGrey.value),
-                  ),
-                ),
-              ),
-            ),
-            SizedBox(height: 24),
-          ],
-        ),
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: ctrl,
+      keyboardType: keyboardType,
+      validator: validator,
+      style: TextStyle(fontSize: 14, fontFamily: 'Nunito Sans', color: darkGrey.value),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: TextStyle(color: grey2.value, fontFamily: 'Nunito Sans', fontSize: 14),
+        prefixIcon: Icon(icon, color: grey2.value, size: 18),
+        filled: true,
+        fillColor: lightGrey.value,
+        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: grey2.value.withOpacity(0.2))),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: grey2.value.withOpacity(0.2))),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: primaryColor.value)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
+        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
       ),
     );
   }

@@ -1,150 +1,303 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloth_shop_flutter/Constants/api_constants.dart';
 import 'package:cloth_shop_flutter/Constants/colors.dart';
+import 'package:cloth_shop_flutter/Controllers/Category/category_controller.dart';
+import 'package:cloth_shop_flutter/Models/Category/category_model.dart';
 import 'package:cloth_shop_flutter/View/Screens/Category/category.dart';
-import 'package:cloth_shop_flutter/View/Widgets/commonWidgets.dart' show CommonWidgets;
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
-import '../../Widgets/inputFields.dart';
-import '../../Widgets/searchBar.dart';
+/// Circle image size in the category grid (fixed width × height).
+const double _kCategoryGridImageSize = 85;
 
-class AllCategories extends StatelessWidget {
-  var backIcon;
-  AllCategories({super.key, this.backIcon});
+String? _resolvedCategoryIconUrl(String? icon) {
+  if (icon == null || icon.trim().isEmpty) return null;
+  final s = icon.trim();
+  if (s.startsWith('http://') || s.startsWith('https://')) return s;
+  final base = ApiConstants.baseUrl.replaceAll(RegExp(r'/$'), '');
+  if (s.startsWith('/')) return '$base$s';
+  return '$base/$s';
+}
 
-  List products = [
-    {"pImage": "assets/images/mobile.svg", "name": "Mobiles"},
-    {"pImage": "assets/images/watches.svg", "name": "Watches"},
-    {"pImage": "assets/images/laptop.svg", "name": "Laptops"},
-    {"pImage": "assets/images/vsSets.svg", "name": "VR Sets"},
-    {"pImage": "assets/images/printers.svg", "name": "Printers"},
-    {"pImage": "assets/images/wirelesss.svg", "name": "Wireless Charger"},
-    {"pImage": "assets/images/speaker.svg", "name": "Speaker"},
-    {"pImage": "assets/images/pc.svg", "name": "PC"},
-    {"pImage": "assets/images/modem.svg", "name": "Modem"},
-    {"pImage": "assets/images/tablets.svg", "name": "Tablets"},
-    {"pImage": "assets/images/iPad.svg", "name": "iPad"},
-    {"pImage": "assets/images/healthwatch.svg", "name": "Health Watch"},
-    {"pImage": "assets/images/tablets.svg", "name": "Tablets"},
-    {"pImage": "assets/images/iPad.svg", "name": "iPad"},
-    {"pImage": "assets/images/healthwatch.svg", "name": "Health Watch"},
-  ];
-  List filters = [
-    {"name": "All Results", "isCheck": true},
-    {"name": "Consumer Electronics", "isCheck": true},
-    {"name": "Earphone & Headphone", "isCheck": false},
-    {"name": "Bluetooth", "isCheck": false},
-    {"name": "Smart Watches", "isCheck": false},
-    {"name": "Luxury Watches", "isCheck": false},
-    {"name": "Samsung", "isCheck": true},
-    {"name": "Laptops", "isCheck": false},
-    {"name": "Men Shoe", "isCheck": false},
-    {"name": "Women Jewellery", "isCheck": false},
-  ];
+bool _isCategoryIconImage(String? icon) {
+  if (icon == null || icon.trim().isEmpty) return false;
+  final s = icon.trim();
+  if (s.startsWith('http://') || s.startsWith('https://')) return true;
+  if (s.startsWith('/') || s.toLowerCase().startsWith('uploads/')) return true;
+  return RegExp(r'\.(png|jpe?g|gif|webp|svg)(\?.*)?$', caseSensitive: false).hasMatch(s);
+}
+
+class AllCategories extends StatefulWidget {
+  final bool backIcon;
+  const AllCategories({super.key, this.backIcon = false});
+
+  @override
+  State<AllCategories> createState() => _AllCategoriesState();
+}
+
+class _AllCategoriesState extends State<AllCategories> {
+  late final CategoryController _ctrl;
+  String _search = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = Get.isRegistered<CategoryController>()
+        ? Get.find<CategoryController>()
+        : Get.put(CategoryController());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _ctrl.fetchShopCategories();
+    });
+  }
+
+  List<CategoryModel> get _filtered {
+    final list = _ctrl.shopCategories;
+    if (_search.trim().isEmpty) return list;
+    final q = _search.trim().toLowerCase();
+    return list.where((c) => c.name.toLowerCase().contains(q)).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: NotificationListener<OverscrollIndicatorNotification>(
-        onNotification: (OverscrollIndicatorNotification? overscroll) {
-          overscroll!.disallowIndicator();
-          return true;
-        },
-        child: SafeArea(
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            child: Column(
-              children: [
-                SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    backIcon == true
-                        ? InkWell(
-                            onTap: () {
-                              Get.back();
-                            },
-                            child: Container(
-                              height: 40,
-                              width: 40,
-                              decoration: BoxDecoration(color: lightGrey.value, shape: BoxShape.circle),
-                              child: Icon(Icons.arrow_back, color: grey3.value),
+      backgroundColor: background.value,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const SizedBox(height: 24),
+
+            // ── App bar ─────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Row(
+                children: [
+                  widget.backIcon
+                      ? InkWell(
+                          onTap: Get.back,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            height: 40,
+                            width: 40,
+                            decoration: BoxDecoration(
+                              color: lightGrey.value,
+                              shape: BoxShape.circle,
                             ),
-                          )
-                        : SizedBox(width: 50),
-                    Text(
-                      "Categories",
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-                    ),
-                    SizedBox(width: 40),
-                  ],
-                ),
-                SizedBox(height: 24),
-                SearchBarField(
-                  hintText: "Search",
-                  prefixIcon: Padding(padding: const EdgeInsets.all(15.0), child: SvgPicture.asset("assets/images/search.svg", height: 14, width: 14)),
-                  suffixIcon: InkWell(
-                    onTap: () {
-                      CommonWidgets().bottomSheetSelectCategories(context);
-                    },
-                    child: Padding(padding: const EdgeInsets.only(top: 14, bottom: 14), child: SvgPicture.asset("assets/images/filter.svg", height: 13.09, width: 16)),
-                  ),
-                  headerText: '',
-                  hasHeader: false,
-                  onChange: () {},
-                ),
-                SizedBox(height: 24),
-                Expanded(
-                  child: Container(
-                    child: GridView.builder(
-                      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                        maxCrossAxisExtent: 100,
-                        mainAxisExtent: 130,
-                        // childAspectRatio: 2 / 4,
-                        crossAxisSpacing: 19,
-                        mainAxisSpacing: 18,
-                      ),
-                      itemCount: products.length,
-                      itemBuilder: (BuildContext ctx, index) {
-                        return InkWell(
-                          onTap: () {
-                            Get.to(() => Category(), transition: Transition.rightToLeftWithFade);
-                          },
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Container(
-                                height: 102,
-                                width: 102,
-                                padding: EdgeInsets.all(18),
-                                decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
-                                child: SvgPicture.asset("${products[index]['pImage']}", height: 26.82, width: 43.54),
-                              ),
-                              SizedBox(height: 7),
-                              Text(
-                                "${products[index]['name']}",
-                                textAlign: TextAlign.center,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: darkGrey.value),
-                              ),
-                            ],
+                            child: Icon(Icons.arrow_back, color: grey3.value),
                           ),
-                        );
-                      },
+                        )
+                      : const SizedBox(width: 40),
+                  const Spacer(),
+                  Text(
+                    'Categories',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontFamily: 'Nunito Sans',
+                      fontWeight: FontWeight.w600,
+                      color: darkGrey.value,
                     ),
                   ),
-                ),
-              ],
+                  const Spacer(),
+                  const SizedBox(width: 40),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: 16),
+
+            // ── Search bar ──────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: lightGrey.value,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: TextField(
+                  onChanged: (v) => setState(() => _search = v),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontFamily: 'Nunito Sans',
+                    fontWeight: FontWeight.w500,
+                    color: darkGrey.value,
+                  ),
+                  decoration: InputDecoration(
+                    border: InputBorder.none,
+                    hintText: 'Search categories…',
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      fontFamily: 'Nunito Sans',
+                      color: grey2.value,
+                    ),
+                    prefixIcon: Icon(Icons.search_rounded, color: grey2.value, size: 20),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // ── Grid ────────────────────────────────────────────────────
+            Expanded(
+              child: Obx(() {
+                final loading = _ctrl.isLoading.value;
+
+                if (loading && _ctrl.shopCategories.isEmpty) {
+                  return _buildSkeleton();
+                }
+
+                final categories = _filtered;
+
+                if (categories.isEmpty) {
+                  return _buildEmpty();
+                }
+
+                return RefreshIndicator(
+                  color: primaryColor.value,
+                  onRefresh: _ctrl.fetchShopCategories,
+                  child: GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      mainAxisExtent: 132,
+                      crossAxisSpacing: 16,
+                      mainAxisSpacing: 16,
+                    ),
+                    itemCount: categories.length,
+                    itemBuilder: (_, i) => _CategoryCard(category: categories[i]),
+                  ),
+                );
+              }),
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSkeleton() {
+    return Skeletonizer(
+      enabled: true,
+      child: GridView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisExtent: 132,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: 16,
+        ),
+        itemCount: 6,
+        itemBuilder: (_, __) => Column(
+          children: [
+            Container(
+              height: _kCategoryGridImageSize,
+              width: _kCategoryGridImageSize,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
+            ),
+            const SizedBox(height: 8),
+            Container(height: 12, width: 70, color: lightGrey.value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.category_outlined, size: 72, color: grey2.value.withOpacity(0.4)),
+          const SizedBox(height: 16),
+          Text(
+            _search.trim().isEmpty ? 'No categories yet' : 'No results for "$_search"',
+            style: TextStyle(
+              fontSize: 16,
+              fontFamily: 'Nunito Sans',
+              fontWeight: FontWeight.w600,
+              color: darkGrey.value,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Category card ─────────────────────────────────────────────────────────────
+
+class _CategoryCard extends StatelessWidget {
+  final CategoryModel category;
+  const _CategoryCard({required this.category});
+
+  bool get _isEmoji {
+    final s = category.icon ?? '';
+    return s.isNotEmpty && !_isCategoryIconImage(category.icon);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: () =>
+          Get.to(() => Category(category: category), transition: Transition.rightToLeftWithFade),
+      borderRadius: BorderRadius.circular(12),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: _kCategoryGridImageSize,
+            height: _kCategoryGridImageSize,
+            child: DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: lightGrey.value),
+              child: _buildIcon(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            category.name,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontFamily: 'Nunito Sans',
+              fontWeight: FontWeight.w500,
+              color: darkGrey.value,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildIcon() {
+    if (_isCategoryIconImage(category.icon)) {
+      final url = _resolvedCategoryIconUrl(category.icon);
+      if (url == null) return _defaultIcon();
+      return ClipOval(
+        child: SizedBox(
+          width: _kCategoryGridImageSize,
+          height: _kCategoryGridImageSize,
+          child: CachedNetworkImage(
+            imageUrl: url,
+            fit: BoxFit.cover,
+            width: _kCategoryGridImageSize,
+            height: _kCategoryGridImageSize,
+            placeholder: (_, __) => Container(color: lightGrey.value),
+            errorWidget: (_, __, ___) => _defaultIcon(),
+          ),
+        ),
+      );
+    }
+    if (_isEmoji) {
+      return Center(child: Text(category.icon!, style: const TextStyle(fontSize: 34)));
+    }
+    return _defaultIcon();
+  }
+
+  Widget _defaultIcon() {
+    return Center(
+      child: Icon(Icons.storefront_rounded, size: 36, color: primaryColor.value.withOpacity(0.6)),
     );
   }
 }

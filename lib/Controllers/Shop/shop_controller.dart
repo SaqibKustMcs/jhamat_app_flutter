@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import '../../Models/Shop/shop_model.dart';
 import '../../Models/Shop/village_model.dart';
 import '../../Models/Category/category_model.dart';
@@ -41,6 +42,8 @@ class ShopController extends GetxController {
   final RxList<CategoryModel> filteredShopCategories = <CategoryModel>[].obs;
   final RxList<ShopModel> myShops = <ShopModel>[].obs;
   final RxList<ShopModel> allShops = <ShopModel>[].obs;
+  final RxList<ShopModel> followedShops = <ShopModel>[].obs;
+  final RxBool isLoadingFollowedShops = false.obs;
   final RxList<ProductModel> shopProducts = <ProductModel>[].obs;
   final RxList<ProductModel> featuredProducts = <ProductModel>[].obs;
 
@@ -152,7 +155,7 @@ class ShopController extends GetxController {
     print('📍 Village selected: ${village.toString()}');
     selectedVillage.value = village;
     villageError.value = '';
-    Get.back(); // Close bottom sheet
+    Get.key.currentState?.maybePop(); // Close bottom sheet
   }
 
   /// Select category
@@ -160,7 +163,7 @@ class ShopController extends GetxController {
     print('📁 Category selected: id=${category.id}, name=${category.name}');
     selectedCategory.value = category;
     categoryError.value = '';
-    Get.back(); // Close bottom sheet
+    Get.key.currentState?.maybePop(); // Close bottom sheet
   }
 
   /// Set profile image (called from ImagePickerActionSheet)
@@ -262,7 +265,7 @@ class ShopController extends GetxController {
 
       if (result == "OK") {
         // Show success message
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Shop created successfully!',
           snackPosition: SnackPosition.BOTTOM,
@@ -280,11 +283,11 @@ class ShopController extends GetxController {
 
         // Navigate back
         await Future.delayed(const Duration(milliseconds: 500));
-        Get.back();
+        Get.key.currentState?.maybePop();
       }
     } catch (e) {
       print('Error creating shop: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to create shop. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -341,7 +344,7 @@ class ShopController extends GetxController {
     }
   }
 
-  /// Fetch all active shops
+  /// Fetch all active shops, then sync isFollowing flags
   Future<void> fetchAllShops() async {
     try {
       isLoading.value = true;
@@ -352,6 +355,8 @@ class ShopController extends GetxController {
         print('ℹ️ No shops available');
       } else {
         print('✅ Fetched ${shops.length} shops');
+        // Sync follow status in the background so the heart state is correct
+        fetchFollowedShops();
       }
     } catch (e) {
       print('⚠️ Error fetching all shops: $e');
@@ -404,7 +409,7 @@ class ShopController extends GetxController {
 
       if (result == "OK") {
         // Show success message
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Shop updated successfully!',
           snackPosition: SnackPosition.BOTTOM,
@@ -419,11 +424,11 @@ class ShopController extends GetxController {
 
         // Navigate back
         await Future.delayed(const Duration(milliseconds: 500));
-        Get.back();
+        Get.key.currentState?.maybePop();
       }
     } catch (e) {
       print('Error updating shop: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to update shop. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -436,34 +441,48 @@ class ShopController extends GetxController {
     }
   }
 
-  /// Fetch products for a specific shop
+  // ── Pagination state for shop products ──────────────────────────────────────
+  static const int _shopProductsPageSize = 20;
+  final RxBool isLoadingMoreShopProducts = false.obs;
+  final RxBool hasMoreShopProducts = true.obs;
+  int _shopProductsOffset = 0;
+  int _shopProductsTotal = 0;
+  String _lastShopId = '';
+
+  /// Fetch products for a specific shop (first page)
   Future<void> fetchShopProducts(String shopId) async {
     try {
       isLoadingProducts.value = true;
-      print('📦 Fetching products for shop: $shopId');
+      _lastShopId = shopId;
+      _shopProductsOffset = 0;
+      hasMoreShopProducts.value = true;
 
-      final products = await _productApiService.getShopProducts(shopId);
-
-      if (products.isNotEmpty) {
-        shopProducts.value = products;
-        print('✅ Loaded ${products.length} products');
-      } else {
-        shopProducts.value = [];
-        print('ℹ️ No products found for this shop');
-      }
+      final result = await _productApiService.getShopProducts(shopId, limit: _shopProductsPageSize, offset: 0);
+      shopProducts.value = result.products;
+      _shopProductsTotal = result.total;
+      _shopProductsOffset = result.products.length;
+      hasMoreShopProducts.value = _shopProductsOffset < _shopProductsTotal;
     } catch (e) {
       print('Error fetching shop products: $e');
       shopProducts.value = [];
-      Get.snackbar(
-        'Error',
-        'Failed to load products',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: Colors.red.shade400,
-        colorText: Colors.white,
-        margin: const EdgeInsets.all(10),
-      );
     } finally {
       isLoadingProducts.value = false;
+    }
+  }
+
+  /// Load next page of shop products
+  Future<void> loadMoreShopProducts() async {
+    if (isLoadingMoreShopProducts.value || !hasMoreShopProducts.value || _lastShopId.isEmpty) return;
+    try {
+      isLoadingMoreShopProducts.value = true;
+      final result = await _productApiService.getShopProducts(_lastShopId, limit: _shopProductsPageSize, offset: _shopProductsOffset);
+      shopProducts.addAll(result.products);
+      _shopProductsOffset += result.products.length;
+      hasMoreShopProducts.value = _shopProductsOffset < _shopProductsTotal;
+    } catch (e) {
+      print('Error loading more shop products: $e');
+    } finally {
+      isLoadingMoreShopProducts.value = false;
     }
   }
 
@@ -518,9 +537,19 @@ class ShopController extends GetxController {
             print('✅ Updated shop in myShops list at index $myShopIndex');
           }
 
+          // Sync followedShops list
+          if (isFollowing) {
+            if (!followedShops.any((s) => s.id == shopId)) {
+              followedShops.add(updatedShop);
+            }
+          } else {
+            followedShops.removeWhere((s) => s.id == shopId);
+          }
+
           // Force update by reassigning the list (triggers Obx)
           allShops.refresh();
           myShops.refresh();
+          followedShops.refresh();
 
           print('✅ Shop follow toggled: isFollowing=$isFollowing');
           return true;
@@ -530,7 +559,7 @@ class ShopController extends GetxController {
       return false;
     } catch (e) {
       print('❌ Error toggling follow shop: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to follow/unfollow shop. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -572,6 +601,39 @@ class ShopController extends GetxController {
     }
   }
 
+  /// Fetch all shops the current user is following
+  Future<void> fetchFollowedShops() async {
+    try {
+      isLoadingFollowedShops.value = true;
+      print('🔔 Fetching followed shops...');
+
+      final shops = await _shopApiService.getFollowedShops();
+      followedShops.value = shops;
+
+      // Sync isFollowing flag on every entry in allShops
+      final followedIds = shops.map((s) => s.id).toSet();
+      for (int i = 0; i < allShops.length; i++) {
+        final shop = allShops[i];
+        final shouldFollow = followedIds.contains(shop.id);
+        if (shop.isFollowing != shouldFollow) {
+          shop.isFollowing = shouldFollow;
+        }
+      }
+      allShops.refresh();
+
+      print('✅ Followed shops: ${shops.length}');
+    } catch (e) {
+      print('❌ Error fetching followed shops: $e');
+    } finally {
+      isLoadingFollowedShops.value = false;
+    }
+  }
+
+  /// Check if a shop is followed by the current user
+  bool isShopFollowed(String shopId) {
+    return followedShops.any((s) => s.id == shopId);
+  }
+
   /// Get shop followers (shop owner only)
   final RxList<Map<String, dynamic>> shopFollowers = <Map<String, dynamic>>[].obs;
   final RxBool isLoadingFollowers = false.obs;
@@ -594,7 +656,7 @@ class ShopController extends GetxController {
     } catch (e) {
       print('❌ Error fetching shop followers: $e');
       shopFollowers.value = [];
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to load followers. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
@@ -619,7 +681,7 @@ class ShopController extends GetxController {
         // Remove from local list
         shopProducts.removeWhere((product) => product.id == productId);
 
-        Get.snackbar(
+        controllerToast(
           'Success',
           'Product deleted successfully',
           snackPosition: SnackPosition.BOTTOM,
@@ -628,7 +690,7 @@ class ShopController extends GetxController {
           margin: const EdgeInsets.all(10),
         );
       } else {
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to delete product',
           snackPosition: SnackPosition.BOTTOM,
@@ -639,7 +701,7 @@ class ShopController extends GetxController {
       }
     } catch (e) {
       print('Error deleting product: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'Failed to delete product',
         snackPosition: SnackPosition.BOTTOM,
@@ -707,7 +769,7 @@ class ShopController extends GetxController {
 
       if (imageUrls.isEmpty) {
         print('❌ No images were uploaded successfully');
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to upload product images. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -761,7 +823,7 @@ class ShopController extends GetxController {
         return true;
       } else {
         print('❌ Product creation failed');
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to create product. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -774,7 +836,7 @@ class ShopController extends GetxController {
       }
     } catch (e) {
       print('❌ Create Product Exception: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'An error occurred while creating the product',
         snackPosition: SnackPosition.BOTTOM,
@@ -787,11 +849,12 @@ class ShopController extends GetxController {
     }
   }
 
-  /// Update a product
-  Future<void> updateProduct({
+  /// Update a product — returns true on success, false on failure
+  Future<bool> updateProduct({
     required String productId,
     String? name,
     String? description,
+    List<String>? images,
     double? price,
     double? discountPrice,
     int? stock,
@@ -806,6 +869,7 @@ class ShopController extends GetxController {
         productId: productId,
         name: name,
         description: description,
+        images: images,
         price: price,
         discountPrice: discountPrice,
         stock: stock,
@@ -819,25 +883,16 @@ class ShopController extends GetxController {
         // Update local product in list
         final index = shopProducts.indexWhere((p) => p.id == productId);
         if (index != -1) {
-          // Fetch updated product from backend
           final updatedProduct = await _productApiService.getProductById(productId);
           if (updatedProduct != null) {
             shopProducts[index] = updatedProduct;
           }
         }
 
-        Get.snackbar(
-          'Success',
-          'Product updated successfully!',
-          snackPosition: SnackPosition.BOTTOM,
-          backgroundColor: Colors.green.shade400,
-          colorText: Colors.white,
-          margin: const EdgeInsets.all(10),
-          duration: const Duration(seconds: 2),
-        );
+        return true;
       } else {
         print('❌ Product update failed');
-        Get.snackbar(
+        controllerToast(
           'Error',
           'Failed to update product. Please try again.',
           snackPosition: SnackPosition.BOTTOM,
@@ -845,10 +900,11 @@ class ShopController extends GetxController {
           colorText: Colors.white,
           margin: const EdgeInsets.all(10),
         );
+        return false;
       }
     } catch (e) {
       print('❌ Update Product Exception: $e');
-      Get.snackbar(
+      controllerToast(
         'Error',
         'An error occurred while updating the product',
         snackPosition: SnackPosition.BOTTOM,
@@ -856,31 +912,50 @@ class ShopController extends GetxController {
         colorText: Colors.white,
         margin: const EdgeInsets.all(10),
       );
+      return false;
     } finally {
       isLoading.value = false;
     }
   }
 
-  /// Fetch featured products for home page
-  Future<void> fetchFeaturedProducts({String sortBy = 'createdAt', String sortOrder = 'desc', int limit = 10, int offset = 0}) async {
+  // ── Pagination state for featured products ──────────────────────────────────
+  static const int _featuredPageSize = 10;
+  final RxBool isLoadingMoreFeatured = false.obs;
+  final RxBool hasMoreFeatured = true.obs;
+  int _featuredOffset = 0;
+
+  /// Fetch featured products for home page (first page)
+  Future<void> fetchFeaturedProducts({int limit = _featuredPageSize}) async {
     try {
       isLoadingFeaturedProducts.value = true;
-      print('🌟 Fetching featured products for home page...');
+      _featuredOffset = 0;
+      hasMoreFeatured.value = true;
 
-      final products = await _productApiService.getFeaturedProducts(sortBy: sortBy, sortOrder: sortOrder, limit: limit, offset: offset, isFeatured: true);
-
-      if (products.isNotEmpty) {
-        featuredProducts.value = products;
-        print('✅ Loaded ${products.length} featured products');
-      } else {
-        featuredProducts.value = [];
-        print('ℹ️ No featured products found');
-      }
+      final result = await _productApiService.getFeaturedProducts(limit: limit, offset: 0);
+      featuredProducts.value = result.products;
+      _featuredOffset = result.products.length;
+      hasMoreFeatured.value = _featuredOffset < result.total;
     } catch (e) {
       print('❌ Error fetching featured products: $e');
       featuredProducts.value = [];
     } finally {
       isLoadingFeaturedProducts.value = false;
+    }
+  }
+
+  /// Load next page of featured products
+  Future<void> loadMoreFeaturedProducts() async {
+    if (isLoadingMoreFeatured.value || !hasMoreFeatured.value) return;
+    try {
+      isLoadingMoreFeatured.value = true;
+      final result = await _productApiService.getFeaturedProducts(limit: _featuredPageSize, offset: _featuredOffset);
+      featuredProducts.addAll(result.products);
+      _featuredOffset += result.products.length;
+      hasMoreFeatured.value = _featuredOffset < result.total;
+    } catch (e) {
+      print('❌ Error loading more featured products: $e');
+    } finally {
+      isLoadingMoreFeatured.value = false;
     }
   }
 }

@@ -9,8 +9,6 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../Screens/HomeScreen/homeScreen.dart';
-import '../Screens/MyProfile/myProfile.dart';
-import '../Screens/WishList/wishList.dart';
 import '../Screens/ChatList/chatList.dart';
 import '../Screens/community/community_list_screen.dart';
 
@@ -52,33 +50,39 @@ class _BottomNavBarState extends State<BottomNavBar> {
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
         final now = DateTime.now();
-        if (lastPressed == null || now.difference(lastPressed!) > Duration(seconds: 1)) {
+        if (lastPressed == null || now.difference(lastPressed!) > const Duration(seconds: 1)) {
           lastPressed = now;
-          return false;
+          return;
         }
-        return true;
+        SystemNavigator.pop();
       },
       child: Obx(
         () => Scaffold(
           backgroundColor: background.value,
-          bottomNavigationBar: Container(
-            height: 65,
-            decoration: BoxDecoration(
-              color: background.value,
-              boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.08), blurRadius: 10, offset: Offset(0, -2))],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildTabItem(index: 0, icon: Icons.home_outlined, label: "Home"),
-                _buildTabItem(index: 1, icon: Icons.category_outlined, label: "Categories"),
-                _buildTabItem(index: 2, icon: Icons.chat_bubble_outline, label: "Chat"),
-                _buildTabItem(index: 3, icon: Icons.shopping_bag_outlined, label: "Orders"),
-                _buildTabItem(index: 4, icon: Icons.people_outline, label: "Community"),
-              ],
+          bottomNavigationBar: SafeArea(
+            top: false,
+            minimum: EdgeInsets.zero,
+            child: Container(
+              height: 65,
+              decoration: BoxDecoration(
+                color: background.value,
+                boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.08), blurRadius: 10, offset: const Offset(0, -2))],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _buildTabItem(index: 0, icon: Icons.home_outlined, label: "Home"),
+                  _buildTabItem(index: 1, icon: Icons.category_outlined, label: "Categories"),
+                  _buildTabItem(index: 2, icon: Icons.chat_bubble_outline, label: "Chat"),
+                  _buildTabItem(index: 3, icon: Icons.shopping_bag_outlined, label: "Orders"),
+                  _buildTabItem(index: 4, icon: Icons.people_outline, label: "Community"),
+                ],
+              ),
             ),
           ),
           body: buildPage(appController.selectedBOttomTabIndex.value),
