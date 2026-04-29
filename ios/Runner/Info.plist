@@ -65,5 +65,10 @@
 	<string>Allow microphone access when recording video for posts or chat.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Your location is used to center the map and set your delivery address.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 </dict>
 </plist>

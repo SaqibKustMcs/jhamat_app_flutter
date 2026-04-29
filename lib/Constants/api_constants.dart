@@ -11,6 +11,9 @@ class ApiConstants {
   /// Public — no auth. Mobile app checks this before normal navigation.
   static const String appMaintenance = '/app/maintenance';
 
+  /// Sent with device / FCM payloads so the backend can key `User.fcmTokens` per app.
+  static const String fcmAppId = 'cloth_shop_flutter';
+
   // Auth Endpoints
   static const String signup = '/auth/signup';
   static const String login = '/auth/login';

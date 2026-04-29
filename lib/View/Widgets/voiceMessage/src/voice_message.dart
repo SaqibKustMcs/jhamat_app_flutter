@@ -256,14 +256,25 @@ class _VoiceMessageState extends State<VoiceMessage> with SingleTickerProviderSt
   //     );
 
   void _startPlaying() async {
-    if (widget.audioFile != null) {
-      String path = (await widget.audioFile!).path;
-      debugPrint("> _startPlaying path $path");
-      await _player.play(DeviceFileSource(path));
-    } else if (widget.audioSrc != null) {
-      await _player.play(UrlSource(widget.audioSrc!));
+    try {
+      if (widget.audioFile != null) {
+        final path = (await widget.audioFile!).path;
+        debugPrint("> _startPlaying path $path");
+        await _player.play(DeviceFileSource(path));
+      } else if (widget.audioSrc != null && widget.audioSrc!.isNotEmpty) {
+        if (widget.audioSrc!.startsWith('http')) {
+          await _player.play(UrlSource(widget.audioSrc!));
+        } else {
+          await _player.play(DeviceFileSource(widget.audioSrc!));
+        }
+      } else {
+        debugPrint('> _startPlaying failed: no audio source available');
+        return;
+      }
+      _controller?.forward();
+    } catch (e) {
+      debugPrint('> _startPlaying error: $e');
     }
-    _controller!.forward();
   }
 
   _stopPlaying() async {
@@ -272,11 +283,28 @@ class _VoiceMessageState extends State<VoiceMessage> with SingleTickerProviderSt
   }
 
   void _setDuration() async {
-    if (widget.duration != null) {
-      _audioDuration = widget.duration;
-    } else {
-      _audioDuration = await jsAudio.AudioPlayer().setUrl(widget.audioSrc!);
+    try {
+      if (widget.duration != null) {
+        _audioDuration = widget.duration;
+      } else if (widget.audioFile != null) {
+        final path = (await widget.audioFile!).path;
+        final probePlayer = jsAudio.AudioPlayer();
+        _audioDuration = await probePlayer.setFilePath(path);
+        await probePlayer.dispose();
+      } else if (widget.audioSrc != null && widget.audioSrc!.isNotEmpty) {
+        final probePlayer = jsAudio.AudioPlayer();
+        if (widget.audioSrc!.startsWith('http')) {
+          _audioDuration = await probePlayer.setUrl(widget.audioSrc!);
+        } else {
+          _audioDuration = await probePlayer.setFilePath(widget.audioSrc!);
+        }
+        await probePlayer.dispose();
+      }
+    } catch (e) {
+      debugPrint('> _setDuration error: $e');
     }
+
+    _audioDuration ??= const Duration(seconds: 1);
     duration = _audioDuration!.inMilliseconds;
     maxDurationForSlider = duration + .0;
 

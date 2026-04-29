@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:cloth_shop_flutter/Constants/api_constants.dart';
 import 'package:cloth_shop_flutter/Controllers/Notification/notification_controller.dart';
 import 'package:cloth_shop_flutter/View/Widgets/bottomNavBar.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +11,8 @@ import 'package:phone_form_field/phone_form_field.dart';
 import '../../Services/Api/auth_api_service.dart';
 import '../../Services/biometric_service.dart';
 import '../../Services/device_info_service.dart';
+import '../../Services/fcm_token_service.dart';
+import 'package:permission_handler/permission_handler.dart';
 import '../../Models/Auth/user_model.dart';
 import '../../Models/Shop/village_model.dart';
 import '../../View/Screens/authModule/Verification/verification.dart';
@@ -313,6 +318,68 @@ class AuthController extends GetxController {
     }
   }
 
+  /// Device fields for auth APIs plus optional [fcmToken] when Firebase is available.
+  Future<Map<String, dynamic>?> _deviceInfoWithFcm() async {
+    Map<String, dynamic>? deviceInfo;
+    try {
+      deviceInfo = await _deviceInfoService.getDeviceInfo();
+    } catch (e) {
+      print('Error getting device info: $e');
+    }
+    if (deviceInfo == null) return null;
+
+    deviceInfo['appId'] = ApiConstants.fcmAppId;
+
+    try {
+      if (Platform.isAndroid) {
+        var status = await Permission.notification.status;
+        if (!status.isGranted) {
+          await Permission.notification.request();
+        }
+      }
+
+      String? fcm;
+      for (var i = 0; i < 6; i++) {
+        fcm = await FcmTokenService.instance.getToken();
+        if (fcm != null && fcm.isNotEmpty) break;
+        await Future.delayed(const Duration(milliseconds: 450));
+      }
+      if (fcm != null && fcm.isNotEmpty) {
+        deviceInfo['fcmToken'] = fcm;
+      }
+    } catch (e) {
+      print('Error getting FCM token: $e');
+    }
+    return deviceInfo;
+  }
+
+  /// After JWT is stored, persist FCM on the user (covers late token / cold start).
+  Future<void> _syncFcmTokenAfterAuth() async {
+    try {
+      final deviceId = await _deviceInfoService.getDeviceId();
+      String? fcm;
+      for (var i = 0; i < 8; i++) {
+        if (Platform.isAndroid) {
+          final s = await Permission.notification.status;
+          if (!s.isGranted) {
+            await Permission.notification.request();
+          }
+        }
+        fcm = await FcmTokenService.instance.getToken();
+        if (fcm != null && fcm.isNotEmpty) break;
+        await Future.delayed(const Duration(milliseconds: 400));
+      }
+      if (fcm == null || fcm.isEmpty) return;
+      await _authApiService.registerFcmToken(
+        deviceId: deviceId,
+        fcmToken: fcm,
+        appId: ApiConstants.fcmAppId,
+      );
+    } catch (e) {
+      print('FCM sync after auth: $e');
+    }
+  }
+
   /// Verify Email with OTP
   Future<void> verifyEmail({String? email}) async {
     // Use provided email or saved email
@@ -331,13 +398,18 @@ class AuthController extends GetxController {
     // Show loading
     isLoading.value = true;
 
-    // Call verify email API
-    final result = await _authApiService.verifyEmail(email: verificationEmail, otp: otpController.text.trim());
+    // Call verify email API (register device + FCM when email is verified)
+    final result = await _authApiService.verifyEmail(
+      email: verificationEmail,
+      otp: otpController.text.trim(),
+      deviceInfo: await _deviceInfoWithFcm(),
+    );
 
     // Hide loading
     isLoading.value = false;
 
     if (result == "OK") {
+      await _syncFcmTokenAfterAuth();
       // Show success message
       controllerToast(
         'Success',
@@ -429,14 +501,7 @@ class AuthController extends GetxController {
     // Show loading
     isLoading.value = true;
 
-    // Get device info
-    Map<String, dynamic>? deviceInfo;
-    try {
-      deviceInfo = await _deviceInfoService.getDeviceInfo();
-    } catch (e) {
-      print('Error getting device info: $e');
-      // Continue login even if device info fails
-    }
+    final deviceInfo = await _deviceInfoWithFcm();
 
     // Call login API
     final result = await _authApiService.login(
@@ -454,6 +519,7 @@ class AuthController extends GetxController {
       // 2FA is required, return status to show 2FA field
       return '2FA_REQUIRED';
     } else if (status == 'OK') {
+      await _syncFcmTokenAfterAuth();
       // Show success message
       controllerToast(
         'Success',
@@ -1222,14 +1288,7 @@ class AuthController extends GetxController {
     // Show loading
     isLoading.value = true;
 
-    // Get device info
-    Map<String, dynamic>? deviceInfo;
-    try {
-      deviceInfo = await _deviceInfoService.getDeviceInfo();
-    } catch (e) {
-      print('Error getting device info: $e');
-      // Continue login even if device info fails
-    }
+    final deviceInfo = await _deviceInfoWithFcm();
 
     // Call login with 2FA API
     final result = await _authApiService.loginWith2FA(
@@ -1248,6 +1307,7 @@ class AuthController extends GetxController {
       // 2FA is required, return status to show 2FA field
       return '2FA_REQUIRED';
     } else if (status == 'OK') {
+      await _syncFcmTokenAfterAuth();
       // Show success message
       controllerToast(
         'Success',

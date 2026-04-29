@@ -1,59 +1,81 @@
+import 'dart:io';
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 class LocalNotificationService {
-  // after this create a method initialize to initialize  localnotification
-  static final FlutterLocalNotificationsPlugin _notificationsPlugin =
-      FlutterLocalNotificationsPlugin();
+  LocalNotificationService._();
 
-  //after this create a method initialize to initialize  localnotification
+  static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+
+  static const AndroidNotificationChannel _androidChannel = AndroidNotificationChannel(
+    'pushnotificationapp',
+    'Push notifications',
+    description: 'Orders, messages, and promotions',
+    importance: Importance.high,
+  );
 
   static Future<void> initialize() async {
-    print(",,,,,,,,,,,,,,,,,,");
-    // initializationSettings  for Android
-    const InitializationSettings initializationSettings =
-        InitializationSettings(
-      android: AndroidInitializationSettings("@mipmap/ic_launcher"),
+    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const darwinInit = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
-    print(",,,,,,,,,,,,,,,,,,");
 
-    await _notificationsPlugin.initialize(
-      initializationSettings,
-      onDidReceiveNotificationResponse:
-          (NotificationResponse notificationResponse) async {
-        print(",,,,,,,,,,,,,,,,,,");
-        if (notificationResponse != null) {
-          print("...........notR$notificationResponse");
-        }
-        print(",,,,,,,,,,,,,,,,,,");
-        // ...
-      },
+    const initSettings = InitializationSettings(
+      android: androidInit,
+      iOS: darwinInit,
+      macOS: darwinInit,
     );
+
+    await _plugin.initialize(
+      initSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {},
+    );
+
+    if (Platform.isAndroid) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await androidPlugin?.createNotificationChannel(_androidChannel);
+    }
   }
 
-  // after initialize we create channel in createanddisplaynotification method
+  /// Foreground / data-only FCM: show a local notification.
+  static Future<void> displayFromRemoteMessage(RemoteMessage message) async {
+    final notification = message.notification;
+    final title = notification?.title ?? message.data['title']?.toString() ?? 'JHAMAT';
+    final rawBody = notification?.body ?? message.data['body']?.toString() ?? '';
+    // Empty body can prevent a visible banner on some devices.
+    final body = rawBody.trim().isEmpty ? ' ' : rawBody;
 
-  static void createanddisplaynotification(RemoteMessage message) async {
+    final id = DateTime.now().millisecondsSinceEpoch.remainder(100000);
+
+    final details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        _androidChannel.id,
+        _androidChannel.name,
+        channelDescription: _androidChannel.description,
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      ),
+      iOS: const DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+    );
+
     try {
-      final id = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      const NotificationDetails notificationDetails = NotificationDetails(
-        android: AndroidNotificationDetails(
-          "pushnotificationapp",
-          "pushnotificationappchannel",
-          importance: Importance.max,
-          priority: Priority.high,
-        ),
-      );
-
-      await _notificationsPlugin.show(
+      await _plugin.show(
         id,
-        message.notification!.title,
-        message.notification!.body,
-        notificationDetails,
-        payload: message.data['_id'],
+        title,
+        body,
+        details,
+        payload: message.data['notificationId']?.toString() ?? message.data['_id']?.toString(),
       );
-    } on Exception catch (e) {
-      print(e);
+    } catch (e) {
+      // ignore
     }
   }
 }

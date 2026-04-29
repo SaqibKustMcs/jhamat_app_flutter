@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local Gradle cache (regenerated on sync/build; keeps IDE noise down)
+/android/.gradle/

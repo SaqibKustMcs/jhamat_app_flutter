@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Chat/chat_controller.dart';
 import '../../../Models/Chat/chat_room_model.dart';
@@ -12,6 +15,7 @@ import '../../../Models/Chat/message_model.dart';
 import '../../Widgets/imagePickerActionSheet.dart';
 import '../../../Services/uploadMediaService.dart';
 import '../../../Services/voice_recording_service.dart';
+import '../../../Services/sharedPrefs.dart';
 import 'package:audioplayers/audioplayers.dart';
 import '../../Widgets/ChatBubble/enhanced_chat_bubble.dart';
 
@@ -47,6 +51,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   final AudioPlayer _audioPlayer = AudioPlayer();
   String? _currentlyPlayingMessageId;
   bool _isPlaying = false;
+  Duration _playbackPosition = Duration.zero;
+  StreamSubscription<Duration>? _positionSubscription;
+  StreamSubscription<void>? _completionSubscription;
 
   @override
   void initState() {
@@ -80,6 +87,22 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         );
       }
     });
+
+    _positionSubscription = _audioPlayer.onPositionChanged.listen((position) {
+      if (!mounted || !_isPlaying) return;
+      setState(() {
+        _playbackPosition = position;
+      });
+    });
+
+    _completionSubscription = _audioPlayer.onPlayerComplete.listen((_) {
+      if (!mounted) return;
+      setState(() {
+        _currentlyPlayingMessageId = null;
+        _isPlaying = false;
+        _playbackPosition = Duration.zero;
+      });
+    });
   }
 
   /// Helper method to safely get chat room ID
@@ -108,6 +131,8 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
 
     // Clean up audio player
+    _positionSubscription?.cancel();
+    _completionSubscription?.cancel();
     _audioPlayer.dispose();
 
     // Clean up reactive text variable
@@ -188,11 +213,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   children: [
                     Text(
                       otherUser?.fullName ?? otherUser?.name ?? 'Unknown User',
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: background.value),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w600,
+                        color: background.value,
+                      ),
                     ),
                     Text(
                       widget.chatRoom.shop?.shopName ?? 'Shop',
-                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: background.value.withOpacity(0.8)),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w400,
+                        color: background.value.withOpacity(0.8),
+                      ),
                     ),
                   ],
                 ),
@@ -243,9 +278,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             // Messages list
             Expanded(
               child: Obx(() {
-                print('🔄 ChatDetailScreen Obx rebuild - messages count: ${chatController.messages.length}');
-                print('🔄 ChatDetailScreen Obx rebuild - isLoadingMessages: ${chatController.isLoadingMessages.value}');
-                print('🔄 ChatDetailScreen Obx rebuild - currentChatRoomId: ${chatController.currentChatRoomId.value}');
+                print(
+                  '🔄 ChatDetailScreen Obx rebuild - messages count: ${chatController.messages.length}',
+                );
+                print(
+                  '🔄 ChatDetailScreen Obx rebuild - isLoadingMessages: ${chatController.isLoadingMessages.value}',
+                );
+                print(
+                  '🔄 ChatDetailScreen Obx rebuild - currentChatRoomId: ${chatController.currentChatRoomId.value}',
+                );
 
                 if (chatController.isLoadingMessages.value) {
                   print('🔄 Building loading state');
@@ -273,7 +314,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   Widget _buildLoadingState() {
     return Skeletonizer(
       enabled: true,
-      child: ListView.builder(padding: EdgeInsets.all(16), itemCount: 5, itemBuilder: (context, index) => _buildSkeletonMessage(index % 2 == 0)),
+      child: ListView.builder(
+        padding: EdgeInsets.all(16),
+        itemCount: 5,
+        itemBuilder: (context, index) => _buildSkeletonMessage(index % 2 == 0),
+      ),
     );
   }
 
@@ -294,20 +339,29 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           Container(
             width: 200,
             padding: EdgeInsets.all(12),
-            decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+              color: lightGrey.value,
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Container(
                   height: 14,
                   width: 150,
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.5), borderRadius: BorderRadius.circular(7)),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
                 ),
                 SizedBox(height: 4),
                 Container(
                   height: 12,
                   width: 100,
-                  decoration: BoxDecoration(color: Colors.white.withOpacity(0.5), borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.5),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
               ],
             ),
@@ -325,18 +379,31 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           Container(
             width: 80,
             height: 80,
-            decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: primaryColor.value.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
             child: Icon(Icons.chat_bubble_outline, size: 40, color: primaryColor.value),
           ),
           SizedBox(height: 16),
           Text(
             'Start a conversation',
-            style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+            style: TextStyle(
+              fontSize: 18,
+              fontFamily: "Nunito Sans",
+              fontWeight: FontWeight.w600,
+              color: darkGrey.value,
+            ),
           ),
           SizedBox(height: 8),
           Text(
             'Send a message to begin chatting',
-            style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+            style: TextStyle(
+              fontSize: 14,
+              fontFamily: "Nunito Sans",
+              fontWeight: FontWeight.w400,
+              color: grey2.value,
+            ),
           ),
         ],
       ),
@@ -398,14 +465,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Widget _buildEnhancedMessageBubble(MessageModel message, bool isMe) {
+    final otherBubbleColor = Colors.white;
+    final otherTextColor = darkGrey.value;
+
     return EnhancedChatBubble(
       message: message.messageContent,
       isFromMe: isMe,
-      backgroundColor: isMe ? primaryColor.value : background.value,
-      textColor: isMe ? Colors.white : Colors.red,
-      maxWidth: isMe ? MediaQuery.of(context).size.width * 0.75 : MediaQuery.of(context).size.width * 0.75,
-      cornerRadius: isMe ? 18.0 : 18.0,
-      tailLength: isMe ? 0.0 : 14.0,
+      backgroundColor: isMe ? primaryColor.value : otherBubbleColor,
+      textColor: isMe ? Colors.white : otherTextColor,
+      maxWidth: isMe
+          ? MediaQuery.of(context).size.width * 0.75
+          : MediaQuery.of(context).size.width * 0.75,
+      cornerRadius: 18.0,
+      tailLength: isMe ? 0.0 : 12.0,
       showShadow: true,
       padding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Column(
@@ -420,7 +492,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 fontSize: 14,
                 fontFamily: "Nunito Sans",
                 fontWeight: FontWeight.w400,
-                color: isMe ? Colors.white : darkGrey.value,
+                color: isMe ? Colors.white : otherTextColor,
                 height: 1.3, // Better line height for readability
               ),
             )
@@ -442,11 +514,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             children: [
               Text(
                 _formatMessageTime(message.createdAt ?? DateTime.now()),
-                style: TextStyle(fontSize: 11, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: isMe ? Colors.white.withOpacity(0.8) : grey2.value.withOpacity(0.8)),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w400,
+                  color: isMe ? Colors.white.withOpacity(0.8) : grey2.value,
+                ),
               ),
               if (isMe) ...[
                 SizedBox(width: 4),
-                Icon(message.isRead ? Icons.done_all : Icons.done, size: 14, color: message.isRead ? Colors.blue.shade300 : Colors.white.withOpacity(0.8)),
+                Icon(
+                  message.isRead ? Icons.done_all : Icons.done,
+                  size: 14,
+                  color: message.isRead ? Colors.blue.shade300 : Colors.white.withOpacity(0.8),
+                ),
               ],
             ],
           ),
@@ -478,7 +559,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     color: lightGrey.value,
                     child: Center(
                       child: CircularProgressIndicator(
-                        value: loadingProgress.expectedTotalBytes != null ? loadingProgress.cumulativeBytesLoaded / loadingProgress.expectedTotalBytes! : null,
+                        value: loadingProgress.expectedTotalBytes != null
+                            ? loadingProgress.cumulativeBytesLoaded /
+                                  loadingProgress.expectedTotalBytes!
+                            : null,
                         strokeWidth: 2,
                         color: primaryColor.value,
                       ),
@@ -505,12 +589,20 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           if (message.metadata?.thumbnail != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: Image.network(message.metadata!.thumbnail!, fit: BoxFit.cover, width: 200, height: 120),
+              child: Image.network(
+                message.metadata!.thumbnail!,
+                fit: BoxFit.cover,
+                width: 200,
+                height: 120,
+              ),
             ),
           Center(
             child: Container(
               padding: EdgeInsets.all(8),
-              decoration: BoxDecoration(color: Colors.black.withOpacity(0.5), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(0.5),
+                shape: BoxShape.circle,
+              ),
               child: Icon(Icons.play_arrow, color: Colors.white, size: 24),
             ),
           ),
@@ -520,7 +612,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               right: 8,
               child: Container(
                 padding: EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: Colors.black.withOpacity(0.7), borderRadius: BorderRadius.circular(4)),
+                decoration: BoxDecoration(
+                  color: Colors.black.withOpacity(0.7),
+                  borderRadius: BorderRadius.circular(4),
+                ),
                 child: Text(
                   _formatDuration(message.metadata!.duration!),
                   style: TextStyle(fontSize: 12, color: Colors.white, fontFamily: "Nunito Sans"),
@@ -546,7 +641,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               children: [
                 Text(
                   message.metadata?.fileName ?? 'File',
-                  style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w500,
+                    color: darkGrey.value,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -566,6 +666,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Widget _buildVoiceMessage(MessageModel message) {
     final isCurrentlyPlaying = _currentlyPlayingMessageId == message.id;
+    final waveHeights = _getWaveHeights(message);
+    final totalDurationMs = ((message.metadata?.duration ?? 0) * 1000).clamp(1, 3600000);
+    final progress = isCurrentlyPlaying && _isPlaying
+        ? (_playbackPosition.inMilliseconds / totalDurationMs).clamp(0.0, 1.0)
+        : 0.0;
+    final activeBars = (waveHeights.length * progress).floor();
 
     return GestureDetector(
       onTap: () => _toggleVoicePlayback(message),
@@ -578,28 +684,61 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         ),
         child: Row(
           children: [
-            Icon(Icons.mic, color: primaryColor.value),
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: primaryColor.value.withOpacity(0.12),
+              ),
+              child: Icon(
+                isCurrentlyPlaying && _isPlaying ? Icons.pause : Icons.play_arrow,
+                color: primaryColor.value,
+                size: 20,
+              ),
+            ),
             SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Voice Message',
-                    style: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  Row(
+                    children: List.generate(waveHeights.length, (index) {
+                      final isActive = isCurrentlyPlaying && index <= activeBars;
+                      return AnimatedContainer(
+                        duration: Duration(milliseconds: 120),
+                        margin: EdgeInsets.only(right: 3),
+                        width: 3,
+                        height: waveHeights[index],
+                        decoration: BoxDecoration(
+                          color: isActive ? primaryColor.value : grey2.value.withOpacity(0.55),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      );
+                    }),
                   ),
+                  SizedBox(height: 6),
                   if (message.metadata?.duration != null)
                     Text(
                       _formatDuration(message.metadata!.duration!),
+                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                    )
+                  else
+                    Text(
+                      'Voice Message',
                       style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
                     ),
                 ],
               ),
             ),
-            if (isCurrentlyPlaying && _isPlaying)
-              SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value))
-            else
-              Icon(isCurrentlyPlaying ? Icons.pause : Icons.play_arrow, color: primaryColor.value),
+            // if (isCurrentlyPlaying && _isPlaying)
+            //   SizedBox(
+            //     width: 20,
+            //     height: 20,
+            //     child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+            //   )
+            // else
+            //   Icon(isCurrentlyPlaying ? Icons.pause : Icons.play_arrow, color: primaryColor.value),
           ],
         ),
       ),
@@ -611,7 +750,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: background.value,
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -2))],
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -2)),
+        ],
       ),
       child: Row(
         children: [
@@ -624,7 +765,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           // Message input
           Expanded(
             child: Container(
-              decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(24)),
+              decoration: BoxDecoration(
+                color: lightGrey.value,
+                borderRadius: BorderRadius.circular(24),
+              ),
               child: Obx(() {
                 final typingUsers = chatController.getTypingUsers();
                 final hintText = typingUsers.isNotEmpty ? ' typing...' : 'Type a message...';
@@ -638,7 +782,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   },
                   decoration: InputDecoration(
                     hintText: hintText,
-                    hintStyle: TextStyle(fontSize: 14, fontFamily: "Nunito Sans", color: grey2.value),
+                    hintStyle: TextStyle(
+                      fontSize: 14,
+                      fontFamily: "Nunito Sans",
+                      color: grey2.value,
+                    ),
                     border: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
@@ -662,12 +810,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     // Use reactive variables to track text changes
     final hasText = _messageText.value.trim().isNotEmpty;
     final isRecording = voiceRecordingService.isRecording.value;
-    
+
     // Also check the controller text as a fallback
     final controllerText = messageController.text.trim();
     final actuallyHasText = hasText || controllerText.isNotEmpty;
 
-    print('🔘 Button state: hasText=$hasText, controllerText="$controllerText", actuallyHasText=$actuallyHasText, isRecording=$isRecording');
+    print(
+      '🔘 Button state: hasText=$hasText, controllerText="$controllerText", actuallyHasText=$actuallyHasText, isRecording=$isRecording',
+    );
 
     if (actuallyHasText || isRecording) {
       // Show send button when there's text or recording
@@ -683,25 +833,37 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       return GestureDetector(
         onLongPressStart: (_) {
           print('🎤 Long press started');
+          setState(() {
+            _isLongPressing = true;
+          });
           // Use Future.microtask to avoid GetX context issues
           Future.microtask(() => _startVoiceRecording());
         },
         onLongPressEnd: (_) {
           print('🎤 Long press ended');
+          setState(() {
+            _isLongPressing = false;
+          });
           _stopVoiceRecording();
         },
         onLongPressCancel: () {
           print('🎤 Long press cancelled');
+          setState(() {
+            _isLongPressing = false;
+          });
           // Only cancel if we're actually recording
           if (_isRecording) {
             _cancelVoiceRecording();
           }
         },
-        child: Container(
-          decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
-          child: IconButton(
-            onPressed: null, // Disable tap, only long press works
-            icon: Icon(Icons.mic, color: Colors.white),
+        child: _LongPressWaveMicVisual(
+          isActive: _isLongPressing || _isRecording,
+          child: Container(
+            decoration: BoxDecoration(color: primaryColor.value, shape: BoxShape.circle),
+            child: IconButton(
+              onPressed: null, // Disable tap, only long press works
+              icon: Icon(Icons.mic, color: Colors.white),
+            ),
           ),
         ),
       );
@@ -711,7 +873,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   void _onTextChanged(String text) {
     final chatRoomId = _getChatRoomId();
     if (chatRoomId == null) return;
-    
+
     if (text.isNotEmpty && !_isTyping) {
       _isTyping = true;
       chatController.startTyping(chatRoomId);
@@ -758,11 +920,18 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       return;
     }
 
-    chatController.sendMessage(chatRoomId: chatRoomId, receiverId: receiverId, messageType: MessageType.text, messageContent: text);
+    chatController.sendMessage(
+      chatRoomId: chatRoomId,
+      receiverId: receiverId,
+      messageType: MessageType.text,
+      messageContent: text,
+    );
 
     messageController.clear();
     _syncTextState(); // Ensure reactive variable is synced
-    print('🧹 Cleared message: _messageText.value="${_messageText.value}", controller.text="${messageController.text}"');
+    print(
+      '🧹 Cleared message: _messageText.value="${_messageText.value}", controller.text="${messageController.text}"',
+    );
 
     if (_isTyping) {
       _isTyping = false;
@@ -784,7 +953,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: background.value,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
+          ),
         ),
         padding: EdgeInsets.all(24),
         child: Column(
@@ -794,13 +966,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: grey2.value.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
             SizedBox(height: 24),
 
             Text(
               'Send Attachment',
-              style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+              style: TextStyle(
+                fontSize: 20,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w700,
+                color: darkGrey.value,
+              ),
             ),
             SizedBox(height: 24),
 
@@ -814,18 +994,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 _buildAttachmentOption(Icons.photo_library, 'Gallery', () {
                   Get.back();
                   _pickImageFromGallery();
-                }),
-                _buildAttachmentOption(Icons.videocam, 'Video', () {
-                  Get.back();
-                  // TODO: Implement video picker
-                }),
-                _buildAttachmentOption(Icons.attach_file, 'File', () {
-                  Get.back();
-                  // TODO: Implement file picker
-                }),
-                _buildAttachmentOption(Icons.mic, 'Voice', () {
-                  Get.back();
-                  // TODO: Implement voice recording
                 }),
               ],
             ),
@@ -844,13 +1012,21 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           Container(
             width: 60,
             height: 60,
-            decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: primaryColor.value.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
             child: Icon(icon, color: primaryColor.value, size: 28),
           ),
           SizedBox(height: 8),
           Text(
             label,
-            style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+            style: TextStyle(
+              fontSize: 12,
+              fontFamily: "Nunito Sans",
+              fontWeight: FontWeight.w500,
+              color: darkGrey.value,
+            ),
           ),
         ],
       ),
@@ -863,18 +1039,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Delete Chat',
-          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+          style: TextStyle(
+            fontSize: 20,
+            fontFamily: "Nunito Sans",
+            fontWeight: FontWeight.w700,
+            color: darkGrey.value,
+          ),
         ),
         content: Text(
           'Are you sure you want to delete this chat? This action cannot be undone.',
-          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+          style: TextStyle(
+            fontSize: 16,
+            fontFamily: "Nunito Sans",
+            fontWeight: FontWeight.w400,
+            color: grey2.value,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
             child: Text(
               'Cancel',
-              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+              style: TextStyle(
+                fontSize: 16,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w600,
+                color: grey2.value,
+              ),
             ),
           ),
           TextButton(
@@ -892,7 +1083,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             },
             child: Text(
               'Delete',
-              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: Colors.red),
+              style: TextStyle(
+                fontSize: 16,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w700,
+                color: Colors.red,
+              ),
             ),
           ),
         ],
@@ -906,18 +1102,33 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Block User',
-          style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: darkGrey.value),
+          style: TextStyle(
+            fontSize: 20,
+            fontFamily: "Nunito Sans",
+            fontWeight: FontWeight.w700,
+            color: darkGrey.value,
+          ),
         ),
         content: Text(
           'Are you sure you want to block this user? You will not be able to receive messages from them.',
-          style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w400, color: grey2.value),
+          style: TextStyle(
+            fontSize: 16,
+            fontFamily: "Nunito Sans",
+            fontWeight: FontWeight.w400,
+            color: grey2.value,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Get.back(),
             child: Text(
               'Cancel',
-              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
+              style: TextStyle(
+                fontSize: 16,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w600,
+                color: grey2.value,
+              ),
             ),
           ),
           TextButton(
@@ -935,7 +1146,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             },
             child: Text(
               'Block',
-              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: Colors.red),
+              style: TextStyle(
+                fontSize: 16,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w700,
+                color: Colors.red,
+              ),
             ),
           ),
         ],
@@ -977,7 +1193,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         if (result is File || result is XFile) {
           _sendImageMessage(result);
         } else if (result is String && result != 'No file selected.') {
-          controllerToast('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+          controllerToast(
+            'Error',
+            result,
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red.shade400,
+            colorText: Colors.white,
+            margin: const EdgeInsets.all(10),
+          );
         }
       },
     ).imgFromCamera(context);
@@ -990,7 +1213,14 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         if (result is File || result is XFile) {
           _sendImageMessage(result);
         } else if (result is String && result != 'No file selected.') {
-          controllerToast('Error', result, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+          controllerToast(
+            'Error',
+            result,
+            snackPosition: SnackPosition.BOTTOM,
+            backgroundColor: Colors.red.shade400,
+            colorText: Colors.white,
+            margin: const EdgeInsets.all(10),
+          );
         }
       },
     ).imgFromGallery(context);
@@ -1004,7 +1234,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         Center(
           child: Container(
             padding: EdgeInsets.all(20),
-            decoration: BoxDecoration(color: background.value, borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+              color: background.value,
+              borderRadius: BorderRadius.circular(12),
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1012,7 +1245,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 SizedBox(height: 16),
                 Text(
                   'Sending image...',
-                  style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w500, color: darkGrey.value),
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontFamily: "Nunito Sans",
+                    fontWeight: FontWeight.w500,
+                    color: darkGrey.value,
+                  ),
                 ),
               ],
             ),
@@ -1051,10 +1289,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
         // Determine receiver ID safely
         final currentUserId = chatController.currentUserId.value;
-        final receiverId = widget.chatRoom.buyerId == currentUserId 
-            ? widget.chatRoom.sellerId 
+        final receiverId = widget.chatRoom.buyerId == currentUserId
+            ? widget.chatRoom.sellerId
             : widget.chatRoom.buyerId;
-        
+
         if (receiverId.isEmpty) {
           Get.back(); // Close loading dialog
           controllerToast(
@@ -1161,7 +1399,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       _lastRecordingDuration = voiceRecordingService.recordingDuration.value;
       _lastRecordingFileSize = voiceRecordingService.getRecordingFileSize();
 
-      print('⏹️ ChatDetail: Storing metadata - duration: $_lastRecordingDuration, fileSize: $_lastRecordingFileSize');
+      print(
+        '⏹️ ChatDetail: Storing metadata - duration: $_lastRecordingDuration, fileSize: $_lastRecordingFileSize',
+      );
 
       final recordingPath = await voiceRecordingService.stopRecording();
       print('⏹️ ChatDetail: Recording stopped, path: $recordingPath');
@@ -1265,7 +1505,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: background.value,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
+          ),
         ),
         padding: EdgeInsets.all(24),
         child: Column(
@@ -1275,7 +1518,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: grey2.value.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
             SizedBox(height: 24),
 
@@ -1285,7 +1531,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
             Text(
               'Recording...',
-              style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+              style: TextStyle(
+                fontSize: 18,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w600,
+                color: darkGrey.value,
+              ),
             ),
             SizedBox(height: 8),
 
@@ -1325,16 +1576,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                   child: Icon(Icons.mic, color: Colors.white, size: 28),
                 ),
 
-                // Send button (placeholder for future use)
-                Container(
-                  width: 60,
-                  height: 60,
-                  decoration: BoxDecoration(
-                    color: primaryColor.value.withOpacity(0.1),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: primaryColor.value.withOpacity(0.3), width: 2),
+                // Send recorded voice message
+                GestureDetector(
+                  onTap: _stopAndSendVoiceMessage,
+                  child: Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: primaryColor.value.withOpacity(0.1),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: primaryColor.value.withOpacity(0.3), width: 2),
+                    ),
+                    child: Icon(Icons.send, color: primaryColor.value, size: 28),
                   ),
-                  child: Icon(Icons.send, color: primaryColor.value, size: 28),
                 ),
               ],
             ),
@@ -1365,7 +1619,13 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             decoration: BoxDecoration(
               color: Colors.red.shade400,
               shape: BoxShape.circle,
-              boxShadow: [BoxShadow(color: Colors.red.shade400.withOpacity(0.3), blurRadius: 20, spreadRadius: 5)],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.red.shade400.withOpacity(0.3),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
             ),
             child: Stack(
               alignment: Alignment.center,
@@ -1374,7 +1634,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                 Container(
                   width: 100,
                   height: 100,
-                  decoration: BoxDecoration(color: Colors.red.shade400.withOpacity(0.2), shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade400.withOpacity(0.2),
+                    shape: BoxShape.circle,
+                  ),
                 ),
                 // Microphone icon
                 Icon(Icons.mic, color: Colors.white, size: 40),
@@ -1406,8 +1669,9 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     return Obx(() {
       // Access the observable directly to ensure proper GetX reactivity
       final duration = voiceRecordingService.recordingDuration.value;
-      final formattedDuration = '${(duration / 60).floor().toString().padLeft(2, '0')}:${(duration % 60).floor().toString().padLeft(2, '0')}';
-      
+      final formattedDuration =
+          '${(duration / 60).floor().toString().padLeft(2, '0')}:${(duration % 60).floor().toString().padLeft(2, '0')}';
+
       return TweenAnimationBuilder<double>(
         duration: Duration(milliseconds: 500),
         tween: Tween(begin: 0.9, end: 1.0),
@@ -1423,7 +1687,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               ),
               child: Text(
                 formattedDuration,
-                style: TextStyle(fontSize: 24, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: primaryColor.value),
+                style: TextStyle(
+                  fontSize: 24,
+                  fontFamily: "Nunito Sans",
+                  fontWeight: FontWeight.w700,
+                  color: primaryColor.value,
+                ),
               ),
             ),
           );
@@ -1439,7 +1708,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       builder: (context) => Container(
         decoration: BoxDecoration(
           color: background.value,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
+          ),
         ),
         padding: EdgeInsets.all(24),
         child: Column(
@@ -1449,7 +1721,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
             Container(
               width: 40,
               height: 4,
-              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
+              decoration: BoxDecoration(
+                color: grey2.value.withOpacity(0.3),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
             SizedBox(height: 24),
 
@@ -1464,7 +1739,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
             Text(
               'Voice Recording Not Available',
-              style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
+              style: TextStyle(
+                fontSize: 18,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w600,
+                color: darkGrey.value,
+              ),
             ),
             SizedBox(height: 8),
 
@@ -1491,7 +1771,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                     child: Text(
                       'Type Message',
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: primaryColor.value),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w600,
+                        color: primaryColor.value,
+                      ),
                     ),
                   ),
                 ),
@@ -1509,108 +1794,17 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     ),
                     child: Text(
                       'Send Image',
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: "Nunito Sans",
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showVoiceMessageConfirmation(String recordingPath) {
-    print('🎵 ChatDetail: _showVoiceMessageConfirmation called with path: $recordingPath');
-    if (Get.key.currentState?.canPop() ?? false) {
-      Get.back(); // Close recording indicator
-    }
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: BoxDecoration(
-          color: background.value,
-          borderRadius: BorderRadius.only(topLeft: Radius.circular(24), topRight: Radius.circular(24)),
-        ),
-        padding: EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(color: grey2.value.withOpacity(0.3), borderRadius: BorderRadius.circular(2)),
-            ),
-            SizedBox(height: 24),
-
-            // Voice message preview
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(color: primaryColor.value.withOpacity(0.1), shape: BoxShape.circle),
-              child: Icon(Icons.play_arrow, color: primaryColor.value, size: 30),
-            ),
-            SizedBox(height: 16),
-
-            Text(
-              'Voice Message',
-              style: TextStyle(fontSize: 18, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: darkGrey.value),
-            ),
-            SizedBox(height: 8),
-
-            Text(
-              _formatDuration(_lastRecordingDuration.round()),
-              style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", color: grey2.value),
-            ),
-            SizedBox(height: 24),
-
-            // Action buttons
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      if (Get.key.currentState?.canPop() ?? false) {
-                        Get.back();
-                      }
-                      _cancelVoiceRecording();
-                    },
-                    style: OutlinedButton.styleFrom(
-                      side: BorderSide(color: grey2.value),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: grey2.value),
-                    ),
-                  ),
-                ),
-                SizedBox(width: 16),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () {
-                      if (Get.key.currentState?.canPop() ?? false) {
-                        Get.back();
-                      }
-                      _sendVoiceMessage(recordingPath);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primaryColor.value,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    child: Text(
-                      'Send',
-                      style: TextStyle(fontSize: 16, fontFamily: "Nunito Sans", fontWeight: FontWeight.w600, color: Colors.white),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 24),
           ],
         ),
       ),
@@ -1619,9 +1813,19 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Future<void> _sendVoiceMessage(String recordingPath) async {
     try {
+      final recFile = File(recordingPath);
+      final uploadName = recFile.uri.pathSegments.isNotEmpty
+          ? recFile.uri.pathSegments.last
+          : 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
+      final uploadSize = recFile.existsSync() ? recFile.lengthSync() : _lastRecordingFileSize;
+
       // Upload voice file to server
       final uploadService = UploadMediaService();
-      final uploadResult = await uploadService.callUploadMedia(context, 'chat', File(recordingPath));
+      final uploadResult = await uploadService.callUploadMedia(
+        context,
+        'chat',
+        recFile,
+      );
 
       if (uploadResult != null && uploadResult.isNotEmpty) {
         // Validate chat room ID before sending
@@ -1640,10 +1844,10 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
         // Determine receiver ID safely
         final currentUserId = chatController.currentUserId.value;
-        final receiverId = widget.chatRoom.buyerId == currentUserId 
-            ? widget.chatRoom.sellerId 
+        final receiverId = widget.chatRoom.buyerId == currentUserId
+            ? widget.chatRoom.sellerId
             : widget.chatRoom.buyerId;
-        
+
         if (receiverId.isEmpty) {
           controllerToast(
             'Error',
@@ -1663,7 +1867,11 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           messageType: MessageType.voice,
           messageContent: 'Voice Message',
           mediaUrl: uploadResult,
-          metadata: MessageMetadata(duration: _lastRecordingDuration.round(), fileName: 'voice_${DateTime.now().millisecondsSinceEpoch}.m4a', fileSize: _lastRecordingFileSize),
+          metadata: MessageMetadata(
+            duration: _lastRecordingDuration.round(),
+            fileName: uploadName,
+            fileSize: uploadSize,
+          ),
         );
 
         // Auto-play the sent voice message like WhatsApp
@@ -1696,44 +1904,38 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     try {
       // Wait a short time for the message to appear in the UI
       await Future.delayed(Duration(milliseconds: 500));
-      
+
       // Stop any currently playing audio
       await _stopCurrentPlayback();
-      
-      // Play the sent voice message
-      await _audioPlayer.play(UrlSource(mediaUrl));
-      
+
+      // Same path as manual play: auth download on Android when URL is protected/tiny-error body.
+      await _playVoiceSource(mediaUrl);
+
       // Find the message in the chat to update UI state
       MessageModel? sentMessage;
       try {
         sentMessage = chatController.messages.firstWhere(
-          (msg) => msg.mediaUrl == mediaUrl && msg.isVoiceMessage
+          (msg) => msg.mediaUrl == mediaUrl && msg.isVoiceMessage,
         );
       } catch (e) {
         // Message not found yet, continue without setting UI state
         print('Voice message not found in chat list yet');
       }
-      
+
       if (sentMessage != null) {
         setState(() {
           _currentlyPlayingMessageId = sentMessage!.id;
           _isPlaying = true;
+          _playbackPosition = Duration.zero;
         });
       } else {
         // Set a temporary playing state for auto-play
         setState(() {
           _currentlyPlayingMessageId = 'temp_voice_play';
           _isPlaying = true;
+          _playbackPosition = Duration.zero;
         });
       }
-      
-      // Listen for completion
-      _audioPlayer.onPlayerComplete.listen((_) {
-        setState(() {
-          _currentlyPlayingMessageId = null;
-          _isPlaying = false;
-        });
-      });
     } catch (e) {
       print('Error auto-playing sent voice message: $e');
     }
@@ -1760,19 +1962,12 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
         await _stopCurrentPlayback();
 
         if (message.mediaUrl != null && message.mediaUrl!.isNotEmpty) {
-          await _audioPlayer.play(UrlSource(message.mediaUrl!));
+          await _playVoiceSource(message.mediaUrl!);
 
           setState(() {
             _currentlyPlayingMessageId = message.id;
             _isPlaying = true;
-          });
-
-          // Listen for completion
-          _audioPlayer.onPlayerComplete.listen((_) {
-            setState(() {
-              _currentlyPlayingMessageId = null;
-              _isPlaying = false;
-            });
+            _playbackPosition = Duration.zero;
           });
         } else {
           controllerToast(
@@ -1804,9 +1999,197 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
       setState(() {
         _currentlyPlayingMessageId = null;
         _isPlaying = false;
+        _playbackPosition = Duration.zero;
       });
     } catch (e) {
       print('Error stopping audio playback: $e');
     }
+  }
+
+  List<double> _getWaveHeights(MessageModel message) {
+    final seedString = [
+      message.id ?? '',
+      message.mediaUrl ?? '',
+      message.createdAt?.millisecondsSinceEpoch.toString() ?? '',
+      message.metadata?.duration?.toString() ?? '',
+      message.metadata?.fileSize?.toString() ?? '',
+      message.messageContent,
+    ].join('|');
+    final seed = seedString.hashCode.abs();
+    return List<double>.generate(22, (index) {
+      final v = ((seed + (index * 53) + (index * index * 7)) % 14) + 3; // 3..16
+      return v.toDouble();
+    });
+  }
+
+  Future<void> _playVoiceSource(String source) async {
+    if (source.startsWith('http')) {
+      await _playProtectedOrPublicUrl(source);
+      return;
+    }
+
+    await _audioPlayer.play(DeviceFileSource(source));
+  }
+
+  Future<void> _playProtectedOrPublicUrl(String url) async {
+    const int minAudioBytes = 256;
+
+    final token = await SharedPrefs.getToken();
+    final tempDir = await getTemporaryDirectory();
+    final lastSeg = Uri.tryParse(url)?.pathSegments.last ?? 'audio.bin';
+    final ext = lastSeg.contains('.') ? lastSeg.split('.').last : 'm4a';
+    final localPath = '${tempDir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+    final headers = <String, dynamic>{};
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = token.startsWith('Bearer ') ? token : 'Bearer $token';
+    }
+
+    // Prefer authenticated download first. Android often "plays" 403/error HTML saved as
+    // a tiny file (e.g. 44 bytes) via UrlSource — hear nothing. Only accept HTTP 200 and min size.
+    try {
+      final response = await Dio().download(
+        url,
+        localPath,
+        options: Options(
+          headers: headers,
+          followRedirects: true,
+          validateStatus: (status) => status == 200,
+          receiveTimeout: const Duration(seconds: 45),
+        ),
+        deleteOnError: true,
+      );
+
+      final file = File(localPath);
+      if (response.statusCode == 200 && file.existsSync()) {
+        final len = file.lengthSync();
+        if (len > minAudioBytes) {
+          await _audioPlayer.stop();
+          await _audioPlayer.play(DeviceFileSource(localPath));
+          return;
+        }
+        try {
+          await file.delete();
+        } catch (_) {}
+        print('⚠️ Voice download too small ($len bytes), not playing garbage/error body');
+      }
+    } catch (e) {
+      print('⚠️ Authenticated voice download failed: $e');
+    }
+
+    // Fallback: direct URL (public CDN or token-less media).
+    try {
+      await _audioPlayer.stop();
+      await _audioPlayer.play(UrlSource(url));
+    } catch (e) {
+      print('❌ Voice playback failed: $e');
+      if (mounted) {
+        controllerToast(
+          'Error',
+          'Could not play voice message',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.shade400,
+          colorText: Colors.white,
+          margin: const EdgeInsets.all(10),
+        );
+      }
+    }
+  }
+}
+
+class _LongPressWaveMicVisual extends StatefulWidget {
+  final bool isActive;
+  final Widget child;
+
+  const _LongPressWaveMicVisual({required this.isActive, required this.child});
+
+  @override
+  State<_LongPressWaveMicVisual> createState() => _LongPressWaveMicVisualState();
+}
+
+class _LongPressWaveMicVisualState extends State<_LongPressWaveMicVisual>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(vsync: this, duration: Duration(milliseconds: 900));
+    if (widget.isActive) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _LongPressWaveMicVisual oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.isActive && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 56,
+      height: 56,
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (_, __) {
+          final t = _controller.value;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.isActive)
+                ...List.generate(3, (i) {
+                  final phase = (t + (i * 0.22)) % 1.0;
+                  return Transform.scale(
+                    scale: 1.0 + (phase * 0.9),
+                    child: Opacity(
+                      opacity: (1.0 - phase) * 0.35,
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: primaryColor.value.withOpacity(0.6), width: 2),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              if (widget.isActive)
+                Positioned(
+                  top: 2,
+                  child: Row(
+                    children: List.generate(5, (i) {
+                      final h = 4.0 + (math.sin((t * 2 * math.pi) + i) + 1) * 4.0;
+                      return Container(
+                        margin: EdgeInsets.symmetric(horizontal: 1),
+                        width: 2.2,
+                        height: h,
+                        decoration: BoxDecoration(
+                          color: primaryColor.value,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              widget.child,
+            ],
+          );
+        },
+      ),
+    );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:cloth_shop_flutter/Controller/appControllers.dart';
 import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
+import 'package:cloth_shop_flutter/Services/push_notification_service.dart';
 import 'package:cloth_shop_flutter/Controllers/Chat/chat_controller.dart';
 import 'package:cloth_shop_flutter/View/Screens/AllCategories/allCategories.dart';
 import 'package:cloth_shop_flutter/View/Screens/MyOrders/myOrders.dart';
@@ -37,6 +38,12 @@ class _BottomNavBarState extends State<BottomNavBar> {
 
     // Fetch logged in users on init
     _initializeData();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (Get.isRegistered<PushNotificationService>()) {
+        PushNotificationService.instance.requestPermissionOnMainShell();
+      }
+    });
   }
 
   /// Initialize data on screen load

@@ -15,7 +15,7 @@ import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:fluttertoast/fluttertoast.dart';
-import '../Notification/notification.dart';
+import '../Notification/notification_settings_screen.dart';
 import '../CreateShop/createShop.dart';
 import '../ChatTest/chatTest.dart';
 import '../community/community_list_screen.dart';
@@ -373,7 +373,7 @@ class _MyProfileState extends State<MyProfile> {
                             if (profileList[index]["screenRoute"] == "logout") {
                               _showLogoutConfirmation(context);
                             } else if (profileList[index]["screenRoute"] == "notification") {
-                              Get.to(() => const NotificationScreen());
+                              Get.to(() => const NotificationSettingsScreen());
                             }
                             // else if (profileList[index]["screenRoute"] == "security") {
                             //

@@ -95,23 +95,35 @@ class ChatController extends GetxController {
       // Add new message to the current chat if it matches
       // Also handle case where we have messages for this chat room but currentChatRoomId might be empty temporarily
       final shouldAddMessage =
-          currentChatRoomId.value == message.chatRoomId || (currentChatRoomId.value.isEmpty && messages.isNotEmpty && messages.any((msg) => msg.chatRoomId == message.chatRoomId));
+          currentChatRoomId.value == message.chatRoomId ||
+          (currentChatRoomId.value.isEmpty &&
+              messages.isNotEmpty &&
+              messages.any((msg) => msg.chatRoomId == message.chatRoomId));
 
       if (shouldAddMessage) {
         print('✅ Message belongs to current chat room, adding to messages list');
         // Check if message already exists to avoid duplicates
         final existingIndex = messages.indexWhere((msg) => msg.id == message.id);
         if (existingIndex == -1) {
-          // Add new message at index 0 (top of the list)
-          messages.insert(0, message);
-          print('📨 Added new message to observable list. Total messages: ${messages.length}');
+          // Reconcile with any pending temp/local optimistic message first.
+          final tempIndex = _findMatchingTempMessageIndex(message);
+          if (tempIndex != -1) {
+            messages[tempIndex] = _mergeIncomingWithExisting(message, messages[tempIndex]);
+            print('📨 Replaced temp message with realtime message');
+          } else {
+            // Add new message at index 0 (top of the list)
+            messages.insert(0, message);
+            print('📨 Added new message to observable list. Total messages: ${messages.length}');
+          }
         } else {
           // Update existing message (in case of status changes)
-          messages[existingIndex] = message;
+          messages[existingIndex] = _mergeIncomingWithExisting(message, messages[existingIndex]);
           print('📨 Updated existing message in observable list');
         }
       } else {
-        print('⚠️ Message does not match current chat room (${message.chatRoomId} vs ${currentChatRoomId.value})');
+        print(
+          '⚠️ Message does not match current chat room (${message.chatRoomId} vs ${currentChatRoomId.value})',
+        );
         print('⚠️ Current messages count: ${messages.length}');
       }
       // Update chat rooms list
@@ -160,7 +172,14 @@ class ChatController extends GetxController {
     });
 
     _errorSubscription = _webSocketService.errorStream.listen((error) {
-      controllerToast('Connection Error', error, snackPosition: SnackPosition.BOTTOM, backgroundColor: Colors.red.shade400, colorText: Colors.white, margin: const EdgeInsets.all(10));
+      controllerToast(
+        'Connection Error',
+        error,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade400,
+        colorText: Colors.white,
+        margin: const EdgeInsets.all(10),
+      );
     });
 
     // Listen to connection status changes and update the observable
@@ -305,34 +324,8 @@ class ChatController extends GetxController {
       // Add to messages list immediately at index 0 (top of the list)
       messages.insert(0, tempMessage);
 
-      // Send via WebSocket if connected
-      print("______________________________________1");
-      print("🔍 isConnected.value: ${isConnected.value}");
-      print("🔍 _webSocketService.isConnected: ${_webSocketService.isConnected}");
-
-      // Update connection status to ensure it's current
-      isConnected.value = _webSocketService.isConnected;
-
-      if (isConnected.value) {
-        print("______________________________________2");
-        print("🚀 Sending message via WebSocket");
-
-        //hhiuhu
-
-        _webSocketService.sendMessage(
-          chatRoomId: chatRoomId,
-          senderId: senderId,
-          receiverId: receiverId,
-          messageType: messageType,
-          messageContent: messageContent,
-          mediaUrl: mediaUrl,
-          replyTo: replyTo,
-
-          metadata: metadata,
-        );
-      }
-
-      // Always send via API to ensure persistence
+      // Send via API (source of truth + persistence).
+      // Backend will emit real-time websocket events after save.
       final result = await _chatApiService.sendMessage(
         chatRoomId: chatRoomId,
         senderId: senderId,
@@ -345,14 +338,17 @@ class ChatController extends GetxController {
       );
 
       if (result != null) {
-        print('✅ Message sent successfully');
-        // Remove temp message and add real one
-        messages.removeWhere((msg) => msg.id == tempMessage.id);
-        // The real message will be added via WebSocket or API response
+        print('✅ Message sent successfully via API');
+        final index = messages.indexWhere((msg) => msg.id == tempMessage.id);
+        final String? messageId = result['messageId']?.toString();
+        if (index != -1 && messageId != null && messageId.isNotEmpty) {
+          messages[index] = tempMessage.copyWith(id: messageId, createdAt: DateTime.now(), updatedAt: DateTime.now());
+        }
       } else {
         print('⚠️ Message may not have been saved to database');
-        // Keep temp message but mark as failed
-        final failedMessage = tempMessage.copyWith(messageContent: 'Failed to send: ${messageContent}');
+        final failedMessage = tempMessage.copyWith(
+          messageContent: 'Failed to send: $messageContent',
+        );
         final index = messages.indexWhere((msg) => msg.id == tempMessage.id);
         if (index != -1) {
           messages[index] = failedMessage;
@@ -380,12 +376,67 @@ class ChatController extends GetxController {
     }
   }
 
+  MessageModel? _parseMessageFromSendResponse(Map<String, dynamic> result) {
+    try {
+      final dynamic rawMessage = result['message'] ?? result['data'] ?? result;
+      if (rawMessage is Map<String, dynamic>) {
+        return MessageModel.fromJson(rawMessage);
+      }
+    } catch (e) {
+      print('❌ Failed to parse sendMessage response into MessageModel: $e');
+    }
+    return null;
+  }
+
+  int _findMatchingTempMessageIndex(MessageModel incomingMessage) {
+    final now = DateTime.now();
+    return messages.indexWhere((msg) {
+      if (msg.id == null || !msg.id!.startsWith('temp_')) return false;
+      final sameSender = msg.senderId == incomingMessage.senderId;
+      final sameReceiver = msg.receiverId == incomingMessage.receiverId;
+      final sameRoom = msg.chatRoomId == incomingMessage.chatRoomId;
+      final sameType = msg.messageType == incomingMessage.messageType;
+      final sameContent = msg.messageContent.trim() == incomingMessage.messageContent.trim();
+      final sameMedia = (msg.mediaUrl ?? '') == (incomingMessage.mediaUrl ?? '');
+
+      final createdAt = msg.createdAt ?? now;
+      final withinWindow = now.difference(createdAt).inSeconds <= 30;
+
+      return sameSender && sameReceiver && sameRoom && sameType && sameContent && sameMedia && withinWindow;
+    });
+  }
+
+  MessageModel _mergeIncomingWithExisting(MessageModel incoming, MessageModel existing) {
+    final hasIncomingMedia = (incoming.mediaUrl ?? '').isNotEmpty;
+    final hasExistingMedia = (existing.mediaUrl ?? '').isNotEmpty;
+    final mergedMediaUrl = hasIncomingMedia ? incoming.mediaUrl : (hasExistingMedia ? existing.mediaUrl : null);
+
+    final mergedMetadata = incoming.metadata ?? existing.metadata;
+
+    final hasIncomingContent = incoming.messageContent.trim().isNotEmpty;
+    final mergedContent = hasIncomingContent ? incoming.messageContent : existing.messageContent;
+
+    return incoming.copyWith(
+      mediaUrl: mergedMediaUrl,
+      metadata: mergedMetadata,
+      messageContent: mergedContent,
+    );
+  }
+
   /// Get or create chat room
-  Future<String?> getOrCreateChatRoom({required String buyerId, required String sellerId, required String shopId}) async {
+  Future<String?> getOrCreateChatRoom({
+    required String buyerId,
+    required String sellerId,
+    required String shopId,
+  }) async {
     try {
       isLoading.value = true;
 
-      final chatRoomId = await _chatApiService.getOrCreateChatRoom(buyerId: buyerId, sellerId: sellerId, shopId: shopId);
+      final chatRoomId = await _chatApiService.getOrCreateChatRoom(
+        buyerId: buyerId,
+        sellerId: sellerId,
+        shopId: shopId,
+      );
 
       if (chatRoomId != null) {
         // Refresh chat rooms list
@@ -477,9 +528,15 @@ class ChatController extends GetxController {
       if (!isFromCurrentUser) {
         final isBuyer = room.buyerId == currentUserId.value;
         if (isBuyer) {
-          updatedUnreadCount = UnreadCount(buyer: room.unreadCount.buyer + 1, seller: room.unreadCount.seller);
+          updatedUnreadCount = UnreadCount(
+            buyer: room.unreadCount.buyer + 1,
+            seller: room.unreadCount.seller,
+          );
         } else {
-          updatedUnreadCount = UnreadCount(buyer: room.unreadCount.buyer, seller: room.unreadCount.seller + 1);
+          updatedUnreadCount = UnreadCount(
+            buyer: room.unreadCount.buyer,
+            seller: room.unreadCount.seller + 1,
+          );
         }
       }
 
@@ -508,7 +565,9 @@ class ChatController extends GetxController {
       final room = chatRooms[roomIndex];
       final isBuyer = room.buyerId == currentUserId.value;
 
-      final updatedUnreadCount = isBuyer ? UnreadCount(buyer: 0, seller: room.unreadCount.seller) : UnreadCount(buyer: room.unreadCount.buyer, seller: 0);
+      final updatedUnreadCount = isBuyer
+          ? UnreadCount(buyer: 0, seller: room.unreadCount.seller)
+          : UnreadCount(buyer: room.unreadCount.buyer, seller: 0);
 
       final updatedRoom = room.copyWith(unreadCount: updatedUnreadCount);
       chatRooms[roomIndex] = updatedRoom;
@@ -556,7 +615,9 @@ class ChatController extends GetxController {
     }
 
     // Try to initialize if not connected
-    final userId = currentUserId.value.isNotEmpty ? currentUserId.value : await SharedPrefs.getUserId();
+    final userId = currentUserId.value.isNotEmpty
+        ? currentUserId.value
+        : await SharedPrefs.getUserId();
     if (userId != null && userId.isNotEmpty) {
       currentUserId.value = userId;
       await _initializeWebSocket();

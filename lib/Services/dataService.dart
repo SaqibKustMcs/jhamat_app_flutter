@@ -53,8 +53,12 @@ class DataService {
     String headerValue = '';
 
     // Don't require token for auth endpoints
-    if (api.contains('auth/signup') || api.contains('auth/login') || api.contains('auth/isEmailExists')) {
-      // No token needed for these endpoints
+    if (api.contains('auth/signup') ||
+        api.contains('auth/login') ||
+        api.contains('auth/login-2fa') ||
+        api.contains('auth/isEmailExists') ||
+        api.contains('auth/verifyEmail')) {
+      // No token needed for these endpoints (avoid sending a stale JWT)
       headerValue = '';
     }
     // else if(api.contains('auth/verifyEmail')){

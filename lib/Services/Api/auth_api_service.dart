@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../Constants/api_constants.dart';
 import '../dataService.dart';
 import '../../Models/Auth/user_model.dart';
 
@@ -64,37 +65,51 @@ class AuthApiService {
   }
 
   /// Verify Email (Signup OTP verification)
-  Future<String> verifyEmail({required String email, required String otp}) async {
+  Future<String> verifyEmail({
+    required String email,
+    required String otp,
+    Map<String, dynamic>? deviceInfo,
+  }) async {
     var res = "";
 
-    var data = {"email": email, "otp": otp};
+    var data = <String, dynamic>{"email": email, "otp": otp};
+    if (deviceInfo != null) {
+      final safe = Map<String, dynamic>.from(deviceInfo);
+      safe.remove('email');
+      safe.remove('otp');
+      data.addAll(safe);
+    }
 
     print("Verify Email data: $data");
 
-    await DataService()
-        .genericDioPostCall('/auth/verifyEmail', data: data)
-        .then((value) {
-          if (value != null && value.statusCode != null && value.statusCode! <= 201) {
-            print('Email Verified Successfully');
-            res = "OK";
+    try {
+      final value =
+          await DataService().genericDioPostCall('/auth/verifyEmail', data: data);
+      if (value != null && value.statusCode != null && value.statusCode! <= 201) {
+        print('Email Verified Successfully');
+        res = "OK";
 
-            // Save token if available
-            if (value.data != null && value.data['token'] != null) {
-              _saveToken(value.data['token']);
-            }
-
-            // Save user data if available (backend might return user data)
-            if (value.data != null && value.data['user'] != null) {
-              _saveUserData(value.data['user']);
-            }
-
-            // Clear saved email after verification
-            _clearSavedEmail();
+        // Save token if available ({ token: { access_token: "Bearer ..." } })
+        if (value.data != null && value.data['token'] != null) {
+          final t = value.data['token'];
+          if (t is Map && t['access_token'] != null) {
+            await _saveToken(t['access_token'] as String);
+          } else if (t is String) {
+            await _saveToken(t);
           }
-        })
-        .catchError((err) {
-          print('Verify Email Service Error: $err');
-        });
+        }
+
+        // Save user data if available (backend might return user data)
+        if (value.data != null && value.data['user'] != null) {
+          await _saveUserData(value.data['user']);
+        }
+
+        // Clear saved email after verification
+        await _clearSavedEmail();
+      }
+    } catch (err) {
+      print('Verify Email Service Error: $err');
+    }
 
     return res;
   }
@@ -205,14 +220,14 @@ class AuthApiService {
         if (responseData['success'] == true || responseData['token'] != null) {
           print('✅ Login Successful');
           
-          // Save token if available
+          // Save token if available (must complete before register-fcm-token runs)
           if (responseData['token'] != null && responseData['token']['access_token'] != null) {
-            _saveToken(responseData['token']['access_token']);
+            await _saveToken(responseData['token']['access_token']);
           }
 
           // Save user data if available
           if (responseData['user'] != null) {
-            _saveUserData(responseData['user']);
+            await _saveUserData(responseData['user']);
           }
           
           return {
@@ -239,6 +254,26 @@ class AuthApiService {
   Future<void> _saveToken(String token) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('jwtToken', token);
+  }
+
+  /// Persists FCM on the user after JWT is available (login/verify or token refresh).
+  Future<void> registerFcmToken({
+    required String deviceId,
+    required String fcmToken,
+    String appId = ApiConstants.fcmAppId,
+  }) async {
+    try {
+      await DataService().genericDioPostCall(
+        '/auth/register-fcm-token',
+        data: {
+          'deviceId': deviceId,
+          'fcmToken': fcmToken,
+          'appId': appId,
+        },
+      );
+    } catch (e) {
+      print('registerFcmToken error: $e');
+    }
   }
 
   /// Forgot Password - Step 1: Send OTP to email
@@ -362,9 +397,17 @@ class AuthApiService {
     return prefs.getString('jwtToken');
   }
 
-  /// Clear token (logout)
+  /// Clear token (logout). Notifies backend to drop this device + FCM registration first.
   Future<void> clearToken() async {
     final prefs = await SharedPreferences.getInstance();
+    final existing = prefs.getString('jwtToken');
+    if (existing != null && existing.isNotEmpty) {
+      try {
+        await DataService().genericDioPostCall('/auth/logout', data: <String, dynamic>{});
+      } catch (e) {
+        print('Logout API (clear FCM/device): $e');
+      }
+    }
     await prefs.remove('jwtToken');
     await prefs.remove('userData'); // Also clear user data on logout
     await prefs.remove('userId'); // Also clear user ID on logout
@@ -627,14 +670,14 @@ class AuthApiService {
         if (responseData['success'] == true) {
           print('✅ Login successful');
           
-          // Save token if available
+          // Save token if available (must complete before register-fcm-token runs)
           if (responseData['data'] != null && responseData['data']['access_token'] != null) {
-            _saveToken(responseData['data']['access_token']);
+            await _saveToken(responseData['data']['access_token']);
           }
 
           // Save user data if available
           if (responseData['data'] != null && responseData['data']['user'] != null) {
-            _saveUserData(responseData['data']['user']);
+            await _saveUserData(responseData['data']['user']);
           }
           
           return {

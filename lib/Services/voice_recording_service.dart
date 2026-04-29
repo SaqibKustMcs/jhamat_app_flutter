@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:cloth_shop_flutter/utils/controller_toast.dart';
-import 'dart:io';
+import 'dart:io' show Directory, File, Platform;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -182,35 +182,24 @@ class VoiceRecordingService extends GetxController {
 
       // Get temporary directory for recording
       final directory = await getTemporaryDirectory();
-      final fileName = 'voice_${DateTime.now().millisecondsSinceEpoch}.wav';
-      _currentRecordingPath = '${directory.path}/$fileName';
 
-      // Try recording with default settings first (most compatible)
+      // Android: default unnamed codec often writes container/format that does not match `.wav`
+      // and remote playback can fail. Prefer AAC (.m4a) which MediaPlayer/ExoPlayer handle reliably.
       bool recordingStarted = false;
-      
-      try {
-        print('🎤 Trying default recording (no specific codec)...');
-        await _audioRecorder.startRecorder(
-          toFile: _currentRecordingPath!,
-        );
-        recordingStarted = true;
-        print('✅ Recording started successfully with default settings');
-      } catch (e) {
-        print('❌ Default recording failed: $e');
-        
-        // If default fails, try with specific codecs
-        List<Codec> codecsToTry = [
-          Codec.pcm16,
-          Codec.aacADTS,
-          Codec.opusOGG,
-          Codec.opusCAF,
-          Codec.flac,
-          Codec.mp3,
-        ];
 
-        for (Codec codec in codecsToTry) {
+      if (Platform.isAndroid) {
+        final base = 'voice_${DateTime.now().millisecondsSinceEpoch}';
+        final tries = <List<Object>>[
+          ['${directory.path}/$base.m4a', Codec.aacMP4],
+          ['${directory.path}/${base}_aac.aac', Codec.aacADTS],
+          ['${directory.path}/${base}_pcm.wav', Codec.pcm16],
+        ];
+        for (final t in tries) {
+          final path = t[0] as String;
+          final codec = t[1] as Codec;
           try {
-            print('🎤 Trying codec: $codec');
+            print('🎤 Android: trying $codec -> $path');
+            _currentRecordingPath = path;
             await _audioRecorder.startRecorder(
               toFile: _currentRecordingPath!,
               codec: codec,
@@ -218,11 +207,52 @@ class VoiceRecordingService extends GetxController {
               sampleRate: 44100,
             );
             recordingStarted = true;
-            print('✅ Recording started successfully with codec: $codec');
+            print('✅ Android recording started with $codec');
             break;
           } catch (e) {
-            print('❌ Codec $codec failed: $e');
-            continue;
+            print('❌ Android codec $codec failed: $e');
+          }
+        }
+      }
+
+      if (!recordingStarted) {
+        final fileName = 'voice_${DateTime.now().millisecondsSinceEpoch}.wav';
+        _currentRecordingPath = '${directory.path}/$fileName';
+
+        try {
+          print('🎤 Trying default recording (no specific codec)...');
+          await _audioRecorder.startRecorder(
+            toFile: _currentRecordingPath!,
+          );
+          recordingStarted = true;
+          print('✅ Recording started successfully with default settings');
+        } catch (e) {
+          print('❌ Default recording failed: $e');
+
+          final codecsToTry = [
+            Codec.pcm16,
+            Codec.aacADTS,
+            Codec.opusOGG,
+            Codec.opusCAF,
+            Codec.flac,
+            Codec.mp3,
+          ];
+
+          for (final codec in codecsToTry) {
+            try {
+              print('🎤 Trying codec: $codec');
+              await _audioRecorder.startRecorder(
+                toFile: _currentRecordingPath!,
+                codec: codec,
+                bitRate: 128000,
+                sampleRate: 44100,
+              );
+              recordingStarted = true;
+              print('✅ Recording started successfully with codec: $codec');
+              break;
+            } catch (err) {
+              print('❌ Codec $codec failed: $err');
+            }
           }
         }
       }

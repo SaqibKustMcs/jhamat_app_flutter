@@ -1,3 +1,7 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:cloth_shop_flutter/firebase_options.dart';
+import 'package:cloth_shop_flutter/Services/push_notification_service.dart';
 import 'package:cloth_shop_flutter/View/Screens/SplashScreen/splashScreen.dart';
 import 'package:cloth_shop_flutter/View/Screens/LockScreen/lockScreen.dart';
 import 'package:cloth_shop_flutter/Controller/appControllers.dart';
@@ -17,8 +21,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  final push = PushNotificationService();
+  await push.initAfterFirebase();
+  Get.put(push, permanent: true);
+
   // Android 15+ edge-to-edge: transparent system bars + inset reporting for bottom nav / FAB.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(

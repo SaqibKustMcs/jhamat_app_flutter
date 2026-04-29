@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "201816105258",
+    "project_id": "jhamat-app",
+    "storage_bucket": "jhamat-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:201816105258:android:bfc0c31cda335bf3e6fe53",
+        "android_client_info": {
+          "package_name": "com.app.cloth_shop_flutter"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCJOdq3vdDwk6NVgYIUrh95mOocUHujLgo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
