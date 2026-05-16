@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'poll_option_model.dart';
+import '../../../../../Constants/api_constants.dart';
 
 enum PostType {
   text,
@@ -105,13 +106,13 @@ class PostModel {
     // Handle mediaUrls - backend returns single mediaUrl, frontend expects array
     List<String>? mediaUrls;
     if (json['mediaUrls'] != null && json['mediaUrls'] is List) {
-      mediaUrls = (json['mediaUrls'] as List).map((e) => e.toString()).toList();
+      mediaUrls = (json['mediaUrls'] as List).map((e) => ApiConstants.fixMediaUrl(e.toString())).toList();
     } else if (json['mediaUrl'] != null) {
       final mediaUrlValue = json['mediaUrl'];
       if (mediaUrlValue is String && mediaUrlValue.isNotEmpty) {
-        mediaUrls = [mediaUrlValue];
+        mediaUrls = [ApiConstants.fixMediaUrl(mediaUrlValue)];
       } else if (mediaUrlValue is List && mediaUrlValue.isNotEmpty) {
-        mediaUrls = mediaUrlValue.map((e) => e.toString()).toList();
+        mediaUrls = mediaUrlValue.map((e) => ApiConstants.fixMediaUrl(e.toString())).toList();
       }
     }
 

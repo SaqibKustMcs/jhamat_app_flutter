@@ -1,3 +1,5 @@
+import '../../Constants/api_constants.dart';
+
 enum MessageType {
   text,
   image,
@@ -87,7 +89,7 @@ class MessageModel {
       receiverId: _extractId(json['receiverId']),
       messageType: MessageType.fromString(json['messageType'] ?? 'text'),
       messageContent: json['messageContent'] ?? '',
-      mediaUrl: json['mediaUrl'],
+      mediaUrl: ApiConstants.fixMediaUrl(json['mediaUrl']),
       isRead: json['isRead'] ?? false,
       readAt: json['readAt'] != null 
           ? DateTime.parse(json['readAt']) 
@@ -224,7 +226,7 @@ class MessageMetadata {
       fileName: json['fileName'],
       fileSize: json['fileSize'],
       duration: json['duration'],
-      thumbnail: json['thumbnail'],
+      thumbnail: ApiConstants.fixMediaUrl(json['thumbnail']),
     );
   }
 

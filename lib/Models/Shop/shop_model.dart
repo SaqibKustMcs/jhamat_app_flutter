@@ -1,4 +1,5 @@
 import '../Auth/user_model.dart';
+import '../../Constants/api_constants.dart';
 
 /// Shop Model - Represents a shop from the API
 class ShopModel {
@@ -83,8 +84,8 @@ class ShopModel {
       villageId: _extractId(json['villageId']),
       // Handle categoryId - can be string or object
       categoryId: _extractId(json['categoryId']),
-      profileImage: json['profileImage'],
-      coverImage: json['coverImage'],
+      profileImage: ApiConstants.fixMediaUrl(json['profileImage']),
+      coverImage: ApiConstants.fixMediaUrl(json['coverImage']),
       description: json['description'],
       ownerId: extractedOwnerId,
       owner: ownerUser,

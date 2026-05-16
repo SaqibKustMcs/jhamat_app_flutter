@@ -30,4 +30,19 @@ class ApiConstants {
   static Map<String, String> getAuthHeaders(String token) {
     return {...headers, 'Authorization': 'Bearer $token'};
   }
+
+  /// Replaces any old host (local IP, old domain, etc.) in a media URL
+  /// with the current [baseUrl]. Safe to call on null or already-correct URLs.
+  static String fixMediaUrl(String? url) {
+    if (url == null || url.isEmpty) return '';
+    // Already correct
+    if (url.startsWith(baseUrl)) return url;
+    // Replace any old origin (http://... or https://...) up to the path
+    final uri = Uri.tryParse(url);
+    if (uri != null && uri.hasAuthority) {
+      return baseUrl + uri.path + (uri.query.isNotEmpty ? '?${uri.query}' : '');
+    }
+    // Relative path — just prepend baseUrl
+    return '$baseUrl/$url'.replaceAll(RegExp(r'(?<!:)//'), '/');
+  }
 }

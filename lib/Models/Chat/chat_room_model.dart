@@ -1,3 +1,5 @@
+import '../../Constants/api_constants.dart';
+
 class ChatRoomModel {
   final String? id;
   final String buyerId;
@@ -229,7 +231,7 @@ class ShopInfo {
     return ShopInfo(
       id: json['_id'] ?? json['id'] ?? '',
       shopName: json['shopName'] ?? '',
-      profileImage: json['profileImage'] ?? '',
+      profileImage: ApiConstants.fixMediaUrl(json['profileImage']),
     );
   }
 

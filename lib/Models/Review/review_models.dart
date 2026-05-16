@@ -1,3 +1,5 @@
+import '../../Constants/api_constants.dart';
+
 /// Backend: GET /orders/:id/reviewable
 class ReviewableItem {
   final String productId;
@@ -16,7 +18,7 @@ class ReviewableItem {
     return ReviewableItem(
       productId: json['productId']?.toString() ?? '',
       productName: json['productName']?.toString() ?? 'Product',
-      image: json['image']?.toString() ?? '',
+      image: ApiConstants.fixMediaUrl(json['image']?.toString()),
       alreadyReviewed: json['alreadyReviewed'] == true,
     );
   }
