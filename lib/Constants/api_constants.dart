@@ -1,9 +1,8 @@
 class ApiConstants {
   // Base URL - Update this with your backend URL
-  static const String baseUrl =
-      'http://10.254.69.62:3201'; // LAN API — same Wi‑Fi as devices
+  // static const String baseUrl = 'http://10.254.69.62:3201'; // LAN API — same Wi‑Fi as devices
   // static const String baseUrl = 'http://10.0.2.2:3101'; // For Android emulator
-  // static const String baseUrl = 'YOUR_PRODUCTION_URL'; // For production
+  static const String baseUrl = 'https://sakro-nestjs-apis-8ln1.onrender.com'; // Production
 
   // WebSocket URL - Derived from baseUrl
   static const String wsUrl = '$baseUrl/chat'; // WebSocket connection URL
