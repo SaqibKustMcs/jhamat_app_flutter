@@ -15,27 +15,29 @@ class ChatListScreen extends StatefulWidget {
 
 class _ChatListScreenState extends State<ChatListScreen> {
   final ChatController chatController = Get.put(ChatController());
+  final ScrollController _chatRoomsScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
+    _chatRoomsScrollController.addListener(_onChatRoomsScroll);
     // Load chat rooms when screen initializes
     WidgetsBinding.instance.addPostFrameCallback((_) {
       chatController.loadChatRooms();
     });
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    // Refresh chat rooms when returning to this screen
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      chatController.loadChatRooms();
-    });
+  void _onChatRoomsScroll() {
+    if (!_chatRoomsScrollController.hasClients) return;
+    final position = _chatRoomsScrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 160) {
+      chatController.loadMoreChatRooms();
+    }
   }
 
   @override
   void dispose() {
+    _chatRoomsScrollController.dispose();
     // Don't dispose chat controller here as it's global
     super.dispose();
   }
@@ -45,12 +47,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return Scaffold(
       backgroundColor: background.value,
       appBar: AppBar(
+        automaticallyImplyLeading: false,
         backgroundColor: primaryColor.value,
         elevation: 0,
-        leading: InkWell(
-          onTap: () => Get.back(),
-          child: Icon(Icons.arrow_back_ios, color: btnTxtColor.value, size: 20),
-        ),
+        leading: Navigator.of(context).canPop()
+            ? InkWell(
+                onTap: () => Get.back(),
+                child: Icon(Icons.arrow_back_ios, color: btnTxtColor.value, size: 20),
+              )
+            : null,
         title: Text(
           'Messages',
           style: TextStyle(fontSize: 20, fontFamily: "Nunito Sans", fontWeight: FontWeight.w700, color: btnTxtColor.value),
@@ -113,9 +118,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
       margin: EdgeInsets.only(bottom: 16),
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: background.value,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, 4))],
+        border: Border.all(color: lightGrey.value.withOpacity(0.6)),
+        boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.04), blurRadius: 8, offset: Offset(0, 3))],
       ),
       child: Row(
         children: [
@@ -206,9 +212,22 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return RefreshIndicator(
       onRefresh: () => chatController.loadChatRooms(),
       child: ListView.builder(
+        controller: _chatRoomsScrollController,
         padding: EdgeInsets.all(16),
-        itemCount: chatController.chatRooms.length,
+        itemCount: chatController.chatRooms.length + (chatController.isLoadingMoreChatRooms.value ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index >= chatController.chatRooms.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: primaryColor.value),
+                ),
+              ),
+            );
+          }
           final chatRoom = chatController.chatRooms[index];
           return _buildChatRoomCard(chatRoom);
         },
@@ -225,9 +244,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
     return Container(
       margin: EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: background.value,
+        color: cardColor.value,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, 4))],
+        border: Border.all(color: lightGrey.value.withOpacity(0.6)),
+        boxShadow: [BoxShadow(color: darkGrey.value.withOpacity(0.04), blurRadius: 8, offset: Offset(0, 3))],
       ),
       child: Material(
         color: Colors.transparent,
@@ -361,11 +381,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  void _openChatDetail(ChatRoomModel chatRoom) {
+  Future<void> _openChatDetail(ChatRoomModel chatRoom) async {
     // Mark messages as read when opening chat
     chatController.markChatRoomAsRead(chatRoom.id!);
 
-    Get.to(() => ChatDetailScreen(chatRoom: chatRoom));
+    await Get.to(() => ChatDetailScreen(chatRoom: chatRoom));
+    // Single controlled refresh after returning from detail screen.
+    if (mounted) {
+      await chatController.loadChatRooms();
+    }
   }
 
   String _formatTime(DateTime dateTime) {

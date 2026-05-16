@@ -1019,8 +1019,15 @@ class AuthController extends GetxController {
       final result = await _authApiService.updateBiometricStatus(isBiometric: true);
 
       if (result == "OK") {
-        // Update local user data
-        await _loadUserData();
+        // Keep local user cache in sync immediately.
+        final user = currentUser.value;
+        if (user != null) {
+          final updatedUser = user.copyWith(isBiometric: true);
+          currentUser.value = updatedUser;
+          await _authApiService.updateUserData(updatedUser);
+        } else {
+          await _loadUserData();
+        }
 
         controllerToast(
           'Success',
@@ -1057,8 +1064,15 @@ class AuthController extends GetxController {
       final result = await _authApiService.updateBiometricStatus(isBiometric: false);
 
       if (result == "OK") {
-        // Update local user data
-        await _loadUserData();
+        // Keep local user cache in sync immediately.
+        final user = currentUser.value;
+        if (user != null) {
+          final updatedUser = user.copyWith(isBiometric: false);
+          currentUser.value = updatedUser;
+          await _authApiService.updateUserData(updatedUser);
+        } else {
+          await _loadUserData();
+        }
 
         controllerToast(
           'Success',

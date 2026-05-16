@@ -11,6 +11,7 @@ import '../../Services/sharedPrefs.dart';
 class ChatController extends GetxController {
   final ChatApiService _chatApiService = ChatApiService();
   final WebSocketService _webSocketService = WebSocketService();
+  static const int _pageSize = 10;
 
   // Public getter for WebSocketService
   WebSocketService get webSocketService => _webSocketService;
@@ -20,11 +21,17 @@ class ChatController extends GetxController {
   final RxList<MessageModel> messages = <MessageModel>[].obs;
   final RxBool isLoading = false.obs;
   final RxBool isLoadingMessages = false.obs;
+  final RxBool isLoadingMoreChatRooms = false.obs;
+  final RxBool isLoadingMoreMessages = false.obs;
+  final RxBool hasMoreChatRooms = true.obs;
+  final RxBool hasMoreMessages = true.obs;
   final RxString currentChatRoomId = ''.obs;
   final RxString currentUserId = ''.obs;
   final RxInt unreadCount = 0.obs;
   final RxMap<String, bool> typingUsers = <String, bool>{}.obs;
   final RxBool isConnected = false.obs;
+  int _chatRoomsOffset = 0;
+  int _messagesOffset = 0;
 
   // Flag to prevent updates after disposal
   bool _isDisposed = false;
@@ -37,6 +44,7 @@ class ChatController extends GetxController {
   StreamSubscription<int>? _unreadCountSubscription;
   StreamSubscription<String>? _errorSubscription;
   StreamSubscription<bool>? _connectionStatusSubscription;
+  Timer? _chatRoomsRefreshDebounce;
 
   @override
   void onInit() {
@@ -130,13 +138,6 @@ class ChatController extends GetxController {
       _updateChatRoomLastMessage(message);
     });
 
-    // Listen to chat room updates from WebSocket
-    _webSocketService.chatRoomStream.listen((data) {
-      print('🏠 Received chat room update: $data');
-      // Refresh chat rooms when WebSocket sends updates
-      loadChatRooms();
-    });
-
     // Listen to unread count updates from WebSocket
     _webSocketService.unreadCountStream.listen((unreadCount) {
       print('🔢 Received unread count update: $unreadCount');
@@ -163,8 +164,13 @@ class ChatController extends GetxController {
     });
 
     _chatRoomSubscription = _webSocketService.chatRoomStream.listen((data) {
-      // Refresh chat rooms when updated
-      loadChatRooms();
+      // Debounce to avoid frequent full-list reloads that cause UI lag.
+      _chatRoomsRefreshDebounce?.cancel();
+      _chatRoomsRefreshDebounce = Timer(const Duration(milliseconds: 450), () {
+        if (!isLoading.value) {
+          loadChatRooms();
+        }
+      });
     });
 
     _unreadCountSubscription = _webSocketService.unreadCountStream.listen((count) {
@@ -198,12 +204,17 @@ class ChatController extends GetxController {
     _unreadCountSubscription?.cancel();
     _errorSubscription?.cancel();
     _connectionStatusSubscription?.cancel();
+    _chatRoomsRefreshDebounce?.cancel();
   }
 
   /// Load all chat rooms for the current user
-  Future<void> loadChatRooms() async {
+  Future<void> loadChatRooms({bool reset = true}) async {
     try {
-      isLoading.value = true;
+      if (reset) {
+        isLoading.value = true;
+        _chatRoomsOffset = 0;
+        hasMoreChatRooms.value = true;
+      }
       final userId = currentUserId.value;
       if (userId.isEmpty) {
         final storedUserId = await SharedPrefs.getUserId();
@@ -215,8 +226,22 @@ class ChatController extends GetxController {
         }
       }
 
-      final rooms = await _chatApiService.getChatRooms();
-      chatRooms.assignAll(rooms);
+      final rooms = await _chatApiService.getChatRooms(
+        limit: _pageSize,
+        offset: _chatRoomsOffset,
+      );
+
+      if (reset) {
+        chatRooms.assignAll(rooms);
+      } else {
+        final existingIds = chatRooms.map((e) => e.id).toSet();
+        final newItems = rooms.where((e) => !existingIds.contains(e.id)).toList();
+        chatRooms.addAll(newItems);
+      }
+
+      _chatRoomsOffset = chatRooms.length;
+      hasMoreChatRooms.value = rooms.length >= _pageSize;
+      _sortChatRoomsByRecency();
 
       // Calculate total unread count
       _calculateUnreadCount();
@@ -231,16 +256,32 @@ class ChatController extends GetxController {
         margin: const EdgeInsets.all(10),
       );
     } finally {
-      isLoading.value = false;
+      if (reset) {
+        isLoading.value = false;
+      }
+    }
+  }
+
+  Future<void> loadMoreChatRooms() async {
+    if (isLoading.value || isLoadingMoreChatRooms.value || !hasMoreChatRooms.value) return;
+    try {
+      isLoadingMoreChatRooms.value = true;
+      await loadChatRooms(reset: false);
+    } finally {
+      isLoadingMoreChatRooms.value = false;
     }
   }
 
   /// Load messages for a specific chat room
-  Future<void> loadMessages(String chatRoomId) async {
+  Future<void> loadMessages(String chatRoomId, {bool reset = true}) async {
     try {
       print('📨 ChatController.loadMessages called for chatRoomId: $chatRoomId');
-      isLoadingMessages.value = true;
-      currentChatRoomId.value = chatRoomId;
+      if (reset) {
+        isLoadingMessages.value = true;
+        _messagesOffset = 0;
+        hasMoreMessages.value = true;
+        currentChatRoomId.value = chatRoomId;
+      }
 
       // Join the chat room via WebSocket
       print('🚪 Joining chat room via WebSocket...');
@@ -248,20 +289,31 @@ class ChatController extends GetxController {
 
       // Load messages from API (already sorted by backend - newest first)
       print('📡 Fetching messages from API for chatRoomId: $chatRoomId');
-      final messageList = await _chatApiService.getMessages(chatRoomId);
+      final messageList = await _chatApiService.getMessages(
+        chatRoomId,
+        limit: _pageSize,
+        offset: _messagesOffset,
+      );
       print('📨 API returned ${messageList.length} messages');
 
-      // Clear existing messages and add new ones - use assignAll to trigger observable
-      messages.assignAll(messageList);
+      if (reset) {
+        messages.assignAll(messageList);
+      } else {
+        final existingIds = messages.map((e) => e.id).toSet();
+        final olderItems = messageList.where((e) => !existingIds.contains(e.id)).toList();
+        messages.addAll(olderItems);
+      }
+      _messagesOffset = messages.length;
+      hasMoreMessages.value = messageList.length >= _pageSize;
       print('💾 ChatController now has ${messages.length} messages');
 
-      // Mark messages as read
-      print('👁️ Marking messages as read...');
-      await _chatApiService.markMessagesAsRead(chatRoomId);
-      _webSocketService.markMessagesAsRead(chatRoomId);
-
-      // Update local chat room unread count to 0
-      markChatRoomAsRead(chatRoomId);
+      if (reset) {
+        // Mark messages as read on first load
+        print('👁️ Marking messages as read...');
+        await _chatApiService.markMessagesAsRead(chatRoomId);
+        _webSocketService.markMessagesAsRead(chatRoomId);
+        markChatRoomAsRead(chatRoomId);
+      }
       print('✅ loadMessages completed successfully');
     } catch (e) {
       print('❌ Error loading messages: $e');
@@ -275,7 +327,24 @@ class ChatController extends GetxController {
         margin: const EdgeInsets.all(10),
       );
     } finally {
-      isLoadingMessages.value = false;
+      if (reset) {
+        isLoadingMessages.value = false;
+      }
+    }
+  }
+
+  Future<void> loadMoreMessages() async {
+    if (currentChatRoomId.value.isEmpty ||
+        isLoadingMessages.value ||
+        isLoadingMoreMessages.value ||
+        !hasMoreMessages.value) {
+      return;
+    }
+    try {
+      isLoadingMoreMessages.value = true;
+      await loadMessages(currentChatRoomId.value, reset: false);
+    } finally {
+      isLoadingMoreMessages.value = false;
     }
   }
 
@@ -550,6 +619,7 @@ class ChatController extends GetxController {
         unreadCount: updatedUnreadCount,
       );
       chatRooms[roomIndex] = updatedRoom;
+      _sortChatRoomsByRecency();
 
       // Recalculate total unread count
       _calculateUnreadCount();
@@ -590,6 +660,16 @@ class ChatController extends GetxController {
       total += isBuyer ? room.unreadCount.buyer : room.unreadCount.seller;
     }
     unreadCount.value = total;
+  }
+
+  void _sortChatRoomsByRecency() {
+    final sorted = [...chatRooms];
+    sorted.sort((a, b) {
+      final aTime = a.lastMessage?.timestamp ?? a.updatedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bTime = b.lastMessage?.timestamp ?? b.updatedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bTime.compareTo(aTime); // newest first
+    });
+    chatRooms.assignAll(sorted);
   }
 
   /// Get unread count for a specific chat room

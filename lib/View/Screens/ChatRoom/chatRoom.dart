@@ -407,6 +407,7 @@ class _ChatRoomState extends State<ChatRoom> {
 
   @override
   Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     return Scaffold(
       backgroundColor: lightGrey.value,
       body: SafeArea(
@@ -526,7 +527,7 @@ class _ChatRoomState extends State<ChatRoom> {
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
                           Container(
-                            height: 70.93,
+                            height: 70.93 + bottomInset,
                             width: MediaQuery.of(context).size.width,
                             decoration: BoxDecoration(color: lightGrey.value),
                             child: Center(

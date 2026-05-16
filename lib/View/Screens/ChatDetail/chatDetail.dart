@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../Constants/colors.dart';
 import '../../../Controllers/Chat/chat_controller.dart';
@@ -58,6 +59,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   @override
   void initState() {
     super.initState();
+    scrollController.addListener(_onMessagesScroll);
 
     // Initialize voice recording service
     voiceRecordingService = Get.put(VoiceRecordingService());
@@ -121,6 +123,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   @override
   void dispose() {
+    scrollController.removeListener(_onMessagesScroll);
     _typingTimer?.cancel();
     messageController.dispose();
     scrollController.dispose();
@@ -154,6 +157,15 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     super.dispose();
   }
 
+  void _onMessagesScroll() {
+    if (!scrollController.hasClients) return;
+    final position = scrollController.position;
+    // reverse:true -> older messages are reached near maxScrollExtent
+    if (position.pixels >= position.maxScrollExtent - 160) {
+      chatController.loadMoreMessages();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isBuyer = widget.chatRoom.buyerId == chatController.currentUserId.value;
@@ -184,7 +196,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
               }
               Get.back();
             },
-            child: Icon(Icons.arrow_back_ios, color: background.value, size: 20),
+            child: Icon(Icons.arrow_back_ios, color: btnTxtColor.value, size: 20),
           ),
           title: Row(
             children: [
@@ -217,7 +229,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         fontSize: 16,
                         fontFamily: "Nunito Sans",
                         fontWeight: FontWeight.w600,
-                        color: background.value,
+                        color: btnTxtColor.value,
                       ),
                     ),
                     Text(
@@ -226,7 +238,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                         fontSize: 12,
                         fontFamily: "Nunito Sans",
                         fontWeight: FontWeight.w400,
-                        color: background.value.withOpacity(0.8),
+                        color: btnTxtColor.value.withOpacity(0.8),
                       ),
                     ),
                   ],
@@ -237,7 +249,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
           actions: [
             // More options
             PopupMenuButton<String>(
-              icon: Icon(Icons.more_vert, color: background.value),
+              icon: Icon(Icons.more_vert, color: btnTxtColor.value),
               onSelected: (value) {
                 switch (value) {
                   case 'delete':
@@ -255,7 +267,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     children: [
                       Icon(Icons.delete, color: Colors.red, size: 20),
                       SizedBox(width: 8),
-                      Text('Delete Chat'),
+                      Text('Delete Chat', style: TextStyle(color: darkGrey.value)),
                     ],
                   ),
                 ),
@@ -265,7 +277,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
                     children: [
                       Icon(Icons.block, color: Colors.orange, size: 20),
                       SizedBox(width: 8),
-                      Text('Block User'),
+                      Text('Block User', style: TextStyle(color: darkGrey.value)),
                     ],
                   ),
                 ),
@@ -414,12 +426,36 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     return ListView.builder(
       controller: scrollController,
       padding: EdgeInsets.all(16),
-      itemCount: chatController.messages.length,
+      itemCount: chatController.messages.length + (chatController.isLoadingMoreMessages.value ? 1 : 0),
       reverse: true,
       itemBuilder: (context, index) {
+        if (index >= chatController.messages.length) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2.2, color: primaryColor.value),
+              ),
+            ),
+          );
+        }
         final message = chatController.messages[index];
         final isMe = message.senderId == chatController.currentUserId.value;
-        return _buildMessageBubble(message, isMe);
+        final currentDate = message.createdAt ?? DateTime.now();
+        final nextDate = (index + 1 < chatController.messages.length)
+            ? (chatController.messages[index + 1].createdAt ?? DateTime.now())
+            : null;
+        final shouldShowDateDivider =
+            nextDate == null || !_isSameDate(currentDate, nextDate);
+
+        return Column(
+          children: [
+            if (shouldShowDateDivider) _buildDateDivider(currentDate),
+            _buildMessageBubble(message, isMe),
+          ],
+        );
       },
     );
   }
@@ -465,7 +501,7 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   Widget _buildEnhancedMessageBubble(MessageModel message, bool isMe) {
-    final otherBubbleColor = Colors.white;
+    final otherBubbleColor = cardColor.value;
     final otherTextColor = darkGrey.value;
 
     return EnhancedChatBubble(
@@ -666,92 +702,107 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
 
   Widget _buildVoiceMessage(MessageModel message) {
     final isCurrentlyPlaying = _currentlyPlayingMessageId == message.id;
-    final waveHeights = _getWaveHeights(message);
+    final bars = _getWaveHeights(message);
     final totalDurationMs = ((message.metadata?.duration ?? 0) * 1000).clamp(1, 3600000);
-    final progress = isCurrentlyPlaying && _isPlaying
-        ? (_playbackPosition.inMilliseconds / totalDurationMs).clamp(0.0, 1.0)
-        : 0.0;
-    final activeBars = (waveHeights.length * progress).floor();
+    final playedMs = isCurrentlyPlaying ? _playbackPosition.inMilliseconds.clamp(0, totalDurationMs) : 0;
+    final progress = (playedMs / totalDurationMs).clamp(0.0, 1.0);
+    final activeBars = (bars.length * progress).floor();
+    final durationText = message.metadata?.duration != null
+        ? _formatDuration(message.metadata!.duration!)
+        : '00:00';
 
     return GestureDetector(
       onTap: () => _toggleVoicePlayback(message),
       child: Container(
-        padding: EdgeInsets.all(12),
+        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: lightGrey.value,
-          borderRadius: BorderRadius.circular(8),
-          border: isCurrentlyPlaying ? Border.all(color: primaryColor.value, width: 2) : null,
+          color: cardColor.value,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: isCurrentlyPlaying ? primaryColor.value.withOpacity(0.35) : lightGrey.value),
         ),
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 34,
+              height: 34,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: primaryColor.value.withOpacity(0.12),
+                color: primaryColor.value,
               ),
               child: Icon(
                 isCurrentlyPlaying && _isPlaying ? Icons.pause : Icons.play_arrow,
-                color: primaryColor.value,
-                size: 20,
+                color: Colors.white,
+                size: 18,
               ),
             ),
-            SizedBox(width: 8),
+            SizedBox(width: 10),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Row(
-                    children: List.generate(waveHeights.length, (index) {
-                      final isActive = isCurrentlyPlaying && index <= activeBars;
-                      return AnimatedContainer(
-                        duration: Duration(milliseconds: 120),
-                        margin: EdgeInsets.only(right: 3),
-                        width: 3,
-                        height: waveHeights[index],
-                        decoration: BoxDecoration(
-                          color: isActive ? primaryColor.value : grey2.value.withOpacity(0.55),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      );
-                    }),
-                  ),
-                  SizedBox(height: 6),
-                  if (message.metadata?.duration != null)
-                    Text(
-                      _formatDuration(message.metadata!.duration!),
-                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
-                    )
-                  else
-                    Text(
-                      'Voice Message',
-                      style: TextStyle(fontSize: 12, fontFamily: "Nunito Sans", color: grey2.value),
+                  Expanded(
+                    child: SizedBox(
+                      height: 26,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: List.generate(bars.length, (i) {
+                          final isPlayed = i <= activeBars;
+                          return AnimatedContainer(
+                            duration: Duration(milliseconds: 120),
+                            width: 2.6,
+                            height: bars[i],
+                            decoration: BoxDecoration(
+                              color: isPlayed ? primaryColor.value : grey2.value.withOpacity(0.35),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          );
+                        }),
+                      ),
                     ),
+                  ),
+                  SizedBox(width: 10),
+                  Text(
+                    durationText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontFamily: "Nunito Sans",
+                      fontWeight: FontWeight.w600,
+                      color: grey2.value,
+                    ),
+                  ),
                 ],
               ),
             ),
-            // if (isCurrentlyPlaying && _isPlaying)
-            //   SizedBox(
-            //     width: 20,
-            //     height: 20,
-            //     child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
-            //   )
-            // else
-            //   Icon(isCurrentlyPlaying ? Icons.pause : Icons.play_arrow, color: primaryColor.value),
           ],
         ),
       ),
     );
   }
 
+  List<double> _getWaveHeights(MessageModel message) {
+    final seedString = [
+      message.id ?? '',
+      message.mediaUrl ?? '',
+      message.createdAt?.millisecondsSinceEpoch.toString() ?? '',
+      message.metadata?.duration?.toString() ?? '',
+      message.metadata?.fileSize?.toString() ?? '',
+      message.messageContent,
+    ].join('|');
+    final seed = seedString.hashCode.abs();
+    return List<double>.generate(22, (index) {
+      final v = ((seed + (index * 53) + (index * index * 7)) % 14) + 3; // 3..16
+      return v.toDouble();
+    });
+  }
+
   Widget _buildMessageInput() {
+    final bottomInset = MediaQuery.of(context).viewPadding.bottom;
     return Container(
-      padding: EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
       decoration: BoxDecoration(
         color: background.value,
         boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: Offset(0, -2)),
+          BoxShadow(color: darkGrey.value.withOpacity(0.06), blurRadius: 10, offset: Offset(0, -2)),
         ],
       ),
       child: Row(
@@ -1160,18 +1211,46 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
   }
 
   String _formatMessageTime(DateTime dateTime) {
-    final now = DateTime.now();
-    final difference = now.difference(dateTime);
+    return DateFormat('hh:mm a').format(dateTime);
+  }
 
-    if (difference.inDays > 0) {
-      return '${dateTime.day}/${dateTime.month}';
-    } else if (difference.inHours > 0) {
-      return '${difference.inHours}h';
-    } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes}m';
-    } else {
-      return 'now';
-    }
+  Widget _buildDateDivider(DateTime dateTime) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: grey1.value)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              _formatDateDividerText(dateTime),
+              style: TextStyle(
+                fontSize: 12,
+                fontFamily: "Nunito Sans",
+                fontWeight: FontWeight.w600,
+                color: grey2.value,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(color: grey1.value)),
+        ],
+      ),
+    );
+  }
+
+  String _formatDateDividerText(DateTime dateTime) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final msgDay = DateTime(dateTime.year, dateTime.month, dateTime.day);
+    final yesterday = today.subtract(Duration(days: 1));
+
+    if (msgDay == today) return 'Today';
+    if (msgDay == yesterday) return 'Yesterday';
+    return DateFormat('dd MMM yyyy').format(dateTime);
+  }
+
+  bool _isSameDate(DateTime a, DateTime b) {
+    return a.year == b.year && a.month == b.month && a.day == b.day;
   }
 
   String _formatDuration(int seconds) {
@@ -2006,21 +2085,6 @@ class _ChatDetailScreenState extends State<ChatDetailScreen> {
     }
   }
 
-  List<double> _getWaveHeights(MessageModel message) {
-    final seedString = [
-      message.id ?? '',
-      message.mediaUrl ?? '',
-      message.createdAt?.millisecondsSinceEpoch.toString() ?? '',
-      message.metadata?.duration?.toString() ?? '',
-      message.metadata?.fileSize?.toString() ?? '',
-      message.messageContent,
-    ].join('|');
-    final seed = seedString.hashCode.abs();
-    return List<double>.generate(22, (index) {
-      final v = ((seed + (index * 53) + (index * index * 7)) % 14) + 3; // 3..16
-      return v.toDouble();
-    });
-  }
 
   Future<void> _playVoiceSource(String source) async {
     if (source.startsWith('http')) {

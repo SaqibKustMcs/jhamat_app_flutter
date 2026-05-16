@@ -68,11 +68,14 @@ class ChatApiService {
   }
 
   /// Get all chat rooms for the authenticated user
-  Future<List<ChatRoomModel>> getChatRooms() async {
+  Future<List<ChatRoomModel>> getChatRooms({int limit = 10, int offset = 0}) async {
     try {
       print('📋 Getting chat rooms for authenticated user');
 
-      final result = await _dataService.genericDioGetCall('/chat/list');
+      final result = await _dataService.genericDioGetCall(
+        '/chat/list',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
 
       if (result != null && result.statusCode != null && result.statusCode! <= 201) {
         print('✅ Chat rooms retrieved successfully');
@@ -136,12 +139,19 @@ class ChatApiService {
   }
 
   /// Get messages in a chat room
-  Future<List<MessageModel>> getMessages(String chatRoomId) async {
+  Future<List<MessageModel>> getMessages(
+    String chatRoomId, {
+    int limit = 10,
+    int offset = 0,
+  }) async {
     try {
       print('📨 Getting messages for chat room: $chatRoomId');
       print('📡 API URL: /chat/messages/$chatRoomId');
 
-      final result = await _dataService.genericDioGetCall('/chat/messages/$chatRoomId');
+      final result = await _dataService.genericDioGetCall(
+        '/chat/messages/$chatRoomId',
+        queryParameters: {'limit': limit, 'offset': offset},
+      );
 
       print('📡 API Response status: ${result?.statusCode}');
       print('📡 API Response data type: ${result?.data.runtimeType}');

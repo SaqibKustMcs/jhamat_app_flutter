@@ -90,7 +90,9 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) {
+        return AlertDialog(
+        backgroundColor: background.value,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Logout Device',
@@ -136,7 +138,8 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
             ),
           ),
         ],
-      ),
+      );
+      },
     );
 
     if (confirmed == true) {
@@ -178,7 +181,9 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
+      builder: (context) {
+        return AlertDialog(
+        backgroundColor: background.value,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Logout All Devices',
@@ -224,7 +229,8 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
             ),
           ),
         ],
-      ),
+      );
+      },
     );
 
     if (confirmed == true) {
@@ -311,15 +317,15 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
+                            color: primaryColor.value.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.blue.shade200),
+                            border: Border.all(color: primaryColor.value.withOpacity(0.25)),
                           ),
                           child: Row(
                             children: [
                               Icon(
                                 Icons.info_outline,
-                                color: Colors.blue.shade700,
+                                color: primaryColor.value,
                                 size: 24,
                               ),
                               const SizedBox(width: 12),
@@ -330,7 +336,7 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
                                     fontSize: 13,
                                     fontFamily: "Nunito Sans",
                                     fontWeight: FontWeight.w400,
-                                    color: Colors.blue.shade900,
+                                    color: darkGrey.value,
                                   ),
                                 ),
                               ),
@@ -377,7 +383,9 @@ class _ManageDevicesScreenState extends State<ManageDevicesScreen> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isCurrentDevice ? primaryColor.value.withOpacity(0.1) : Colors.white,
+        color: isCurrentDevice
+            ? primaryColor.value.withOpacity(0.1)
+            : background.value,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isCurrentDevice ? primaryColor.value : lightGrey.value,

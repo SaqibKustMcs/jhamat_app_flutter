@@ -75,6 +75,7 @@ class _SecuritySettingsState extends State<SecuritySettings> {
 
   Future<void> _loadSettings() async {
     final prefs = await SharedPreferences.getInstance();
+    await authController.reloadUserData();
 
     // Get biometric status from backend (via user model)
     final backendBiometricStatus = authController.isBiometricEnabled;
