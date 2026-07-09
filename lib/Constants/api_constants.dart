@@ -31,18 +31,44 @@ class ApiConstants {
     return {...headers, 'Authorization': 'Bearer $token'};
   }
 
-  /// Replaces any old host (local IP, old domain, etc.) in a media URL
-  /// with the current [baseUrl]. Safe to call on null or already-correct URLs.
+  /// Normalizes media URLs for display.
+  /// - Cloudinary / external HTTPS URLs → unchanged
+  /// - Legacy LAN IP URLs → rewritten to [baseUrl]
+  /// - Relative paths → prefixed with [baseUrl]
   static String fixMediaUrl(String? url) {
     if (url == null || url.isEmpty) return '';
-    // Already correct
-    if (url.startsWith(baseUrl)) return url;
-    // Replace any old origin (http://... or https://...) up to the path
-    final uri = Uri.tryParse(url);
-    if (uri != null && uri.hasAuthority) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return '';
+
+    final uri = Uri.tryParse(trimmed);
+
+    // Relative path (no scheme/host) — prepend API base
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
+      final path = trimmed.startsWith('/') ? trimmed : '/$trimmed';
+      return '$baseUrl$path';
+    }
+
+    final host = uri.host.toLowerCase();
+
+    // Cloudinary and other external CDNs — never rewrite
+    if (host.contains('cloudinary.com')) {
+      return trimmed;
+    }
+
+    // Legacy local/LAN backend URLs → current API
+    if (_isLegacyLocalHost(host)) {
       return baseUrl + uri.path + (uri.query.isNotEmpty ? '?${uri.query}' : '');
     }
-    // Relative path — just prepend baseUrl
-    return '$baseUrl/$url'.replaceAll(RegExp(r'(?<!:)//'), '/');
+
+    // Already on current API or any other external host — use as-is
+    return trimmed;
+  }
+
+  static bool _isLegacyLocalHost(String host) {
+    if (host == 'localhost' || host == '127.0.0.1') return true;
+    if (host.startsWith('10.')) return true;
+    if (host.startsWith('192.168.')) return true;
+    if (host.startsWith('172.')) return true;
+    return false;
   }
 }
