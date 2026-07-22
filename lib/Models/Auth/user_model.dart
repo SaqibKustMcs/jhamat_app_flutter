@@ -1,3 +1,5 @@
+import 'package:cloth_shop_flutter/Constants/api_constants.dart';
+
 class UserModel {
   final String? id;
   final String? email;
@@ -69,7 +71,7 @@ class UserModel {
       village: json['village'],
       country: json['country'],
       homeAddress: json['homeAddress'],
-      profilePic: json['profilePic'],
+      profilePic: ApiConstants.fixMediaUrl(json['profilePic']),
       zipcode: json['zipcode'],
       userLevel: json['userLevel'] ?? 'beginner',
       userStatus: json['userStatus'] ?? 'active',

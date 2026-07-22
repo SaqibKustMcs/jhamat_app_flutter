@@ -4,6 +4,7 @@ import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Cart/cart_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Order/order_controller.dart';
 import 'package:cloth_shop_flutter/Models/Order/order_model.dart';
+import 'package:cloth_shop_flutter/Services/stripe_payment_service.dart';
 import 'package:cloth_shop_flutter/View/Screens/OrderSuccess/order_success_screen.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:dotted_line/dotted_line.dart';
@@ -35,6 +36,7 @@ class _CheckoutState extends State<Checkout> {
   // 0 = Shipping, 1 = Review
   final _step = 0.obs;
   final _pageCtrl = PageController();
+  final _paymentMethod = PaymentMethod.cashOnDelivery.obs;
 
   // ── Totals ────────────────────────────────────────────────────────────────
   static const double _deliveryFee = 10.0;
@@ -100,6 +102,11 @@ class _CheckoutState extends State<Checkout> {
       country: _countryCtrl.value,
     );
 
+    if (_paymentMethod.value == PaymentMethod.stripe) {
+      await _placeStripeOrder(shippingAddress);
+      return;
+    }
+
     final order = await _orderController.createOrder(
       shippingAddress: shippingAddress,
       paymentMethod: PaymentMethod.cashOnDelivery,
@@ -121,6 +128,64 @@ class _CheckoutState extends State<Checkout> {
         backgroundColor: Colors.red.shade600,
         textColor: Colors.white,
       );
+    }
+  }
+
+  Future<void> _placeStripeOrder(ShippingAddress shippingAddress) async {
+    final shopIds = _cartController.cartItems.map((i) => i.product.shopId).whereType<String>().toSet();
+    if (shopIds.length > 1) {
+      Fluttertoast.showToast(
+        msg: 'Card payment supports one shop at a time. Remove items from other shops.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange.shade700,
+        textColor: Colors.white,
+      );
+      return;
+    }
+
+    final order = await _orderController.createOrder(
+      shippingAddress: shippingAddress,
+      paymentMethod: PaymentMethod.stripe,
+      clearCart: false,
+    );
+
+    if (order == null || order.id == null) {
+      Fluttertoast.showToast(
+        msg: 'Failed to create order. Please try again.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.red.shade600,
+        textColor: Colors.white,
+      );
+      return;
+    }
+
+    final paid = await StripePaymentService().payForOrder(
+      context: context,
+      orderId: order.id!,
+      amount: order.total ?? _total,
+      currency: order.currency ?? _currency,
+    );
+
+    if (!mounted) return;
+
+    if (paid) {
+      _cartController.clearCart();
+      Get.off(
+        () => OrderSuccessScreen(
+          orderNumber: order.orderNumber ?? 'N/A',
+          totalAmount: order.total ?? _total,
+          currency: order.currency ?? _currency,
+        ),
+        transition: Transition.fadeIn,
+      );
+    } else {
+      Fluttertoast.showToast(
+        msg: 'Payment not completed. Your order is saved — you can pay later or cancel it.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange.shade700,
+        textColor: Colors.white,
+      );
+      Get.back();
     }
   }
 
@@ -209,6 +274,7 @@ class _CheckoutState extends State<Checkout> {
                     discount: _discount,
                     total: _total,
                     currency: _currency,
+                    paymentMethod: _paymentMethod,
                     onPlaceOrder: _placeOrder,
                   ),
                 ],
@@ -413,6 +479,7 @@ class _ReviewPage extends StatelessWidget {
   final RxString countryCtrl;
   final double subtotal, deliveryFee, discount, total;
   final String currency;
+  final Rx<PaymentMethod> paymentMethod;
   final VoidCallback onPlaceOrder;
 
   const _ReviewPage({
@@ -429,6 +496,7 @@ class _ReviewPage extends StatelessWidget {
     required this.discount,
     required this.total,
     required this.currency,
+    required this.paymentMethod,
     required this.onPlaceOrder,
   });
 
@@ -498,35 +566,28 @@ class _ReviewPage extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // ── Payment method card ────────────────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: lightGrey.value,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: greenCardColor.value.withOpacity(0.3)),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(color: greenCardColor.value.withOpacity(0.12), shape: BoxShape.circle),
-                  child: Icon(Icons.payments_outlined, color: greenCardColor.value, size: 20),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Payment Method', style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value)),
-                    Text('Cash on Delivery',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
-                  ],
-                ),
-                const Spacer(),
-                Icon(Icons.check_circle_rounded, color: greenCardColor.value, size: 20),
-              ],
-            ),
-          ),
+          // ── Payment method selection ─────────────────────────────────
+          Text('Payment Method', style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value)),
+          const SizedBox(height: 10),
+          Obx(() => Column(
+                children: [
+                  _PaymentOptionTile(
+                    title: 'Cash on Delivery',
+                    subtitle: 'Pay when your order arrives',
+                    icon: Icons.payments_outlined,
+                    selected: paymentMethod.value == PaymentMethod.cashOnDelivery,
+                    onTap: () => paymentMethod.value = PaymentMethod.cashOnDelivery,
+                  ),
+                  const SizedBox(height: 10),
+                  _PaymentOptionTile(
+                    title: 'Credit / Debit Card',
+                    subtitle: 'Secure payment via Stripe (5% platform fee)',
+                    icon: Icons.credit_card_rounded,
+                    selected: paymentMethod.value == PaymentMethod.stripe,
+                    onTap: () => paymentMethod.value = PaymentMethod.stripe,
+                  ),
+                ],
+              )),
           const SizedBox(height: 14),
 
           // ── Order summary ──────────────────────────────────────────────
@@ -551,8 +612,9 @@ class _ReviewPage extends StatelessWidget {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2.5, valueColor: AlwaysStoppedAnimation(Colors.white)),
                         )
-                      : const Text('Place Order',
-                          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white)),
+                      : Obx(() => Text(
+                          paymentMethod.value == PaymentMethod.stripe ? 'Pay with Card' : 'Place Order',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white))),
                 ),
               )),
 
@@ -719,6 +781,68 @@ class _Field extends StatelessWidget {
         focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: primaryColor.value)),
         errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
         focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Colors.red)),
+      ),
+    );
+  }
+}
+
+class _PaymentOptionTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _PaymentOptionTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: lightGrey.value,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? primaryColor.value : grey2.value.withOpacity(0.12),
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: (selected ? primaryColor : greenCardColor).value.withOpacity(0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: selected ? primaryColor.value : greenCardColor.value, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+                  Text(subtitle, style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: grey2.value)),
+                ],
+              ),
+            ),
+            Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: selected ? primaryColor.value : grey2.value,
+              size: 22,
+            ),
+          ],
+        ),
       ),
     );
   }

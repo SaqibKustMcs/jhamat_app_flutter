@@ -34,7 +34,12 @@ class OrderController extends GetxController {
   }
 
   /// Create order from cart
-  Future<OrderModel?> createOrder({required ShippingAddress shippingAddress, required PaymentMethod paymentMethod, String? notes}) async {
+  Future<OrderModel?> createOrder({
+    required ShippingAddress shippingAddress,
+    required PaymentMethod paymentMethod,
+    String? notes,
+    bool clearCart = true,
+  }) async {
     try {
       isCreatingOrder.value = true;
 
@@ -134,25 +139,28 @@ class OrderController extends GetxController {
         return null;
       }
 
-      // Clear cart after successful order creation
-      _cartController.clearCart();
+      if (clearCart) {
+        _cartController.clearCart();
+      }
 
       // Refresh orders
       await fetchBuyerOrders();
 
       isCreatingOrder.value = false;
 
-      // Show success message
-      controllerToast(
-        'Order Created',
-        'Your order has been placed successfully',
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: greenCardColor.value,
-        colorText: btnTxtColor.value,
-        margin: const EdgeInsets.all(10),
-        duration: const Duration(seconds: 2),
-        icon: Icon(Icons.check_circle, color: btnTxtColor.value),
-      );
+      if (clearCart) {
+        // Show success message
+        controllerToast(
+          'Order Created',
+          'Your order has been placed successfully',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: greenCardColor.value,
+          colorText: btnTxtColor.value,
+          margin: const EdgeInsets.all(10),
+          duration: const Duration(seconds: 2),
+          icon: Icon(Icons.check_circle, color: btnTxtColor.value),
+        );
+      }
 
       return createdOrders.first; // Return first order (or handle multiple orders)
     } catch (e) {

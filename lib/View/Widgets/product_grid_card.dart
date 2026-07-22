@@ -39,7 +39,17 @@ class ProductGridCard extends StatelessWidget {
       ),
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        decoration: BoxDecoration(color: lightGrey.value, borderRadius: BorderRadius.circular(6)),
+        decoration: BoxDecoration(
+          color: background.value,
+          borderRadius: BorderRadius.circular(8),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -50,10 +60,10 @@ class ProductGridCard extends StatelessWidget {
                   height: 112.5,
                   width: double.infinity,
                   decoration: BoxDecoration(
-                    borderRadius: const BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                    borderRadius: const BorderRadius.only(topRight: Radius.circular(8), topLeft: Radius.circular(8)),
                   ),
                   child: ClipRRect(
-                    borderRadius: const BorderRadius.only(topRight: Radius.circular(6), topLeft: Radius.circular(6)),
+                    borderRadius: const BorderRadius.only(topRight: Radius.circular(8), topLeft: Radius.circular(8)),
                     child: imageUrl != null && imageUrl.isNotEmpty
                         ? CachedNetworkImage(
                             imageUrl: imageUrl,

@@ -196,6 +196,14 @@ class AuthController extends GetxController {
     profileZipcodeError.value = '';
   }
 
+  /// Village picker on complete-profile screen (update after bottom sheet closes).
+  void selectProfileVillage(VillageModel village) {
+    profileSelectedVillage.value = village;
+    if (profileVillageError.value.isNotEmpty) {
+      profileVillageError.value = '';
+    }
+  }
+
   /// Clear error on field change
   void clearNameError() {
     if (nameError.value.isNotEmpty) {

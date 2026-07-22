@@ -25,6 +25,10 @@ class ShopModel {
   /// Total product reviews across the shop (API).
   int? reviewCount;
 
+  /// Stripe Connect — seller payout account.
+  bool? stripeOnboardingComplete;
+  bool? stripePayoutsEnabled;
+
   ShopModel({
     this.id,
     this.shopName,
@@ -44,6 +48,8 @@ class ShopModel {
     this.updatedAt,
     this.rating,
     this.reviewCount,
+    this.stripeOnboardingComplete,
+    this.stripePayoutsEnabled,
   });
 
   /// Convert JSON to ShopModel
@@ -100,6 +106,8 @@ class ShopModel {
       updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,
       rating: json['rating'] != null ? (json['rating'] as num).toDouble() : null,
       reviewCount: json['reviewCount'] != null ? (json['reviewCount'] as num).toInt() : null,
+      stripeOnboardingComplete: json['stripeOnboardingComplete'] as bool?,
+      stripePayoutsEnabled: json['stripePayoutsEnabled'] as bool?,
     );
   }
 

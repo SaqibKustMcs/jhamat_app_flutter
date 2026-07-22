@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:cloth_shop_flutter/utils/controller_toast.dart';
 import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../Constants/colors.dart';
 import '../../../Models/Shop/shop_model.dart';
 import '../../../Controllers/Shop/shop_controller.dart';
 import '../../../Controllers/Order/order_controller.dart';
 import '../../../Models/Order/order_model.dart';
+import '../../../Services/Api/stripe_api_service.dart';
 import '../AddProduct/addProduct.dart';
 
 class ShopHub extends StatefulWidget {
@@ -22,6 +24,9 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final shopController = Get.find<ShopController>();
   final orderController = Get.find<OrderController>();
+  final _stripeApi = StripeApiService();
+  Map<String, dynamic>? _stripeStatus;
+  bool _stripeLoading = false;
 
   @override
   void initState() {
@@ -35,8 +40,37 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
         shopController.fetchShopProducts(widget.shop.id!);
         // Fetch orders for this shop
         orderController.fetchSellerOrders(shopId: widget.shop.id!);
+        _loadStripeStatus();
       });
     }
+  }
+
+  Future<void> _loadStripeStatus() async {
+    if (widget.shop.id == null) return;
+    setState(() => _stripeLoading = true);
+    final status = await _stripeApi.getConnectStatus(widget.shop.id!);
+    if (mounted) {
+      setState(() {
+        _stripeStatus = status;
+        _stripeLoading = false;
+      });
+    }
+  }
+
+  Future<void> _connectStripe() async {
+    if (widget.shop.id == null) return;
+    setState(() => _stripeLoading = true);
+    final url = await _stripeApi.startConnectOnboarding(shopId: widget.shop.id!);
+    setState(() => _stripeLoading = false);
+    if (url == null) {
+      controllerToast('Stripe', 'Could not start payout setup. Check Stripe keys on server.', snackPosition: SnackPosition.BOTTOM);
+      return;
+    }
+    final uri = Uri.parse(url);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    }
+    await _loadStripeStatus();
   }
 
   void _handleTabChange() {
@@ -1518,6 +1552,74 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
     return sorted.take(5).map((e) => {'name': nameMap[e.key]!, 'qty': e.value}).toList();
   }
 
+  Widget _buildStripePayoutCard() {
+    final connected = _stripeStatus?['connected'] == true;
+    final ready = _stripeStatus?['chargesEnabled'] == true;
+    final onboardingDone = _stripeStatus?['onboardingComplete'] == true;
+
+    String statusText;
+    Color statusColor;
+    if (_stripeLoading) {
+      statusText = 'Checking…';
+      statusColor = grey2.value;
+    } else if (ready) {
+      statusText = 'Ready to receive card payments';
+      statusColor = Colors.green.shade700;
+    } else if (connected && onboardingDone) {
+      statusText = 'Stripe reviewing your account';
+      statusColor = Colors.orange.shade800;
+    } else if (connected) {
+      statusText = 'Finish Stripe setup to accept cards';
+      statusColor = Colors.orange.shade800;
+    } else {
+      statusText = 'Connect Stripe to receive online payments (95% to you, 5% platform fee)';
+      statusColor = grey2.value;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: background.value,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: primaryColor.value.withOpacity(0.25)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_balance_wallet_outlined, color: primaryColor.value),
+              const SizedBox(width: 8),
+              Text('Payouts (Stripe)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: darkGrey.value)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(statusText, style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: statusColor)),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _stripeLoading ? null : _connectStripe,
+              icon: _stripeLoading
+                  ? SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: background.value))
+                  : Icon(ready ? Icons.refresh : Icons.link, size: 18),
+              label: Text(ready ? 'Update Stripe account' : 'Connect Stripe', style: TextStyle(fontFamily: 'Nunito Sans', fontWeight: FontWeight.w600)),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryColor.value,
+                foregroundColor: background.value,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   String _formatCurrency(double v) {
     final currency = orderController.sellerOrders.isNotEmpty ? (orderController.sellerOrders.first.currency) : 'PKR';
     if (v >= 1000000) return '$currency ${(v / 1000000).toStringAsFixed(1)}M';
@@ -1541,6 +1643,7 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
             await Future.wait([
               shopController.fetchShopProducts(widget.shop.id!),
               orderController.fetchSellerOrders(shopId: widget.shop.id!),
+              _loadStripeStatus(),
             ]);
           }
         },
@@ -1550,6 +1653,8 @@ class _ShopHubState extends State<ShopHub> with SingleTickerProviderStateMixin {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _buildStripePayoutCard(),
+              const SizedBox(height: 16),
 
               // ── Summary Cards Row 1 ──────────────────────────────────
               Row(

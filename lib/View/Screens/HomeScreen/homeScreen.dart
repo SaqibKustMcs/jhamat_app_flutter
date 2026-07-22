@@ -530,10 +530,12 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Build loading state for shops
   Widget _buildShopsLoadingState() {
-    return Container(
-      height: 200,
+    return SizedBox(
+      height: 212,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(bottom: 12),
         itemCount: 3,
         itemBuilder: (context, index) {
           return Skeletonizer(
@@ -585,14 +587,18 @@ class _HomeScreenState extends State<HomeScreen> {
 
   /// Build shops list
   Widget _buildShopsList() {
-    return Container(
-      height: 230,
+    return SizedBox(
+      height: 212,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.only(bottom: 12),
         itemCount: shopController.allShops.length,
         itemBuilder: (context, index) {
           final shop = shopController.allShops[index];
-          return RepaintBoundary(child: ShopCard(shop: shop, width: 160, height: 200));
+          return RepaintBoundary(
+            child: ShopCard(shop: shop, width: 160, height: 200),
+          );
         },
       ),
     );
@@ -654,11 +660,12 @@ class _HomeScreenState extends State<HomeScreen> {
       child: GridView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
+        clipBehavior: Clip.none,
         gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: 300,
           mainAxisExtent: 220,
-          crossAxisSpacing: 9,
-          mainAxisSpacing: 9,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
         ),
         itemCount: 6,
         itemBuilder: (context, index) {
@@ -748,11 +755,12 @@ class _HomeScreenState extends State<HomeScreen> {
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
+            clipBehavior: Clip.none,
             gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: 300,
               mainAxisExtent: 225,
-              crossAxisSpacing: 9,
-              mainAxisSpacing: 9,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
             ),
             itemCount: shopController.featuredProducts.length,
             itemBuilder: (context, index) {

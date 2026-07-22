@@ -1,3 +1,5 @@
+import 'package:cloth_shop_flutter/Constants/api_constants.dart';
+
 class ProductModel {
   final String? id;
   final String? shopId;
@@ -75,7 +77,9 @@ class ProductModel {
       subCategoryId: _extractId(json['subCategoryId']),
       name: json['name'],
       description: json['description'],
-      images: json['images'] != null ? List<String>.from(json['images']) : null,
+      images: json['images'] != null
+          ? List<String>.from(json['images']).map(ApiConstants.fixMediaUrl).toList()
+          : null,
       video: json['video'],
       price: json['price']?.toDouble(),
       discountPrice: json['discountPrice']?.toDouble(),

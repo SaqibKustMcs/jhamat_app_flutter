@@ -200,16 +200,15 @@ class _CompleteProfileState extends State<CompleteProfile> {
                                         )
                                       : ListView.separated(
                                           itemCount: filtered.length,
-                                          separatorBuilder: (_, __) => Divider(height: 1, color: grey2.value.withValues(alpha: 0.25)),
+                                          separatorBuilder: (_, __) => Divider(height: 1, color: grey2.value.withOpacity(0.25)),
                                           itemBuilder: (context, index) {
                                             final village = filtered[index];
                                             return InkWell(
                                               onTap: () {
-                                                auth.profileSelectedVillage.value = village;
-                                                if (auth.profileVillageError.value.isNotEmpty) {
-                                                  auth.profileVillageError.value = '';
-                                                }
                                                 Navigator.of(sheetContext).pop();
+                                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                                  auth.selectProfileVillage(village);
+                                                });
                                               },
                                               child: Padding(
                                                 padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
@@ -484,56 +483,50 @@ class _CompleteProfileState extends State<CompleteProfile> {
                         _fieldLabel('Village'),
                         const SizedBox(height: 8),
                         Obx(
-                          () {
-                            controller.profileSelectedVillage.value;
-                            final err = controller.profileVillageError.value.isNotEmpty;
-                            return _loadingVillages
-                                ? Container(
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(vertical: 14),
-                                    decoration: _profileFieldBoxDecoration(hasError: false),
-                                    child: SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+                          () => _loadingVillages
+                              ? Container(
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  decoration: _profileFieldBoxDecoration(hasError: false),
+                                  child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+                                  ),
+                                )
+                              : GestureDetector(
+                                  onTap: _villages.isEmpty ? null : () => _showVillageBottomSheet(context, controller),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                    decoration: _profileFieldBoxDecoration(
+                                      hasError: controller.profileVillageError.value.isNotEmpty,
                                     ),
-                                  )
-                                : Material(
-                                    color: Colors.transparent,
-                                    child: InkWell(
-                                      onTap: _villages.isEmpty ? null : () => _showVillageBottomSheet(context, controller),
-                                      borderRadius: BorderRadius.circular(16),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                        decoration: _profileFieldBoxDecoration(hasError: err),
-                                        child: Row(
-                                          children: [
-                                            Padding(
-                                              padding: const EdgeInsets.symmetric(vertical: 11.0, horizontal: 8),
-                                              child: Icon(Icons.location_city_outlined, color: placeholderColor),
-                                            ),
-                                            Expanded(
-                                              child: Text(
-                                                controller.profileSelectedVillage.value?.name ?? 'Select village',
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontWeight: FontWeight.w600,
-                                                  letterSpacing: 1,
-                                                  fontSize: 16,
-                                                  fontFamily: 'Nunito Sans',
-                                                  color: controller.profileSelectedVillage.value != null
-                                                      ? textHeadingColor.value
-                                                      : placeholderColor,
-                                                ),
-                                              ),
-                                            ),
-                                            Icon(Icons.keyboard_arrow_down_rounded, color: grey2.value),
-                                          ],
+                                    child: Row(
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 11.0, horizontal: 8),
+                                          child: Icon(Icons.location_city_outlined, color: placeholderColor),
                                         ),
-                                      ),
+                                        Expanded(
+                                          child: Text(
+                                            controller.profileSelectedVillage.value?.name ?? 'Select village',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                              letterSpacing: 1,
+                                              fontSize: 16,
+                                              fontFamily: 'Nunito Sans',
+                                              color: controller.profileSelectedVillage.value != null
+                                                  ? textHeadingColor.value
+                                                  : placeholderColor,
+                                            ),
+                                          ),
+                                        ),
+                                        Icon(Icons.keyboard_arrow_down_rounded, color: grey2.value),
+                                      ],
                                     ),
-                                  );
-                          },
+                                  ),
+                                ),
                         ),
                       ],
                     ),

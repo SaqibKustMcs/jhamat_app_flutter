@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cloth_shop_flutter/Constants/api_constants.dart';
 
 enum BannerType { carousel, modal }
 
@@ -50,7 +51,7 @@ class BannerModel {
       id: json['id'] ?? json['_id'],
       type: json['type'] == 'modal' ? BannerType.modal : BannerType.carousel,
       title: json['title'] ?? '',
-      imageUrl: json['imageUrl'] ?? '',
+      imageUrl: ApiConstants.fixMediaUrl(json['imageUrl'] ?? ''),
       linkType: json['linkType'] ?? 'none',
       linkId: json['linkId'],
       linkUrl: json['linkUrl'],
