@@ -4,6 +4,13 @@ class ApiConstants {
   // static const String baseUrl = 'http://10.0.2.2:3101'; // For Android emulator
   static const String baseUrl = 'https://sakro-nestjs-apis-8ln1.onrender.com'; // Production
 
+  /// Stripe publishable key (safe to embed — used if /stripe/config fetch fails).
+  static const String stripePublishableKey =
+      'pk_test_51TvwtvQNdTVXv6tZi1WfN5E2f7CfD6WQsFur77PA7sWLCq45e72vNf5qo7ipZaBXKlEjnzRFEmEjDtvW3A90izJR004cPTItiU';
+
+  /// Apple Pay merchant ID (must match iOS entitlements + Stripe Dashboard).
+  static const String stripeAppleMerchantId = 'merchant.com.app.clothShopFlutter';
+
   // WebSocket URL - Derived from baseUrl
   static const String wsUrl = '$baseUrl/chat'; // WebSocket connection URL
 

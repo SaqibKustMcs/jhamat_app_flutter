@@ -22,6 +22,10 @@ class _CompleteProfileState extends State<CompleteProfile> {
   List<VillageModel> _villages = [];
   bool _loadingVillages = true;
 
+  /// Owned by the screen, not the sheet: the sheet route keeps rebuilding while
+  /// it animates out, so a controller disposed on pop would be used after dispose.
+  final TextEditingController _villageSearchController = TextEditingController();
+
   TextStyle get _fieldLabelStyle => TextStyle(
         fontSize: 14,
         fontFamily: 'Nunito Sans',
@@ -78,6 +82,12 @@ class _CompleteProfileState extends State<CompleteProfile> {
     _loadVillages();
   }
 
+  @override
+  void dispose() {
+    _villageSearchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadVillages() async {
     try {
       final list = await _shopApiService.getVillages(status: 'active');
@@ -109,7 +119,7 @@ class _CompleteProfileState extends State<CompleteProfile> {
   void _showVillageBottomSheet(BuildContext context, AuthController auth) {
     if (_loadingVillages || _villages.isEmpty) return;
 
-    final searchController = TextEditingController();
+    _villageSearchController.clear();
     List<VillageModel> filtered = List<VillageModel>.from(_villages);
 
     showModalBottomSheet<void>(
@@ -176,7 +186,7 @@ class _CompleteProfileState extends State<CompleteProfile> {
                                 ),
                                 const SizedBox(height: 20),
                                 TextField(
-                                  controller: searchController,
+                                  controller: _villageSearchController,
                                   onChanged: applyFilter,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w600,
@@ -266,7 +276,7 @@ class _CompleteProfileState extends State<CompleteProfile> {
           ),
         );
       },
-    ).whenComplete(searchController.dispose);
+    );
   }
 
   @override

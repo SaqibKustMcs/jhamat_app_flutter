@@ -143,8 +143,13 @@ class OrderController extends GetxController {
         _cartController.clearCart();
       }
 
-      // Refresh orders
-      await fetchBuyerOrders();
+      // Refresh orders. A refresh failure must never make a created order look
+      // like a failed one.
+      try {
+        await fetchBuyerOrders();
+      } catch (e) {
+        print('⚠️ Order refresh after create failed: $e');
+      }
 
       isCreatingOrder.value = false;
 

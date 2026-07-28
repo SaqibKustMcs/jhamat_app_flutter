@@ -16,6 +16,7 @@ import 'package:cloth_shop_flutter/Controllers/Category/category_controller.dart
 import 'package:cloth_shop_flutter/Controllers/Notification/notification_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/theme_controller.dart';
 import 'package:cloth_shop_flutter/Services/auto_lock_service.dart';
+import 'package:cloth_shop_flutter/Services/stripe_payment_service.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +44,11 @@ Future<void> main() async {
   _initializeControllers();
 
   runApp(const MyApp());
+
+  // Stripe native SDK needs Activity attached — init after first frame.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    StripePaymentService().ensureInitialized();
+  });
 }
 
 /// Initialize global controllers
@@ -159,8 +165,20 @@ class DismissKeyboardWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        final focus = FocusManager.instance.primaryFocus;
+        if (focus == null || !focus.hasFocus) return;
+        // Do not unfocus Stripe CardFormField — it uses a native platform view.
+        final label = focus.debugLabel ?? '';
+        if (label.contains('CardField') || label.contains('CardFormField')) {
+          return;
+        }
+        final focusContext = focus.context;
+        if (focusContext != null && focusContext.widget is EditableText) {
+          focus.unfocus();
+        }
+      },
+      behavior: HitTestBehavior.deferToChild,
       child: child,
     );
   }

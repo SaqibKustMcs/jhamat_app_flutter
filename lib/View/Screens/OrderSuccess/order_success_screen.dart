@@ -6,12 +6,16 @@ class OrderSuccessScreen extends StatefulWidget {
   final String orderNumber;
   final double totalAmount;
   final String currency;
+  final String paymentMethodLabel;
+  final bool isPaid;
 
   const OrderSuccessScreen({
     super.key,
     required this.orderNumber,
     required this.totalAmount,
     required this.currency,
+    this.paymentMethodLabel = 'Cash on Delivery',
+    this.isPaid = false,
   });
 
   @override
@@ -113,9 +117,13 @@ class _OrderSuccessScreenState extends State<OrderSuccessScreen>
                       Divider(color: grey2.value.withOpacity(0.2), height: 24),
                       _InfoRow(label: 'Total Amount', value: '${widget.currency} ${widget.totalAmount.toStringAsFixed(0)}'),
                       Divider(color: grey2.value.withOpacity(0.2), height: 24),
-                      _InfoRow(label: 'Payment Method', value: 'Cash on Delivery'),
+                      _InfoRow(label: 'Payment Method', value: widget.paymentMethodLabel),
                       Divider(color: grey2.value.withOpacity(0.2), height: 24),
-                      _InfoRow(label: 'Status', value: 'Pending', valueColor: Colors.orange.shade600),
+                      _InfoRow(
+                        label: 'Status',
+                        value: widget.isPaid ? 'Paid' : 'Pending',
+                        valueColor: widget.isPaid ? greenCardColor.value : Colors.orange.shade600,
+                      ),
                     ],
                   ),
                 ),

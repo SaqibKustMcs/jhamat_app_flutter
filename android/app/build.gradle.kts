@@ -44,6 +44,8 @@ flutter {
 
 dependencies {
     implementation("org.jetbrains.kotlin:kotlin-stdlib:1.9.0")
+    // Required by flutter_stripe (Theme.AppCompat check on MainActivity)
+    implementation("androidx.appcompat:appcompat:1.7.0")
 
     // Required for desugaring
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")

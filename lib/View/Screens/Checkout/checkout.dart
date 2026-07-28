@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:cloth_shop_flutter/Constants/colors.dart';
 import 'package:cloth_shop_flutter/Controllers/Address/delivery_address_controller.dart';
 import 'package:cloth_shop_flutter/Controllers/Auth/auth_controller.dart';
@@ -9,6 +11,7 @@ import 'package:cloth_shop_flutter/View/Screens/OrderSuccess/order_success_scree
 import 'package:country_picker/country_picker.dart';
 import 'package:dotted_line/dotted_line.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_stripe/flutter_stripe.dart' hide PaymentMethod;
 import 'package:fluttertoast/fluttertoast.dart';
 import 'package:get/get.dart';
 
@@ -37,6 +40,17 @@ class _CheckoutState extends State<Checkout> {
   final _step = 0.obs;
   final _pageCtrl = PageController();
   final _paymentMethod = PaymentMethod.cashOnDelivery.obs;
+  final _cardComplete = false.obs;
+  final _cardError = ''.obs;
+  final _stripeReady = false.obs;
+  final _applePaySupported = false.obs;
+  final _googlePaySupported = false.obs;
+  final _stripeLoading = false.obs;
+  final _paymentError = ''.obs;
+
+  /// Order created for an online payment that has not been paid yet. Reused so
+  /// retrying the payment does not create a second order.
+  OrderModel? _pendingOnlineOrder;
 
   // ── Totals ────────────────────────────────────────────────────────────────
   static const double _deliveryFee = 10.0;
@@ -59,6 +73,53 @@ class _CheckoutState extends State<Checkout> {
     _addressCtrl.text = _addrCtrl.deliveryAddress.value != 'Set delivery address'
         ? _addrCtrl.deliveryAddress.value
         : '';
+    _initStripe();
+  }
+
+  Future<void> _initStripe({bool force = false}) async {
+    if (_stripeLoading.value) return;
+    _stripeLoading.value = true;
+    try {
+      final ok = await StripePaymentService().ensureInitialized(force: force);
+      _stripeReady.value = ok;
+      if (ok) {
+        if (Platform.isIOS) {
+          _applePaySupported.value = await StripePaymentService().isApplePaySupported();
+        }
+        if (Platform.isAndroid) {
+          _googlePaySupported.value = await StripePaymentService().isGooglePaySupported();
+        }
+      }
+    } finally {
+      _stripeLoading.value = false;
+    }
+  }
+
+  ShippingAddress _buildShippingAddress() {
+    return ShippingAddress(
+      fullName: _nameCtrl.text.trim(),
+      phone: _phoneCtrl.text.trim(),
+      address: _addressCtrl.text.trim(),
+      city: _cityCtrl.text.trim(),
+      state: '',
+      zipCode: _zipCtrl.text.trim(),
+      country: _countryCtrl.value,
+    );
+  }
+
+  BillingDetails _buildBillingDetails(ShippingAddress shippingAddress) {
+    return BillingDetails(
+      name: shippingAddress.fullName,
+      phone: shippingAddress.phone,
+      address: Address(
+        city: shippingAddress.city,
+        country: shippingAddress.country,
+        line1: shippingAddress.address,
+        line2: '',
+        postalCode: shippingAddress.zipCode,
+        state: shippingAddress.state,
+      ),
+    );
   }
 
   @override
@@ -74,10 +135,117 @@ class _CheckoutState extends State<Checkout> {
 
   // ── Navigation ────────────────────────────────────────────────────────────
 
+  bool _validateShippingFields({bool showToast = false}) {
+    final checks = <String? Function(String?)>[
+      _CheckoutValidators.name,
+      _CheckoutValidators.phone,
+      _CheckoutValidators.address,
+      _CheckoutValidators.city,
+      _CheckoutValidators.zip,
+    ];
+    final values = [
+      _nameCtrl.text,
+      _phoneCtrl.text,
+      _addressCtrl.text,
+      _cityCtrl.text,
+      _zipCtrl.text,
+    ];
+    for (var i = 0; i < checks.length; i++) {
+      final error = checks[i](values[i]);
+      if (error != null) {
+        if (showToast) {
+          Fluttertoast.showToast(
+            msg: error,
+            gravity: ToastGravity.BOTTOM,
+            backgroundColor: Colors.orange.shade700,
+            textColor: Colors.white,
+          );
+        }
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Validates shipping. Uses Form on step 1; on review step the Form may be
+  /// off-screen so we validate controller values directly.
+  bool _validateShippingForm({bool showToast = false}) {
+    final formState = _formKey.currentState;
+    if (formState != null) {
+      final ok = formState.validate();
+      if (!ok && showToast) {
+        Fluttertoast.showToast(
+          msg: 'Please complete all shipping fields.',
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.orange.shade700,
+          textColor: Colors.white,
+        );
+      }
+      return ok;
+    }
+    return _validateShippingFields(showToast: showToast);
+  }
+
   void _goToReview() {
-    if (_formKey.currentState?.validate() != true) return;
+    if (!_validateShippingForm(showToast: true)) return;
     _step.value = 1;
     _pageCtrl.animateToPage(1, duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+    if (!_stripeReady.value) {
+      _initStripe();
+    }
+  }
+
+  bool _validatePaymentSelection() {
+    if (!_validateShippingForm(showToast: true)) {
+      _step.value = 0;
+      _pageCtrl.jumpToPage(0);
+      return false;
+    }
+
+    if (_paymentMethod.value == PaymentMethod.stripe) {
+      if (!_stripeReady.value) {
+        Fluttertoast.showToast(
+          msg: 'Card payments are still loading. Tap Retry or wait a moment.',
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.orange.shade700,
+          textColor: Colors.white,
+        );
+        return false;
+      }
+      if (!_cardComplete.value) {
+        _cardError.value = 'Enter a valid card number, expiry date, and CVC.';
+        Fluttertoast.showToast(
+          msg: 'Please enter complete card details.',
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.orange.shade700,
+          textColor: Colors.white,
+        );
+        return false;
+      }
+      _cardError.value = '';
+    }
+
+    if (_paymentMethod.value == PaymentMethod.applePay && !_applePaySupported.value) {
+      Fluttertoast.showToast(
+        msg: 'Apple Pay is not available on this device.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange.shade700,
+        textColor: Colors.white,
+      );
+      return false;
+    }
+
+    if (_paymentMethod.value == PaymentMethod.googlePay && !_googlePaySupported.value) {
+      Fluttertoast.showToast(
+        msg: 'Google Pay is not available on this device.',
+        gravity: ToastGravity.BOTTOM,
+        backgroundColor: Colors.orange.shade700,
+        textColor: Colors.white,
+      );
+      return false;
+    }
+
+    return true;
   }
 
   void _goBack() {
@@ -92,18 +260,14 @@ class _CheckoutState extends State<Checkout> {
   // ── Place order ───────────────────────────────────────────────────────────
 
   Future<void> _placeOrder() async {
-    final shippingAddress = ShippingAddress(
-      fullName: _nameCtrl.text.trim(),
-      phone: _phoneCtrl.text.trim(),
-      address: _addressCtrl.text.trim(),
-      city: _cityCtrl.text.trim(),
-      state: '',
-      zipCode: _zipCtrl.text.trim(),
-      country: _countryCtrl.value,
-    );
+    if (!_validatePaymentSelection()) return;
 
-    if (_paymentMethod.value == PaymentMethod.stripe) {
-      await _placeStripeOrder(shippingAddress);
+    final shippingAddress = _buildShippingAddress();
+
+    if (_paymentMethod.value == PaymentMethod.stripe ||
+        _paymentMethod.value == PaymentMethod.applePay ||
+        _paymentMethod.value == PaymentMethod.googlePay) {
+      await _placeOnlinePayment(shippingAddress, _paymentMethod.value);
       return;
     }
 
@@ -118,6 +282,7 @@ class _CheckoutState extends State<Checkout> {
           orderNumber: order.orderNumber ?? 'N/A',
           totalAmount: order.total ?? _total,
           currency: order.currency ?? _currency,
+          paymentMethodLabel: _paymentMethodLabel(PaymentMethod.cashOnDelivery),
         ),
         transition: Transition.fadeIn,
       );
@@ -131,11 +296,14 @@ class _CheckoutState extends State<Checkout> {
     }
   }
 
-  Future<void> _placeStripeOrder(ShippingAddress shippingAddress) async {
+  Future<void> _placeOnlinePayment(ShippingAddress shippingAddress, PaymentMethod method) async {
+    if (!_validatePaymentSelection()) return;
+    _paymentError.value = '';
+
     final shopIds = _cartController.cartItems.map((i) => i.product.shopId).whereType<String>().toSet();
     if (shopIds.length > 1) {
       Fluttertoast.showToast(
-        msg: 'Card payment supports one shop at a time. Remove items from other shops.',
+        msg: 'Online payment supports one shop at a time. Remove items from other shops.',
         gravity: ToastGravity.BOTTOM,
         backgroundColor: Colors.orange.shade700,
         textColor: Colors.white,
@@ -143,49 +311,96 @@ class _CheckoutState extends State<Checkout> {
       return;
     }
 
-    final order = await _orderController.createOrder(
-      shippingAddress: shippingAddress,
-      paymentMethod: PaymentMethod.stripe,
-      clearCart: false,
-    );
-
-    if (order == null || order.id == null) {
-      Fluttertoast.showToast(
-        msg: 'Failed to create order. Please try again.',
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.red.shade600,
-        textColor: Colors.white,
+    // Reuse the order from a previous failed attempt so retrying does not
+    // create a duplicate order.
+    var pending = _pendingOnlineOrder;
+    if (pending == null || pending.id == null) {
+      pending = await _orderController.createOrder(
+        shippingAddress: shippingAddress,
+        paymentMethod: method,
+        clearCart: false,
       );
-      return;
+
+      if (pending == null || pending.id == null) {
+        Fluttertoast.showToast(
+          msg: 'Failed to create order. Please try again.',
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: Colors.red.shade600,
+          textColor: Colors.white,
+        );
+        return;
+      }
+      _pendingOnlineOrder = pending;
     }
 
-    final paid = await StripePaymentService().payForOrder(
-      context: context,
-      orderId: order.id!,
-      amount: order.total ?? _total,
-      currency: order.currency ?? _currency,
-    );
+    final OrderModel order = pending;
+
+    final stripeCurrency =
+        StripePaymentService().config?.currencyUpper ?? (order.currency ?? _currency).toUpperCase();
+
+    bool paid = false;
+    if (method == PaymentMethod.stripe) {
+      paid = await StripePaymentService().payForOrder(
+        context: context,
+        orderId: order.id!,
+        amount: order.total ?? _total,
+        currency: stripeCurrency,
+        billingDetails: _buildBillingDetails(shippingAddress),
+      );
+    } else {
+      paid = await StripePaymentService().payWithPlatformPay(
+        context: context,
+        orderId: order.id!,
+        amount: order.total ?? _total,
+        currency: stripeCurrency,
+        useApplePay: method == PaymentMethod.applePay,
+      );
+    }
 
     if (!mounted) return;
 
     if (paid) {
+      _pendingOnlineOrder = null;
       _cartController.clearCart();
       Get.off(
         () => OrderSuccessScreen(
           orderNumber: order.orderNumber ?? 'N/A',
           totalAmount: order.total ?? _total,
           currency: order.currency ?? _currency,
+          paymentMethodLabel: _paymentMethodLabel(method),
+          isPaid: true,
         ),
         transition: Transition.fadeIn,
       );
-    } else {
-      Fluttertoast.showToast(
-        msg: 'Payment not completed. Your order is saved — you can pay later or cancel it.',
-        gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.orange.shade700,
-        textColor: Colors.white,
-      );
-      Get.back();
+      return;
+    }
+
+    // Stay on checkout so the shopper can see why it failed and retry the same
+    // order instead of being dropped back to the cart.
+    _paymentError.value =
+        'Payment was not completed. Order ${order.orderNumber ?? ''} is saved as pending — '
+        'tap Pay again to retry, or pay later from My Orders.';
+    Fluttertoast.showToast(
+      msg: 'Payment not completed. Your order is saved as pending.',
+      toastLength: Toast.LENGTH_LONG,
+      gravity: ToastGravity.BOTTOM,
+      backgroundColor: Colors.orange.shade700,
+      textColor: Colors.white,
+    );
+  }
+
+  String _paymentMethodLabel(PaymentMethod method) {
+    switch (method) {
+      case PaymentMethod.cashOnDelivery:
+        return 'Cash on Delivery';
+      case PaymentMethod.stripe:
+        return 'Card Payment';
+      case PaymentMethod.applePay:
+        return 'Apple Pay';
+      case PaymentMethod.googlePay:
+        return 'Google Pay';
+      case PaymentMethod.paypal:
+        return 'PayPal';
     }
   }
 
@@ -275,6 +490,16 @@ class _CheckoutState extends State<Checkout> {
                     total: _total,
                     currency: _currency,
                     paymentMethod: _paymentMethod,
+                    cardComplete: _cardComplete,
+                    cardError: _cardError,
+                    paymentError: _paymentError,
+                    stripeReady: _stripeReady,
+                    stripeLoading: _stripeLoading,
+                    applePaySupported: _applePaySupported,
+                    googlePaySupported: _googlePaySupported,
+                    onRetryStripe: () => _initStripe(force: true),
+                    buildShippingAddress: _buildShippingAddress,
+                    onOnlinePayment: _placeOnlinePayment,
                     onPlaceOrder: _placeOrder,
                   ),
                 ],
@@ -366,9 +591,11 @@ class _ShippingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Form(
         key: formKey,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -377,26 +604,27 @@ class _ShippingPage extends StatelessWidget {
             const SizedBox(height: 20),
 
             _Field(ctrl: nameCtrl, hint: 'Full Name', icon: Icons.person_outline_rounded,
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+                validator: _CheckoutValidators.name),
             const SizedBox(height: 14),
             _Field(ctrl: phoneCtrl, hint: 'Phone Number', icon: Icons.phone_outlined,
                 keyboardType: TextInputType.phone,
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+                validator: _CheckoutValidators.phone),
             const SizedBox(height: 14),
             _Field(ctrl: addressCtrl, hint: 'Street Address', icon: Icons.location_on_outlined,
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+                validator: _CheckoutValidators.address),
             const SizedBox(height: 14),
 
             Row(
               children: [
                 Expanded(
                   child: _Field(ctrl: cityCtrl, hint: 'City', icon: Icons.location_city_outlined,
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Required' : null),
+                      validator: _CheckoutValidators.city),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _Field(ctrl: zipCtrl, hint: 'Zip Code', icon: Icons.pin_drop_outlined,
-                      keyboardType: TextInputType.number),
+                      keyboardType: TextInputType.text,
+                      validator: _CheckoutValidators.zip),
                 ),
               ],
             ),
@@ -480,6 +708,16 @@ class _ReviewPage extends StatelessWidget {
   final double subtotal, deliveryFee, discount, total;
   final String currency;
   final Rx<PaymentMethod> paymentMethod;
+  final RxBool cardComplete;
+  final RxString cardError;
+  final RxString paymentError;
+  final RxBool stripeReady;
+  final RxBool stripeLoading;
+  final RxBool applePaySupported;
+  final RxBool googlePaySupported;
+  final VoidCallback onRetryStripe;
+  final ShippingAddress Function() buildShippingAddress;
+  final Future<void> Function(ShippingAddress, PaymentMethod) onOnlinePayment;
   final VoidCallback onPlaceOrder;
 
   const _ReviewPage({
@@ -497,12 +735,23 @@ class _ReviewPage extends StatelessWidget {
     required this.total,
     required this.currency,
     required this.paymentMethod,
+    required this.cardComplete,
+    required this.cardError,
+    required this.paymentError,
+    required this.stripeReady,
+    required this.stripeLoading,
+    required this.applePaySupported,
+    required this.googlePaySupported,
+    required this.onRetryStripe,
+    required this.buildShippingAddress,
+    required this.onOnlinePayment,
     required this.onPlaceOrder,
   });
 
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -581,21 +830,200 @@ class _ReviewPage extends StatelessWidget {
                   const SizedBox(height: 10),
                   _PaymentOptionTile(
                     title: 'Credit / Debit Card',
-                    subtitle: 'Secure payment via Stripe (5% platform fee)',
+                    subtitle: 'Enter card details below',
                     icon: Icons.credit_card_rounded,
                     selected: paymentMethod.value == PaymentMethod.stripe,
-                    onTap: () => paymentMethod.value = PaymentMethod.stripe,
+                    onTap: () async {
+                      paymentMethod.value = PaymentMethod.stripe;
+                      if (!stripeReady.value && !stripeLoading.value) {
+                        onRetryStripe();
+                      }
+                    },
                   ),
+                  if (Platform.isIOS) ...[
+                    const SizedBox(height: 10),
+                    Obx(() => _PaymentOptionTile(
+                      title: 'Apple Pay',
+                      subtitle: applePaySupported.value
+                          ? 'Pay with Apple Wallet'
+                          : 'Not set up on this device',
+                      icon: Icons.apple,
+                      selected: paymentMethod.value == PaymentMethod.applePay,
+                      enabled: applePaySupported.value,
+                      onTap: () => paymentMethod.value = PaymentMethod.applePay,
+                    )),
+                  ],
+                  if (Platform.isAndroid) ...[
+                    const SizedBox(height: 10),
+                    Obx(() => _PaymentOptionTile(
+                      title: 'Google Pay',
+                      subtitle: googlePaySupported.value
+                          ? 'Pay with Google Wallet'
+                          : 'Not set up on this device',
+                      icon: Icons.account_balance_wallet_outlined,
+                      selected: paymentMethod.value == PaymentMethod.googlePay,
+                      enabled: googlePaySupported.value,
+                      onTap: () => paymentMethod.value = PaymentMethod.googlePay,
+                    )),
+                  ],
                 ],
               )),
+          Obx(() {
+            if (paymentMethod.value != PaymentMethod.stripe) return const SizedBox.shrink();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 14),
+                Text('Card details', style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value)),
+                const SizedBox(height: 8),
+                if (stripeLoading.value)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: lightGrey.value,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Setting up secure payment…',
+                          style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (!stripeReady.value)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange.shade200),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Could not connect to payment service. Check internet and tap Retry.',
+                          style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: Colors.orange.shade900),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: onRetryStripe,
+                          icon: const Icon(Icons.refresh, size: 18),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  _StripeCardInput(
+                    onCompleteChanged: (complete) {
+                      cardComplete.value = complete;
+                      if (complete) cardError.value = '';
+                    },
+                  ),
+                const SizedBox(height: 6),
+                Obx(() {
+                  if (cardError.value.isEmpty) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      cardError.value,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontFamily: 'Nunito Sans',
+                        color: Colors.red.shade700,
+                      ),
+                    ),
+                  );
+                }),
+                Text(
+                  'Test card: 4242 4242 4242 4242 · any future date · any CVC',
+                  style: TextStyle(fontSize: 11, fontFamily: 'Nunito Sans', color: grey2.value),
+                ),
+              ],
+            );
+          }),
           const SizedBox(height: 14),
 
           // ── Order summary ──────────────────────────────────────────────
           _SummaryCard(subtotal: subtotal, deliveryFee: deliveryFee, discount: discount, total: total, currency: currency),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
 
-          // ── Place Order button ─────────────────────────────────────────
-          Obx(() => SizedBox(
+          Obx(() {
+            if (paymentError.value.isEmpty) return const SizedBox.shrink();
+            return Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.orange.shade50,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: Colors.orange.shade200),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, size: 18, color: Colors.orange.shade900),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      paymentError.value,
+                      style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: Colors.orange.shade900),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+
+          // ── Pay button: Google/Apple Pay at bottom, or Place Order for COD/card ──
+          Obx(() {
+            final isApple = paymentMethod.value == PaymentMethod.applePay;
+            final isGoogle = paymentMethod.value == PaymentMethod.googlePay;
+            final isWallet = isApple || isGoogle;
+
+            if (isWallet) {
+              final walletReady = isApple ? applePaySupported.value : googlePaySupported.value;
+              if (!walletReady) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    isApple
+                        ? 'Apple Pay requires a supported iPhone with a card in Wallet.'
+                        : 'Google Pay requires a supported Android device with Google Pay set up.',
+                    style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: Colors.orange.shade800),
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              }
+              return SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: PlatformPayButton(
+                  type: PlatformButtonType.pay,
+                  borderRadius: 12,
+                  onPressed: orderController.isCreatingOrder.value
+                      ? () {}
+                      : () => onOnlinePayment(
+                            buildShippingAddress(),
+                            isApple ? PaymentMethod.applePay : PaymentMethod.googlePay,
+                          ),
+                ),
+              );
+            }
+
+            return SizedBox(
                 width: double.infinity,
                 height: 52,
                 child: ElevatedButton(
@@ -612,11 +1040,13 @@ class _ReviewPage extends StatelessWidget {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2.5, valueColor: AlwaysStoppedAnimation(Colors.white)),
                         )
-                      : Obx(() => Text(
-                          paymentMethod.value == PaymentMethod.stripe ? 'Pay with Card' : 'Place Order',
-                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white))),
+                      : Text(
+                          paymentMethod.value == PaymentMethod.stripe ? 'Pay & Place Order' : 'Place Order',
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFamily: 'Nunito Sans', color: Colors.white),
+                        ),
                 ),
-              )),
+              );
+          }),
 
           const SizedBox(height: 8),
           Center(
@@ -786,11 +1216,113 @@ class _Field extends StatelessWidget {
   }
 }
 
+class _StripeCardInput extends StatefulWidget {
+  final ValueChanged<bool> onCompleteChanged;
+
+  const _StripeCardInput({required this.onCompleteChanged});
+
+  @override
+  State<_StripeCardInput> createState() => _StripeCardInputState();
+}
+
+class _StripeCardInputState extends State<_StripeCardInput> {
+  static const _cardTextColor = Color(0xFF2D2E4A);
+  static const _hintColor = Color(0xFFA7A6B4);
+
+  bool _nativeReady = false;
+  bool _initFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ensureNativeStripe();
+  }
+
+  Future<void> _ensureNativeStripe() async {
+    final ok = await StripePaymentService().ensureInitialized();
+    if (!mounted) return;
+    setState(() {
+      _nativeReady = ok;
+      _initFailed = !ok;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_nativeReady) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F5F5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE0E0E0)),
+        ),
+        child: _initFailed
+            ? Text(
+                'Could not load card input. Rebuild the app after updating.',
+                style: TextStyle(fontSize: 12, fontFamily: 'Nunito Sans', color: Colors.orange.shade900),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: primaryColor.value),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Loading card input…',
+                    style: TextStyle(fontSize: 13, fontFamily: 'Nunito Sans', color: grey2.value),
+                  ),
+                ],
+              ),
+      );
+    }
+
+    return Container(
+      width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F5F5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFE0E0E0)),
+      ),
+      child: CardField(
+        enablePostalCode: false,
+        autofocus: false,
+        cursorColor: const Color(0xffe82643),
+        numberHintText: 'Card number',
+        expirationHintText: 'MM/YY',
+        cvcHintText: 'CVC',
+        androidPlatformViewRenderType: Platform.isAndroid
+            ? AndroidPlatformViewRenderType.androidView
+            : AndroidPlatformViewRenderType.expensiveAndroidView,
+        style: const TextStyle(
+          color: _cardTextColor,
+          fontSize: 16,
+          fontFamily: 'Nunito Sans',
+        ),
+        decoration: const InputDecoration(
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          hintStyle: TextStyle(color: _hintColor, fontSize: 16),
+        ),
+        onCardChanged: (card) => widget.onCompleteChanged(card?.complete ?? false),
+      ),
+    );
+  }
+}
+
 class _PaymentOptionTile extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
   final bool selected;
+  final bool enabled;
   final VoidCallback onTap;
 
   const _PaymentOptionTile({
@@ -799,12 +1331,15 @@ class _PaymentOptionTile extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    return Opacity(
+      opacity: enabled ? 1 : 0.55,
+      child: InkWell(
+      onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(14),
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -844,6 +1379,46 @@ class _PaymentOptionTile extends StatelessWidget {
           ],
         ),
       ),
+    ),
     );
+  }
+}
+
+class _CheckoutValidators {
+  static String? name(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Full name is required';
+    if (v.length < 2) return 'Enter at least 2 characters';
+    return null;
+  }
+
+  static String? phone(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Phone number is required';
+    final digits = v.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 7 || digits.length > 15) {
+      return 'Enter a valid phone number';
+    }
+    return null;
+  }
+
+  static String? address(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'Street address is required';
+    if (v.length < 5) return 'Enter a complete address';
+    return null;
+  }
+
+  static String? city(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return 'City is required';
+    return null;
+  }
+
+  static String? zip(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return null;
+    if (v.length < 3) return 'Enter a valid zip/postal code';
+    return null;
   }
 }
