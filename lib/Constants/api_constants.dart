@@ -2,7 +2,7 @@ class ApiConstants {
   // Base URL - Update this with your backend URL
   // static const String baseUrl = 'http://10.254.69.62:3201'; // LAN API — same Wi‑Fi as devices
   // static const String baseUrl = 'http://10.0.2.2:3101'; // For Android emulator
-  static const String baseUrl = 'https://sakro-nestjs-apis-8ln1.onrender.com'; // Production
+  static const String baseUrl = 'https://api.mandiqor.com'; // Production (Mandiqor / Hostinger)
 
   /// Stripe publishable key (safe to embed — used if /stripe/config fetch fails).
   static const String stripePublishableKey =
